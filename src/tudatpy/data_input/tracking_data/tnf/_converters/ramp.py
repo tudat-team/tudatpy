@@ -86,19 +86,19 @@ class RampConverter:
            the new ramp takes priority and the previous ramp's end time is updated
            to the new ramp's start time.
 
-        Ramp merging is done separately per station and, if a "band" column is present, per uplink band.
+        Ramp merging is done separately per station and per uplink band.
         A default tolerance of 1e-6 Hz is used when comparing frequency and rate values, which corresponds to the precision from TNF data.
 
         Parameters
         ----------
         ramp_df : pandas.DataFrame
             Ramp DataFrame to process. Each DataFrame must have at least the columns:
-            "station", "epoch" (datetime-like), "type" (int), "freq" (float), "rate" (float), and optionally "band".
+            "station", "epoch" (datetime-like), "type" (int), "freq" (float), "rate" (float), and "band" (str).
 
         Returns
         -------
         pandas.DataFrame
-            A merged ramp DataFrame with ramp intervals merged per station (and band).
+            A merged ramp DataFrame with ramp intervals merged per station and band.
         """
         tolerance = 1e-6  # Precision from TNF data
         merged_dfs = []

@@ -976,6 +976,7 @@ private:
                     std::string bandName = getDsnUplinkFrequencyBandName( rampBlock->getRampStartFrequency( ) );
                     if( bandName == "" )
                     {
+                        unrecognizedRampFrequencies_[ stationName ].push_back( rampBlock->getRampStartFrequency( ) );
                         continue;
                     }
                     const std::pair< std::string, std::string > rampTableId = std::make_pair( stationName, bandName );

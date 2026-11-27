@@ -548,9 +548,6 @@ private:
 class MultiBandFrequencyInterpolator : public StationFrequencyInterpolator
 {
 public:
-    //! Constructor
-    using StationFrequencyInterpolator::StationFrequencyInterpolator;
-
     /*! Constructor
      *
      * Constructor.
