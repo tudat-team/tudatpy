@@ -22,6 +22,7 @@
 #include "tudat/astro/gravitation/centralGravityModel.h"
 #include "tudat/astro/gravitation/directTidalDissipationAcceleration.h"
 #include "tudat/astro/gravitation/fullTwoBodySphericalHarmonicAcceleration.h"
+#include "tudat/astro/gravitation/gravitationalParameterRateAcceleration.h"
 #include "tudat/astro/gravitation/mutualSphericalHarmonicGravityModel.h"
 #include "tudat/astro/gravitation/polyhedronGravityModel.h"
 #include "tudat/astro/gravitation/ringGravityModel.h"
@@ -109,9 +110,6 @@ std::string getAccelerationModelName( const AvailableAcceleration accelerationTy
         case three_coefficient_radiation_pressure:
             accelerationName = "three-coefficient radiation pressure acceleration";
             break;
-        case cannon_ball_radiation_pressure:
-            accelerationName = "cannonball radiation pressure acceleration (deprecated)";
-            break;
         case momentum_wheel_desaturation_acceleration:
             accelerationName = "momentum wheen desaturation acceleration ";
             break;
@@ -127,9 +125,16 @@ std::string getAccelerationModelName( const AvailableAcceleration accelerationTy
         case custom_acceleration:
             accelerationName = "custom acceleration";
             break;
+        case gravitational_parameter_rate_acceleration:
+            accelerationName = "gravitational parameter rate acceleration";
+            break;
         case marsden_acceleration:
             accelerationName = "Marsden acceleration";
             break;
+        default:
+            std::string errorMessage =
+                    "Error, acceleration type " + std::to_string( accelerationType ) + "not found when retrieving acceleration name ";
+            throw std::runtime_error( errorMessage );
     }
     return accelerationName;
 }
@@ -248,6 +253,10 @@ AvailableAcceleration getAccelerationModelType(
     {
         accelerationType = custom_acceleration;
     }
+    else if( std::dynamic_pointer_cast< GravitationalParameterRateAcceleration >( accelerationModel ) != nullptr )
+    {
+        accelerationType = gravitational_parameter_rate_acceleration;
+    }
     else if( std::dynamic_pointer_cast< relativity::EinsteinInfeldHoffmannAcceleration >( accelerationModel ) != nullptr )
     {
         accelerationType = einstein_infeld_hoffmann_acceleration;
@@ -297,9 +306,10 @@ bool isAccelerationModelTypeAreaToMassRatioDependent( const AvailableAcceleratio
         case yarkovsky_acceleration:
         case rtg_acceleration:
         case relativistic_acceleration_from_metric:
+        case gravitational_parameter_rate_acceleration:
+        case marsden_acceleration:
             return false;
         case aerodynamic:
-        case cannon_ball_radiation_pressure:
         case radiation_pressure:
         case three_coefficient_radiation_pressure:
             return true;
@@ -342,18 +352,6 @@ std::vector< std::shared_ptr< AccelerationModel< Eigen::Vector3d > > > getAccele
         if( getAccelerationModelType( fullList.at( i ) ) == modelType )
         {
             accelerationList.push_back( fullList.at( i ) );
-        }
-        else if( std::dynamic_pointer_cast< electromagnetism::IsotropicPointSourceRadiationPressureAcceleration >( fullList.at( i ) ) !=
-                         nullptr &&
-                 modelType == cannon_ball_radiation_pressure )
-        {
-            std::shared_ptr< electromagnetism::IsotropicPointSourceRadiationPressureAcceleration > radiationPressureAcceleration =
-                    std::dynamic_pointer_cast< electromagnetism::IsotropicPointSourceRadiationPressureAcceleration >( fullList.at( i ) );
-            if( std::dynamic_pointer_cast< electromagnetism::CannonballRadiationPressureTargetModel >(
-                        radiationPressureAcceleration->getTargetModel( ) ) != nullptr )
-            {
-                accelerationList.push_back( fullList.at( i ) );
-            }
         }
     }
     return accelerationList;

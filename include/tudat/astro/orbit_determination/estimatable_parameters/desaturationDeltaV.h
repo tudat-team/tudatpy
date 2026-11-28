@@ -51,7 +51,7 @@ public:
      *  Get deltaV values for each momentum wheel desaturation maneuver.
      *  \return Vector containing the deltaV values.
      */
-    Eigen::VectorXd getParameterValue( )
+    Eigen::VectorXd getParameterValue( ) override
     {
         std::vector< Eigen::Vector3d > deltaVList = accelerationModel_->getDeltaVValues( );
         Eigen::VectorXd deltaVVector = Eigen::VectorXd( 3 * numberOfDeltaVBlocks_ );
@@ -68,7 +68,7 @@ public:
      *  Reset deltaV values for all the momentum wheel desaturation maneuvers.
      *  \param parameterValue New deltaV values for the desaturation maneuvers.
      */
-    void setParameterValue( Eigen::VectorXd parameterValue )
+    void setParameterValue( Eigen::VectorXd parameterValue ) override
     {
         std::vector< Eigen::Vector3d > deltaVList;
         for( int i = 0; i < numberOfDeltaVBlocks_; i++ )
@@ -85,9 +85,30 @@ public:
      *  \return Size of parameter value (number of desaturation maneuvers times three components
      *  for this parameter)
      */
-    int getParameterSize( )
+    int getParameterSize( ) override
     {
         return 3 * numberOfDeltaVBlocks_;
+    }
+
+    //! Function to retrieve the time intervals in which each parameter entry can influence the dynamics
+    /*!
+     *  Function to retrieve the time intervals in which each parameter entry can influence the dynamics: each deltaV
+     *  only influences the dynamics during its associated desaturation maneuver.
+     *  \return Start and end time of the maneuver associated with each parameter entry
+     */
+    std::vector< std::pair< double, double > > getTimeIntervalsOfInfluencePerEntry( ) override
+    {
+        std::vector< double > thrustStartTimes = accelerationModel_->getThrustStartTimes( );
+        std::vector< std::pair< double, double > > timeIntervals;
+        for( int i = 0; i < numberOfDeltaVBlocks_; i++ )
+        {
+            for( int j = 0; j < 3; j++ )
+            {
+                timeIntervals.push_back( std::make_pair( thrustStartTimes.at( i ),
+                                                         thrustStartTimes.at( i ) + accelerationModel_->getTotalManeuverTime( ) ) );
+            }
+        }
+        return timeIntervals;
     }
 
 protected:

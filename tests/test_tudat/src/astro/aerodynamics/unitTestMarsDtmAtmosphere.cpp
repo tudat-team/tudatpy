@@ -77,6 +77,9 @@ BOOST_AUTO_TEST_CASE( testMarsDtmAtmosphere )
     double rho_diff = std::abs( rho - rho_ref );
     // Check density
     BOOST_CHECK_SMALL( rho - rho_ref, tolerance );
+
+    // Check solar longitude computed from the time against the one used for the density
+    BOOST_CHECK_EQUAL( computeSolarLongitudeFromTime( time ), atmosphereModel->getSolarLongitude( ) );
 }
 
 // Test is Mars DTM model is being used properly (no crashes)
@@ -153,7 +156,7 @@ BOOST_AUTO_TEST_CASE( testMarsDtmAtmosphereInPropagation )
     // Set propagation/integration settings
     std::shared_ptr< PropagationTimeTerminationSettings > terminationSettings =
             std::make_shared< propagators::PropagationTimeTerminationSettings >( 1000.0 );
-    std::shared_ptr< IntegratorSettings<> > integratorSettings = std::make_shared< IntegratorSettings<> >( rungeKutta4, 0.0, 10.0 );
+    std::shared_ptr< IntegratorSettings<> > integratorSettings = std::make_shared< IntegratorSettings<> >( rungeKutta4, 10.0 );
     std::shared_ptr< tudat::propagators::TranslationalStatePropagatorSettings< double > > translationalPropagatorSettings =
             std::make_shared< TranslationalStatePropagatorSettings< double > >( centralBodies,
                                                                                 accelerationModelMap,

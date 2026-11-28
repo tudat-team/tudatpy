@@ -60,25 +60,52 @@ void expose_observation_simulation_settings_core_bindings( py::module& m )
             .def_property( "ancillary_settings",
                            &tss::ObservationSimulationSettings< TIME_TYPE >::getAncillarySettings,
                            &tss::ObservationSimulationSettings< TIME_TYPE >::setAncillarySettings,
-                           R"doc( No documentation found
+                           R"doc(
+
+         Observable-specific ancillary data used when simulating the observations.
+
+         :type: ObservationAncillarySimulationSettings
+
       )doc" )
             .def_property_readonly( "dependent_variable_bookkeeping",
                                     &tss::ObservationSimulationSettings< TIME_TYPE >::getObservationDependentVariableBookkeeping,
-                                    R"doc( No documentation found
+                                    R"doc(
+
+         **read-only**
+
+         Bookkeeping that maps observation dependent variables to their saved vector entries.
+
+         :type: ObservationDependentVariableBookkeeping
+
       )doc" )
             .def_property( "dependent_variable_settings_list",
                            &tss::ObservationSimulationSettings< TIME_TYPE >::getDependentVariableSettings,
                            &tss::ObservationSimulationSettings< TIME_TYPE >::setDependentVariableSettings,
-                           R"doc( No documentation found
+                           R"doc(
+
+         Settings for dependent variables to save during observation simulation.
+
+         :type: list[ObservationDependentVariableSettings]
 
       )doc" )
             .def( "add_dependent_variables",
                   &tss::ObservationSimulationSettings< TIME_TYPE >::addDependentVariableSettings,
-                  R"doc( No documentation found
+                  R"doc(
+
+         Append the supplied observation dependent variable settings to the variables saved during simulation.
+
+         Parameters
+         ----------
+         dependent_variable_settings : list[ObservationDependentVariableSettings]
+             Dependent-variable settings to append to the simulation settings.
+
       )doc" )
             .def( "clear_dependent_variables",
                   &tss::ObservationSimulationSettings< TIME_TYPE >::clearDependentVariableSettings,
-                  R"doc( No documentation found
+                  R"doc(
+
+         Remove all observation dependent variables currently configured for this simulation.
+
       )doc" );
     //            .def_property("observable_type",
     //                         &tss::ObservationSimulationSettings<double>::getObservableType,
@@ -147,7 +174,14 @@ void expose_observation_simulation_settings_core_bindings( py::module& m )
       )doc" )
             .def_property( "simulation_times",
                            &tss::TabulatedObservationSimulationSettings< TIME_TYPE >::getSimulationTimes,
-                           &tss::TabulatedObservationSimulationSettings< TIME_TYPE >::setSimulationTimes );
+                           &tss::TabulatedObservationSimulationSettings< TIME_TYPE >::setSimulationTimes,
+                           R"doc(
+
+         Requested simulation epochs, in seconds since J2000, associated with the reference link end.
+
+         :type: list[Time]
+
+      )doc" );
 
     m.def( "tabulated_simulation_settings",
            &tss::tabulatedObservationSimulationSettings< TIME_TYPE >,
@@ -285,16 +319,18 @@ void expose_observation_simulation_settings_core_bindings( py::module& m )
      Maximum time at which an observation is to be simulated (and checked for viability).
  interval_between_observations : float
      Cadence (in seconds) of subsequent observations in an arc
- arc_limiting_constraints : List[ :class:`ObservationViabilitySettings` ], default = [ ]
-     List of settings for the creation of the viability criteria calculators, which are used to check if an observation is viable, and define
+ arc_limiting_constraints : :class:`ObservationViabilitySettings`
+     Settings for the creation of the viability criterion calculator, which is used to check if an observation is viable, and defines
      whether an arc should be terminated.
 
  minimum_arc_duration : float
      Minimum permissible time for a tracking arc
  maximum_arc_duration : float
      Maximum permissible time for a tracking arc
- minimum_time_between_arc : float, default = NaN
+ minimum_time_between_arcs : float
      Minimum time between two tracking arcs. If NaN, this is effectively set to the ``interval_between_observations``
+ reference_link_end_type : :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType`, default = :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType.receiver`
+     Defines the link end (via the :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType`) which is used as a reference for observation times.
  additional_viability_settings : List[ :class:`ObservationViabilitySettings` ], default = [ ]
      Settings for the creation of the viability criteria calculators, which conduct viability checks on the simulated observations.
      These settings are *not* used to determine whether an arc is to be terminated, but are instead applied after the arcs have been computed.
@@ -345,16 +381,18 @@ void expose_observation_simulation_settings_core_bindings( py::module& m )
      Maximum time at which an observation is to be simulated (and checked for viability).
  interval_between_observations : float
      Cadence (in seconds) of subsequent observations in an arc
- arc_limiting_constraints : List[ :class:`ObservationViabilitySettings` ], default = [ ]
-     List of settings for the creation of the viability criteria calculators, which are used to check if an observation is viable, and define
+ arc_limiting_constraints : :class:`ObservationViabilitySettings`
+     Settings for the creation of the viability criterion calculator, which is used to check if an observation is viable, and defines
      whether an arc should be terminated.
 
  minimum_arc_duration : float
      Minimum permissible time for a tracking arc
  maximum_arc_duration : float
      Maximum permissible time for a tracking arc
- minimum_time_between_arc : float, default = NaN
+ minimum_time_between_arcs : float
      Minimum time between two tracking arcs. If NaN, this is effectively set to the ``interval_between_observations``
+ reference_link_end_type : :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType`, default = :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType.receiver`
+     Defines the link end (via the :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType`) which is used as a reference for observation times.
  additional_viability_settings : List[ :class:`ObservationViabilitySettings` ], default = [ ]
      Settings for the creation of the viability criteria calculators, which conduct viability checks on the simulated observations.
      These settings are *not* used to determine whether an arc is to be terminated, but are instead applied after the arcs have been computed.

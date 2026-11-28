@@ -20,6 +20,7 @@
 #include <pybind11/stl.h>
 
 #include "scalarTypes.h"
+#include "tudat/basics/deprecationWarnings.h"
 #include "tudat/astro/propagators/propagateCovariance.h"
 #include "tudat/astro/orbit_determination/podInputOutputTypes.h"
 #include "tudat/simulation/estimation_setup/orbitDeterminationManager.h"
@@ -117,18 +118,6 @@ std::map< double, Eigen::MatrixXd > propagateCovarianceRsw(
     return propagatedRswCovariance;
 }
 
-std::pair< std::vector< double >, std::vector< Eigen::MatrixXd > > propagateCovarianceVectorsRsw(
-        const Eigen::MatrixXd initialCovariance,
-        const std::shared_ptr< tss::OrbitDeterminationManager< STATE_SCALAR_TYPE, TIME_TYPE > > orbitDeterminationManager,
-        const std::vector< double > evaluationTimes )
-{
-    std::map< double, Eigen::MatrixXd > propagatedRswCovariance =
-            propagateCovarianceRsw( initialCovariance, orbitDeterminationManager, evaluationTimes );
-
-    return std::make_pair( utilities::createVectorFromMapKeys( propagatedRswCovariance ),
-                           utilities::createVectorFromMapValues( propagatedRswCovariance ) );
-}
-
 std::map< double, Eigen::VectorXd > propagateFormalErrorsRsw(
         const Eigen::MatrixXd initialCovariance,
         const std::shared_ptr< tss::OrbitDeterminationManager< STATE_SCALAR_TYPE, TIME_TYPE > > orbitDeterminationManager,
@@ -141,46 +130,6 @@ std::map< double, Eigen::VectorXd > propagateFormalErrorsRsw(
     tp::convertCovarianceHistoryToFormalErrorHistory( propagatedFormalErrors, propagatedCovariance );
 
     return propagatedFormalErrors;
-}
-
-std::pair< std::vector< double >, std::vector< Eigen::VectorXd > > propagateFormalErrorVectorsRsw(
-        const Eigen::MatrixXd initialCovariance,
-        const std::shared_ptr< tss::OrbitDeterminationManager< STATE_SCALAR_TYPE, TIME_TYPE > > orbitDeterminationManager,
-        const std::vector< double > evaluationTimes )
-{
-    std::cerr << "The propagate_covariance_rsw_split_output function is deprecated as of v1.0, use propagate_covariance_rsw instead"
-              << std::endl;
-
-    std::map< double, Eigen::VectorXd > propagatedFormalErrors =
-            propagateFormalErrorsRsw( initialCovariance, orbitDeterminationManager, evaluationTimes );
-    return std::make_pair( utilities::createVectorFromMapKeys( propagatedFormalErrors ),
-                           utilities::createVectorFromMapValues( propagatedFormalErrors ) );
-}
-
-std::pair< std::vector< double >, std::vector< Eigen::MatrixXd > > propagateCovarianceVectors(
-        const Eigen::MatrixXd initialCovariance,
-        const std::shared_ptr< tp::CombinedStateTransitionAndSensitivityMatrixInterface > stateTransitionInterface,
-        const std::vector< double > evaluationTimes )
-{
-    std::cerr << "The propagate_covariance_split_output function is deprecated as of v1.0, use propagate_covariance instead" << std::endl;
-    std::map< double, Eigen::MatrixXd > propagatedCovariance;
-    tp::propagateCovariance( propagatedCovariance, initialCovariance, stateTransitionInterface, evaluationTimes );
-    return std::make_pair( utilities::createVectorFromMapKeys( propagatedCovariance ),
-                           utilities::createVectorFromMapValues( propagatedCovariance ) );
-}
-
-std::pair< std::vector< double >, std::vector< Eigen::VectorXd > > propagateFormalErrorVectors(
-        const Eigen::MatrixXd initialCovariance,
-        const std::shared_ptr< tp::CombinedStateTransitionAndSensitivityMatrixInterface > stateTransitionInterface,
-        const std::vector< double > evaluationTimes )
-{
-    std::cerr << "The propagate_formal_errors_split_output function is deprecated as of v1.0, use propagate_formal_errors instead"
-              << std::endl;
-
-    std::map< double, Eigen::VectorXd > propagatedFormalErrors;
-    tp::propagateFormalErrors( propagatedFormalErrors, initialCovariance, stateTransitionInterface, evaluationTimes );
-    return std::make_pair( utilities::createVectorFromMapKeys( propagatedFormalErrors ),
-                           utilities::createVectorFromMapValues( propagatedFormalErrors ) );
 }
 
 }  // namespace propagators
@@ -380,108 +329,17 @@ void expose_estimation_analysis( py::module& m )
 
 
      )doc" )
-            .def( "set_constant_weight",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantWeightsMatrix,
-                  py::arg( "weight" ),
-                  R"doc(
-
-         Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-         containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-     )doc" )
-            .def( "set_weights_from_observation_collection",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setWeightsFromObservationCollection,
-                  R"doc(
-
-
-        Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-        containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-)doc" )
-            .def( "set_constant_single_observable_weight",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantSingleObservableWeights,
-                  py::arg( "observable_type" ),
-                  py::arg( "weight" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-)doc" )
-            .def( "set_constant_single_observable_vector_weight",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantSingleObservableVectorWeights,
-                  py::arg( "observable_type" ),
-                  py::arg( "weight" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-)doc" )
-            .def( "set_constant_single_observable_and_link_end_weight",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantSingleObservableAndLinkEndsWeights,
-                  py::arg( "observable_type" ),
-                  py::arg( "link_ends" ),
-                  py::arg( "weight" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-)doc" )
-            .def( "set_constant_single_observable_and_link_end_vector_"
-                  "weight",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantSingleObservableAndLinkEndsVectorWeights,
-                  py::arg( "observable_type" ),
-                  py::arg( "link_ends" ),
-                  py::arg( "weight" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-)doc" )
-            .def( "set_total_single_observable_and_link_end_vector_"
-                  "weight",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setTabulatedSingleObservableAndLinkEndsWeights,
-                  py::arg( "observable_type" ),
-                  py::arg( "link_ends" ),
-                  py::arg( "weight_vector" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-
-)doc" )
-            .def( "set_constant_weight_per_observable",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantPerObservableWeightsMatrix,
-                  py::arg( "weight_per_observable" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-
-     )doc" )
-            .def( "set_constant_vector_weight_per_observable",
-                  &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setConstantPerObservableVectorWeightsMatrix,
-                  py::arg( "weight_per_observable" ),
-                  R"doc(
-
-Function is deprecated, weights should be set in the :class:`~tudatpy.estimation.observations.ObservationCollection` object
-containing the data, see `user guide description <https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/observation-collection-manipulation/modifying-collections.html#setting-weights>`_
-
-
-)doc" )
+            .def(
+                    "set_constant_weight",
+                    []( tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >& input, const double weight ) {
+                        tudat::utilities::printDeprecationWarning(
+                                "tudatpy.estimation.estimation_analysis.CovarianceAnalysisInput.set_constant_weight",
+                                "tudatpy.estimation.observations.ObservationCollection.set_constant_weight",
+                                "Deprecated as of v1.1." );
+                        input.getObservationCollection( )->setConstantWeight( weight );
+                    },
+                    py::arg( "weight" ),
+                    R"doc(Deprecated as of v1.1. Set weights on the associated :class:`~tudatpy.estimation.observations.ObservationCollection` instead.)doc" )
             .def( "define_covariance_settings",
                   &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::defineCovarianceSettings,
                   py::arg( "reintegrate_equations_on_first_iteration" ) = true,
@@ -523,10 +381,9 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
 
      )doc" )
-            .def_property( "weight_matrix_diagonal",
-                           &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::getWeightsMatrixDiagonals,
-                           &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setWeightsMatrixDiagonals,
-                           R"doc(
+            .def_property_readonly( "weight_matrix_diagonal",
+                                    &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::getWeightsMatrixDiagonals,
+                                    R"doc(
 
          **read-only**
 
@@ -585,6 +442,17 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
          List of currently attached soft inter-arc continuity-prior settings.
 
          :type: list[InterArcStateContinuityConstraintSettings]
+      )doc" )
+            .def_property( "use_sparse_design_matrix",
+                           &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::getUseSparseDesignMatrix,
+                           &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setUseSparseDesignMatrix,
+                           R"doc(
+
+         Boolean defining whether the design matrix is computed and stored as a sparse matrix, and the least-squares
+         solution is computed with sparse linear algebra. Recommended for problems in which most partials are zero, such
+         as multi-arc estimation. Default is False.
+
+         :type: bool
       )doc" );
 
     py::class_< tss::EstimationInput< STATE_SCALAR_TYPE, TIME_TYPE >,
@@ -609,6 +477,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
                             const Eigen::MatrixXd,
                             const Eigen::VectorXd,
                             const bool,
+                            const bool,
                             const bool >( ),
                   py::arg( "observations_and_times" ),
                   py::arg( "inverse_apriori_covariance" ) = Eigen::MatrixXd::Zero( 0, 0 ),
@@ -619,6 +488,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
                   py::arg( "consider_parameters_deviations" ) = Eigen::VectorXd::Zero( 0 ),
                   py::arg( "apply_final_parameter_correction" ) = true,
                   py::arg( "apply_apriori_parameter_deviation" ) = false,
+                  py::arg( "reset_parameters_to_best_iteration" ) = false,
                   R"doc(
 
          Class constructor.
@@ -639,11 +509,17 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
          consider_parameters_deviations : numpy.ndarray[numpy.float64[n]], default = [ ]
              Deviations of the consider parameters from their nominal values. This should be either a size 0 vector (no consider-parameter deviations), or a vector with the same size as the number of consider parameters.
          apply_final_parameter_correction : bool, default = True
-             Whether to apply the final estimated parameter correction to the simulation models after convergence.
+             Whether to apply the final estimated parameter correction to the simulation models after convergence. Only used to set
+             the simulation models if ``reset_parameters_to_best_iteration`` is ``False``.
          apply_apriori_parameter_deviation : bool, default = False
              Whether to apply the a priori constraint to the total parameter deviation from the parameter vector at the start
              of the estimation. The default preserves the legacy behavior, in which the inverse a priori covariance regularizes
              each differential correction independently.
+         reset_parameters_to_best_iteration : bool, default = False
+             Whether to set the estimated parameters (in the ``parameters_to_estimate``) to those of the best iteration of the
+             estimation after the estimation is finished. If ``False``, they are set to those of the last iteration (see
+             :meth:`~tudatpy.estimation.estimation_analysis.Estimator.perform_estimation`). Setting this to ``False`` is deprecated:
+             the default will change to ``True``, after which this input will be removed.
          Returns
          -------
          :class:`~tudatpy.estimation.estimation_analysis.EstimationInput`
@@ -654,6 +530,19 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
 
      )doc" )
+            .def_readwrite( "iteration_callback",
+                            &tss::EstimationInput< STATE_SCALAR_TYPE, TIME_TYPE >::iterationCallback_,
+                            R"doc(
+
+         Function called in each iteration of the estimation, after the normal equations are solved, as
+         ``f(iteration, residuals, inverse_covariance)``: the iteration number (from 0), the residuals of this iteration (ordered as in
+         :attr:`~tudatpy.estimation.estimation_analysis.EstimationOutput.residual_history`) and the unnormalized inverse covariance
+         matrix of this iteration (as in
+         :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.inverse_covariance`).
+         It can be used to monitor a long estimation while it runs. Default is ``None`` (no callback).
+
+         :type: Callable[[int, numpy.ndarray, numpy.ndarray], None]
+      )doc" )
             .def( "define_estimation_settings",
                   &tss::EstimationInput< STATE_SCALAR_TYPE, TIME_TYPE >::defineEstimationSettings,
                   py::arg( "reintegrate_equations_on_first_iteration" ) = true,
@@ -664,6 +553,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
                   py::arg( "save_state_history_per_iteration" ) = false,
                   py::arg( "limit_condition_number_for_warning" ) = 1.0E8,
                   py::arg( "condition_number_warning_each_iteration" ) = true,
+                  py::arg( "save_variational_results_per_iteration" ) = true,
                   R"doc(
 
          Function to define specific settings for the estimation process
@@ -693,6 +583,10 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          save_state_history_per_iteration : bool, default = False
              Boolean denoting whether the state history and dependent variables are to be saved on each iteration.
+
+         save_variational_results_per_iteration : bool, default = True
+             Boolean denoting whether the state transition and sensitivity matrices are to be saved on each iteration.
+             Only used if ``save_state_history_per_iteration`` is True.
 
          Returns
          -------
@@ -859,7 +753,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          Matrix of partial derivatives :math:`\mathbf{H}=\frac{\partial\mathbf{h}}{\partial\mathbf{p}}`.
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "normalized_design_matrix",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getNormalizedDesignMatrix,
@@ -869,7 +763,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          Normalized version of :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.design_matrix`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "weighted_design_matrix",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getUnnormalizedWeightedDesignMatrix,
@@ -879,7 +773,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          Matrix of weighted partial derivatives, equal to :math:`\mathbf{W}^{1/2}{\mathbf{H}}`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "weighted_normalized_design_matrix",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getNormalizedWeightedDesignMatrix,
@@ -889,7 +783,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          Normalized version of :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.weighted_design_matrix`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "consider_covariance_contribution",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getConsiderCovarianceContribution,
@@ -908,9 +802,8 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          **read-only**
 
-         Covariance matrix of the estimated parameters that includes the contribution of the consider parameters, 
+         Covariance matrix of the estimated parameters that includes the contribution of the consider parameters,
          equal to the sum of the :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.covariance` matrix and the :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.consider_covariance_contribution` matrix.
-
 
          :type: numpy.ndarray[numpy.float64[m, n]]
       )doc" )
@@ -934,7 +827,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          Matrix of partial derivatives of observations w.r.t. consider parameters :math:`\mathbf{H}_c=\frac{\partial\mathbf{h}}{\partial\mathbf{c}}`.
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly(
                     "normalized_design_matrix_consider_parameters",
@@ -945,7 +838,7 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          Normalized version of :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.design_matrix_consider_parameters`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
 
             .def_readonly( "normalization_terms",
@@ -1017,6 +910,16 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
          :type: numpy.ndarray[numpy.float64[m, n]]
       )doc" )
+            .def_property_readonly( "residual_times",
+                                    &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getResidualTimes,
+                                    R"doc(
+
+         **read-only**
+
+         Observation times corresponding to the entries of the residual vectors (in :attr:`final_residuals` and :attr:`residual_history`), in the same order as :attr:`~tudatpy.estimation.observations.ObservationCollection.concatenated_times` of the observation collection used in the estimation.
+
+         :type: list[float]
+      )doc" )
             .def_property_readonly( "parameter_history",
                                     &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getParameterHistoryMatrix,
                                     R"doc(
@@ -1049,16 +952,48 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
       )doc" )
             .def_readonly( "final_parameters",
                            &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::parameterEstimate_,
-                           R"doc(No documentation found.)doc" )
+                           R"doc(
+
+         **read-only**
+
+         Parameter estimate from the selected best iteration of the estimation.
+
+         :type: numpy.ndarray[numpy.float64[m, 1]]
+
+      )doc" )
             .def_readonly( "exception_during_inversion",
                            &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::exceptionDuringInversion_,
-                           R"doc(No documentation found.)doc" )
+                           R"doc(
+
+         **read-only**
+
+         Whether an exception occurred while solving the estimation normal equations.
+
+         :type: bool
+
+      )doc" )
             .def_readonly( "exception_during_propagation",
                            &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::exceptionDuringPropagation_,
-                           R"doc(No documentation found.)doc" )
+                           R"doc(
+
+         **read-only**
+
+         Whether an exception occurred while propagating the dynamics or variational equations.
+
+         :type: bool
+
+      )doc" )
             .def_readonly( "best_iteration",
                            &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::bestIteration_,
-                           R"doc(No documentation found.)doc" )
+                           R"doc(
+
+         **read-only**
+
+         Zero-based index of the estimation iteration selected as the best result.
+
+         :type: int
+
+      )doc" )
             .def_property_readonly( "inter_arc_continuity_cost_history",
                                     &tss::EstimationOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getInterArcContinuityCostHistory,
                                     R"doc(
@@ -1224,51 +1159,6 @@ containing the data, see `user guide description <https://docs.tudat.space/en/la
 
 
      )doc" );
-
-    /************************** DEPRECATED ***************************/
-
-    m.def( "propagate_covariance_split_output",
-           py::overload_cast< const Eigen::MatrixXd,
-                              const std::shared_ptr< tp::CombinedStateTransitionAndSensitivityMatrixInterface >,
-                              const std::vector< double > >( &tp::propagateCovarianceVectors ),
-           py::arg( "initial_covariance" ),
-           py::arg( "state_transition_interface" ),
-           py::arg( "output_times" ) );
-
-    m.def( "propagate_formal_errors_split_output",
-           py::overload_cast< const Eigen::MatrixXd,
-                              const std::shared_ptr< tp::CombinedStateTransitionAndSensitivityMatrixInterface >,
-                              const std::vector< double > >( &tp::propagateFormalErrorVectors ),
-           py::arg( "initial_covariance" ),
-           py::arg( "state_transition_interface" ),
-           py::arg( "output_times" ) );
-}
-
-void expose_estimation_analysis_orbit_determination_helpers( py::module& m )
-{
-    m.def( "propagate_covariance_rsw_split_output",
-           &tp::propagateCovarianceVectorsRsw,
-           py::arg( "initial_covariance" ),
-           py::arg( "estimator" ),
-           py::arg( "output_times" ) );
-
-    m.def( "propagate_formal_errors_rsw_split_output",
-           &tp::propagateFormalErrorVectorsRsw,
-           py::arg( "initial_covariance" ),
-           py::arg( "estimator" ),
-           py::arg( "output_times" ) );
-
-    m.def( "propagate_covariance_rsw_split_output",
-           &tp::propagateCovarianceVectorsRsw,
-           py::arg( "initial_covariance" ),
-           py::arg( "estimator" ),
-           py::arg( "output_times" ) );
-
-    m.def( "propagate_formal_errors_rsw_split_output",
-           &tp::propagateFormalErrorVectorsRsw,
-           py::arg( "initial_covariance" ),
-           py::arg( "estimator" ),
-           py::arg( "output_times" ) );
 }
 
 }  // namespace estimation_analysis

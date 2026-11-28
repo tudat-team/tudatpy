@@ -11,14 +11,21 @@
 #ifndef TUDAT_PODINPUTOUTPUTTYPES_H
 #define TUDAT_PODINPUTOUTPUTTYPES_H
 
+#include <cstdint>
+#include <functional>
 #include <map>
 #include <vector>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
+#include <string>
+#include <variant>
 
 #include <Eigen/Core>
 #include <Eigen/LU>
+#include <Eigen/SparseCore>
 
+#include <cereal/cereal.hpp>
 #include <cereal/access.hpp>
 #include <cereal/types/base_class.hpp>
 #include <cereal/types/polymorphic.hpp>
@@ -26,6 +33,7 @@
 #include <cereal/types/vector.hpp>
 
 #include "tudat/basics/timeType.h"
+#include "tudat/math/basic/leastSquaresTraits.h"
 #include "tudat/astro/observation_models/linkTypeDefs.h"
 #include "tudat/astro/observation_models/observableTypes.h"
 #include "tudat/simulation/estimation_setup/interArcStateContinuityConstraintSettings.h"
@@ -38,6 +46,10 @@ namespace tudat
 namespace simulation_setup
 {
 
+using linear_algebra::Dense;
+using linear_algebra::MatrixTraits;
+using linear_algebra::Sparse;
+
 template< typename ObservationScalarType = double, typename TimeType = double >
 class CovarianceAnalysisInput
 {
@@ -48,10 +60,9 @@ public:
             const Eigen::MatrixXd considerCovariance = Eigen::MatrixXd::Zero( 0, 0 ) ):
         observationCollection_( observationCollection ), inverseOfAprioriCovariance_( inverseOfAprioriCovariance ),
         considerCovariance_( considerCovariance ), limitConditionNumberForWarning_( 1.0E8 ), reintegrateEquationsOnFirstIteration_( true ),
-        reintegrateVariationalEquations_( true ), saveDesignMatrix_( true ), printOutput_( true )
+        reintegrateVariationalEquations_( true ), saveDesignMatrix_( true ), printOutput_( true ), useSparseDesignMatrix_( false )
     {
         //        weightsMatrixDiagonals_ = observationCollection->getConcatenatedWeights( );
-        //        setConstantWeightsMatrix( 1.0 );
 
         considerParametersIncluded_ = false;
         if( considerCovariance.size( ) > 0 )
@@ -61,300 +72,6 @@ public:
     }
 
     virtual ~CovarianceAnalysisInput( ) {}
-
-    void setWeightsFromObservationCollection( )
-    {
-        std::cerr << "setWeightsFromObservationCollection is deprecated: the weightsMatrixDiagonals_ vector is now by default defined by "
-                     "the weights stored in the ObservationCollection object. "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-    }
-
-    //! Function to set a constant values for all observation weights
-    /*!
-     * Function to set a constant values for all observation weights
-     * \param constantWeight Constant weight that is to be set for all observations
-     */
-    void setConstantWeightsMatrix( const double constantWeight = 1.0 )
-    {
-        observationCollection_->setConstantWeight( constantWeight );
-    }
-
-    //! Set constant scalar weight for all observables of given type
-    void setConstantSingleObservableWeights( const observation_models::ObservableType currentObservable, const double weight )
-    {
-        std::cerr << "Warning, function setConstantSingleObservableWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level. "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-
-        std::map< observation_models::ObservableType, std::pair< int, int > > observationTypeStartAndSize =
-                observationCollection_->getObservationTypeStartAndSize( );
-        if( observationTypeStartAndSize.count( currentObservable ) == 0 )
-        {
-            std::cerr << "Warning when setting weights for data type " << std::to_string( currentObservable ) << ". "
-                      << " No data of given type found." << std::endl;
-        }
-        else
-        {
-            observationCollection_->setConstantWeight( weight, observationParser( currentObservable ) );
-        }
-    }
-
-    //! Set constant vector weight for all observables of given type
-    void setConstantSingleObservableVectorWeights( const observation_models::ObservableType currentObservable,
-                                                   const Eigen::VectorXd weight )
-    {
-        std::cerr << "Warning, function setConstantSingleObservableVectorWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level. "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-
-        std::map< observation_models::ObservableType, std::pair< int, int > > observationTypeStartAndSize =
-                observationCollection_->getObservationTypeStartAndSize( );
-        if( observationTypeStartAndSize.count( currentObservable ) == 0 )
-        {
-            std::cerr << "Warning when setting weights for data type " << std::to_string( currentObservable ) << ". "
-                      << " No data of given type found." << std::endl;
-        }
-        else
-        {
-            observationCollection_->setConstantWeight( weight, observationParser( currentObservable ) );
-        }
-    }
-
-    //! Set constant scalar weight for all observables of given type and link ends
-    void setConstantSingleObservableAndLinkEndsWeights( const observation_models::ObservableType currentObservable,
-                                                        const observation_models::LinkEnds currentLinkEnds,
-                                                        const double weight )
-    {
-        std::cerr << "Warning, function setConstantSingleObservableAndLinkEndsWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level. "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, double > weightsPerParser;
-        std::shared_ptr< observation_models::ObservationCollectionParser > multiTypeParser =
-                observationParser( std::vector< std::shared_ptr< observation_models::ObservationCollectionParser > >(
-                        { observationParser( currentObservable ), observationParser( currentLinkEnds ) } ) );
-        weightsPerParser[ multiTypeParser ] = weight;
-        observationCollection_->setConstantWeightPerObservable( weightsPerParser );
-    }
-
-    //! Set constant vector weight for all observables of given type and link ends
-    void setConstantSingleObservableAndLinkEndsVectorWeights( const observation_models::ObservableType currentObservable,
-                                                              const observation_models::LinkEnds currentLinkEnds,
-                                                              const Eigen::VectorXd weight )
-    {
-        std::cerr << "Warning, function setConstantSingleObservableAndLinkEndsVectorWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level. "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, Eigen::VectorXd > weightsPerParser;
-        std::shared_ptr< observation_models::ObservationCollectionParser > multiTypeParser =
-                observationParser( std::vector< std::shared_ptr< observation_models::ObservationCollectionParser > >(
-                        { observationParser( currentObservable ), observationParser( currentLinkEnds ) } ) );
-        weightsPerParser[ multiTypeParser ] = weight;
-        observationCollection_->setConstantWeightPerObservable( weightsPerParser );
-    }
-
-    //! Set constant vector weight for all observables of given type and link ends
-    void setTabulatedSingleObservableAndLinkEndsWeights( const observation_models::ObservableType currentObservable,
-                                                         const observation_models::LinkEnds currentLinkEnds,
-                                                         const Eigen::VectorXd weight )
-    {
-        std::cerr << "Warning, function setTabulatedSingleObservableAndLinkEndsWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level. "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        observationCollection_->setTabulatedWeights(
-                weight,
-                observationParser( std::vector< std::shared_ptr< observation_models::ObservationCollectionParser > >(
-                        { observationParser( currentObservable ), observationParser( currentLinkEnds ) } ) ) );
-    }
-
-    //! Function to set a values for observation weights, constant per observable type
-    /*!
-     * Function to set a values for observation weights, constant per observable type
-     * \param weightPerObservable Values for observation weights, constant per observable type
-     */
-    void setConstantPerObservableWeightsMatrix( const std::map< observation_models::ObservableType, double > weightPerObservable )
-    {
-        std::cerr << "Warning, function setConstantPerObservableWeightsMatrix is deprecated, "
-                     "weights should preferably be defined at the observation collection level "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, double > weightsPerObservationParser;
-        for( auto observableIt : weightPerObservable )
-        {
-            weightsPerObservationParser[ observationParser( observableIt.first ) ] = observableIt.second;
-        }
-        observationCollection_->setConstantWeightPerObservable( weightsPerObservationParser );
-    }
-
-    void setConstantPerObservableVectorWeightsMatrix(
-            const std::map< observation_models::ObservableType, Eigen::VectorXd > weightPerObservable )
-    {
-        std::cerr << "Warning, function setConstantPerObservableVectorWeightsMatrix is deprecated, "
-                     "weights should be defined at the observation collection level "
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, Eigen::VectorXd > weightsPerObservationParser;
-        for( auto observableIt : weightPerObservable )
-        {
-            weightsPerObservationParser[ observationParser( observableIt.first ) ] = observableIt.second;
-        }
-        observationCollection_->setConstantWeightPerObservable( weightsPerObservationParser );
-    }
-
-    //! Function to set a values for observation weights, constant per observable type and link ends type
-    /*!
-     * Function to set a values for observation weights, constant per observable type and link ends type
-     * \param weightPerObservableAndLinkEnds Values for observation weights, constant per observable type and link ends type
-     */
-    void setConstantPerObservableAndLinkEndsWeights(
-            const std::map< observation_models::ObservableType, std::map< observation_models::LinkEnds, double > >
-                    weightPerObservableAndLinkEnds )
-    {
-        std::cerr << "Warning, function setConstantPerObservableAndLinkEndsWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level."
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, double > weightPerObservationParser;
-        for( auto observableIt : weightPerObservableAndLinkEnds )
-        {
-            for( auto linkEndsIt : observableIt.second )
-            {
-                weightPerObservationParser[ observationParser(
-                        std::vector< std::shared_ptr< observation_models::ObservationCollectionParser > >(
-                                { observationParser( observableIt.first ), observationParser( linkEndsIt.first ) } ) ) ] =
-                        linkEndsIt.second;
-            }
-        }
-        observationCollection_->setConstantWeightPerObservable( weightPerObservationParser );
-    }
-
-    void setConstantPerObservableAndLinkEndsVectorWeights(
-            const std::map< observation_models::ObservableType, std::map< observation_models::LinkEnds, Eigen::VectorXd > >
-                    weightPerObservableAndLinkEnds )
-    {
-        std::cerr << "Warning, function setConstantPerObservableAndLinkEndsVectorWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level."
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, Eigen::VectorXd > weightPerObservationParser;
-        for( auto observableIt : weightPerObservableAndLinkEnds )
-        {
-            for( auto linkEndsIt : observableIt.second )
-            {
-                weightPerObservationParser[ observationParser(
-                        std::vector< std::shared_ptr< observation_models::ObservationCollectionParser > >(
-                                { observationParser( observableIt.first ), observationParser( linkEndsIt.first ) } ) ) ] =
-                        linkEndsIt.second;
-            }
-        }
-        observationCollection_->setConstantWeightPerObservable( weightPerObservationParser );
-    }
-
-    void setConstantPerObservableAndLinkEndsWeights( const observation_models::ObservableType observableType,
-                                                     const std::vector< observation_models::LinkEnds >& linkEnds,
-                                                     const double weight )
-    {
-        std::cerr << "Warning, function setConstantPerObservableAndLinkEndsWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level."
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< observation_models::ObservableType, std::map< observation_models::LinkEnds, double > > weightPerObservableAndLinkEnds;
-        for( unsigned int i = 0; i < linkEnds.size( ); i++ )
-        {
-            weightPerObservableAndLinkEnds[ observableType ][ linkEnds.at( i ) ] = weight;
-        }
-        setConstantPerObservableAndLinkEndsWeights( weightPerObservableAndLinkEnds );
-    }
-
-    void setConstantPerObservableAndLinkEndsVectorWeights( const observation_models::ObservableType observableType,
-                                                           const std::vector< observation_models::LinkEnds >& linkEnds,
-                                                           const Eigen::VectorXd weight )
-    {
-        std::cerr << "Warning, function setConstantPerObservableAndLinkEndsVectorWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level."
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< observation_models::ObservableType, std::map< observation_models::LinkEnds, Eigen::VectorXd > >
-                weightPerObservableAndLinkEnds;
-        for( unsigned int i = 0; i < linkEnds.size( ); i++ )
-        {
-            weightPerObservableAndLinkEnds[ observableType ][ linkEnds.at( i ) ] = weight;
-        }
-        setConstantPerObservableAndLinkEndsVectorWeights( weightPerObservableAndLinkEnds );
-    }
-
-    void setTabulatedPerObservableAndLinkEndsWeights(
-            const std::map< observation_models::ObservableType, std::map< observation_models::LinkEnds, Eigen::VectorXd > >
-                    weightsPerObservableAndLinkEnds )
-    {
-        std::cerr << "Warning, function setTabulatedPerObservableAndLinkEndsWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level."
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< std::shared_ptr< observation_models::ObservationCollectionParser >, Eigen::VectorXd > weightPerObservableParser;
-        for( auto observableIt : weightsPerObservableAndLinkEnds )
-        {
-            for( auto linkEndsIt : observableIt.second )
-            {
-                weightPerObservableParser[ observationParser(
-                        std::vector< std::shared_ptr< observation_models::ObservationCollectionParser > >(
-                                { observationParser( observableIt.first ), observationParser( linkEndsIt.first ) } ) ) ] =
-                        linkEndsIt.second;
-            }
-        }
-        observationCollection_->setTabulatedWeights( weightPerObservableParser );
-    }
-
-    void setTabulatedPerObservableAndLinkEndsWeights( const observation_models::ObservableType observableType,
-                                                      const std::vector< observation_models::LinkEnds >& linkEnds,
-                                                      const Eigen::VectorXd weights )
-    {
-        std::cerr << "Warning, function setTabulatedPerObservableAndLinkEndsWeights is deprecated, "
-                     "weights should preferably be defined at the observation collection level."
-                     "(see "
-                     "https://docs.tudat.space/en/latest/user-guide/state-estimation/observation-simulation/"
-                     "observation-collection-manipulation/modifying-collections.html#setting-weights)."
-                  << std::endl;
-        std::map< observation_models::ObservableType, std::map< observation_models::LinkEnds, Eigen::VectorXd > >
-                weightsPerObservableAndLinkEnds;
-        for( unsigned int i = 0; i < linkEnds.size( ); i++ )
-        {
-            weightsPerObservableAndLinkEnds[ observableType ][ linkEnds.at( i ) ] = weights;
-        }
-        setTabulatedPerObservableAndLinkEndsWeights( weightsPerObservableAndLinkEnds );
-    }
 
     //! Function to return the total data structure of observations and associated times/link ends/type (by reference)
     /*!
@@ -429,14 +146,6 @@ public:
         return observationCollection_->getConcatenatedWeights( );
     }
 
-    void setWeightsMatrixDiagonals( const Eigen::VectorXd& weightsMatrixDiagonals )
-    {
-        std::cerr << "Warning, function setWeightsMatrixDiagonals is deprecated, "
-                     "weights should preferably be defined at the observation collection level.";
-        observationCollection_->setTabulatedWeights( weightsMatrixDiagonals );
-        //        weightsMatrixDiagonals_ = weightsMatrixDiagonals;
-    }
-
     //! Function to return the boolean denoting whether the dynamics and variational equations are reintegrated on first iteration
     /*!
      * Function to return the boolean denoting whether the dynamics and variational equations are to be reintegrated on first
@@ -496,6 +205,16 @@ public:
         return considerParametersIncluded_;
     }
 
+    bool getUseSparseDesignMatrix( ) const
+    {
+        return useSparseDesignMatrix_;
+    }
+
+    void setUseSparseDesignMatrix( const bool useSparseDesignMatrix )
+    {
+        useSparseDesignMatrix_ = useSparseDesignMatrix;
+    }
+
     //! Configure soft inter-arc translational state continuity priors.
     /*!
      * Configure soft inter-arc translational state continuity priors for covariance analysis and estimation.
@@ -545,6 +264,9 @@ protected:
 
     //! Boolean denoting whether consider parameters are included in the covariance analysis
     bool considerParametersIncluded_;
+
+    //! Boolean denoting whether to use a sparse design matrix
+    bool useSparseDesignMatrix_;
 
     //! Soft inter-arc translational state continuity priors. Empty by default (feature off).
     std::vector< std::shared_ptr< InterArcStateContinuityConstraintSettings > > interArcContinuityConstraints_;
@@ -634,6 +356,8 @@ public:
      * size 0) by default
      * \param applyAprioriParameterDeviation Whether to apply the a priori constraint to the total parameter deviation from
      * the parameter vector at the start of the estimation. If false, the legacy correction-only regularization is used.
+     * \param resetParametersToBestIteration Whether to set the estimated parameters to those of the best iteration after the
+     * estimation. If false (deprecated), they are those of the last iteration.
      */
     EstimationInput(
             const std::shared_ptr< observation_models::ObservationCollection< ObservationScalarType, TimeType > >& observationCollection,
@@ -642,12 +366,14 @@ public:
             const Eigen::MatrixXd considerCovariance = Eigen::MatrixXd::Zero( 0, 0 ),
             const Eigen::VectorXd considerParametersDeviations = Eigen::VectorXd::Zero( 0 ),
             const bool applyFinalParameterCorrection = true,
-            const bool applyAprioriParameterDeviation = false ):
+            const bool applyAprioriParameterDeviation = false,
+            const bool resetParametersToBestIteration = false ):
         CovarianceAnalysisInput< ObservationScalarType, TimeType >( observationCollection, inverseOfAprioriCovariance, considerCovariance ),
         saveResidualsAndParametersFromEachIteration_( true ), saveStateHistoryForEachIteration_( false ),
-        convergenceChecker_( convergenceChecker ), considerParametersDeviations_( considerParametersDeviations ),
-        conditionNumberWarningEachIteration_( true ), applyFinalParameterCorrection_( applyFinalParameterCorrection ),
-        applyAprioriParameterDeviation_( applyAprioriParameterDeviation )
+        saveVariationalResultsForEachIteration_( true ), convergenceChecker_( convergenceChecker ),
+        considerParametersDeviations_( considerParametersDeviations ), conditionNumberWarningEachIteration_( true ),
+        applyFinalParameterCorrection_( applyFinalParameterCorrection ), applyAprioriParameterDeviation_( applyAprioriParameterDeviation ),
+        resetParametersToBestIteration_( resetParametersToBestIteration )
 
     {
         if( this->areConsiderParametersIncluded( ) )
@@ -689,6 +415,8 @@ public:
      *  \param saveResidualsAndParametersFromEachIteration Boolean denoting whether the residuals and parameters from the each
      *  iteration are to be saved
      *  \param saveStateHistoryForEachIteration Boolean denoting whether the state history is to be saved on each iteration
+     *  \param saveVariationalResultsForEachIteration Boolean denoting whether the state transition and sensitivity
+     *  matrices are to be saved on each iteration (only used if saveStateHistoryForEachIteration is true)
      */
     void defineEstimationSettings( const bool reintegrateEquationsOnFirstIteration = 1,
                                    const bool reintegrateVariationalEquations = 1,
@@ -697,7 +425,8 @@ public:
                                    const bool saveResidualsAndParametersFromEachIteration = 1,
                                    const bool saveStateHistoryForEachIteration = 0,
                                    const double limitConditionNumberForWarning = 1.0E8,
-                                   const bool conditionNumberWarningEachIteration = true )
+                                   const bool conditionNumberWarningEachIteration = true,
+                                   const bool saveVariationalResultsForEachIteration = 1 )
     {
         this->reintegrateEquationsOnFirstIteration_ = reintegrateEquationsOnFirstIteration;
         this->reintegrateVariationalEquations_ = reintegrateVariationalEquations;
@@ -705,6 +434,7 @@ public:
         this->printOutput_ = printOutput;
         this->saveResidualsAndParametersFromEachIteration_ = saveResidualsAndParametersFromEachIteration;
         this->saveStateHistoryForEachIteration_ = saveStateHistoryForEachIteration;
+        this->saveVariationalResultsForEachIteration_ = saveVariationalResultsForEachIteration;
         this->limitConditionNumberForWarning_ = limitConditionNumberForWarning;
         this->conditionNumberWarningEachIteration_ = conditionNumberWarningEachIteration;
     }
@@ -739,17 +469,30 @@ public:
         return saveStateHistoryForEachIteration_;
     }
 
+    //! Function to return the boolean denoting whether the state transition and sensitivity matrices are to be saved on each iteration
+    bool getSaveVariationalResultsForEachIteration( )
+    {
+        return saveVariationalResultsForEachIteration_;
+    }
+
     //! Return whether the a priori constraint is applied to the total deviation from the initial parameter vector.
     bool getApplyAprioriParameterDeviation( ) const
     {
         return applyAprioriParameterDeviation_;
     }
 
+    //! Function called in each iteration, after the normal equations are solved, with the iteration number, the residuals and
+    //! the unnormalized inverse covariance; empty if not used.
+    std::function< void( const int, const Eigen::VectorXd&, const Eigen::MatrixXd& ) > iterationCallback_;
+
     //! Boolean denoting whether the residuals and parameters from the each iteration are to be saved
     bool saveResidualsAndParametersFromEachIteration_;
 
     //! Boolean denoting whether the state history is to be saved on each iteration.
     bool saveStateHistoryForEachIteration_;
+
+    //! Boolean denoting whether the state transition and sensitivity matrices are to be saved on each iteration.
+    bool saveVariationalResultsForEachIteration_;
 
     std::shared_ptr< EstimationConvergenceChecker > convergenceChecker_;
 
@@ -762,6 +505,9 @@ public:
 
     //! Whether to use the total parameter deviation for the iterative a priori constraint.
     bool applyAprioriParameterDeviation_;
+
+    //! Whether to set the estimated parameters to those of the best (rather than the last) iteration after the estimation.
+    bool resetParametersToBestIteration_;
 };
 
 inline std::shared_ptr< EstimationConvergenceChecker > estimationConvergenceChecker( const unsigned int maximumNumberOfIterations = 5,
@@ -783,15 +529,97 @@ Eigen::MatrixXd normaliseUnnormaliseInverseCovarianceMatrix( Eigen::MatrixXd& in
                                                              Eigen::VectorXd& normalisationFactors,
                                                              const bool normalise );
 
+using DenseOrSparseOrNoMatrix = std::variant< std::monostate, Eigen::MatrixXd, Eigen::SparseMatrix< double > >;
+
+//! Dense or sparse matrix
+using DenseOrSparseMatrix = std::variant< Eigen::MatrixXd, Eigen::SparseMatrix< double > >;
+
+//! Function to get the number of columns of an optionally saved (dense or sparse) matrix; zero if it is absent
+inline int getNumberOfColumns( const DenseOrSparseOrNoMatrix& matrix )
+{
+    if( std::holds_alternative< Eigen::MatrixXd >( matrix ) )
+    {
+        return static_cast< int >( std::get< Eigen::MatrixXd >( matrix ).cols( ) );
+    }
+    else if( std::holds_alternative< Eigen::SparseMatrix< double > >( matrix ) )
+    {
+        return static_cast< int >( std::get< Eigen::SparseMatrix< double > >( matrix ).cols( ) );
+    }
+    else
+    {
+        return 0;
+    }
+}
+
+//! Function to compare two optionally saved (dense or sparse) matrices for exact equality of storage type and values
+/*!
+ * Sparse matrices are compared by value, independent of explicitly stored zeros, with the same semantics as the comparison
+ * of dense matrices (NaN entries compare unequal).
+ */
+inline bool areOptionalMatricesEqual( const DenseOrSparseOrNoMatrix& first, const DenseOrSparseOrNoMatrix& second )
+{
+    if( first.index( ) != second.index( ) )
+    {
+        return false;
+    }
+    else if( std::holds_alternative< Eigen::MatrixXd >( first ) )
+    {
+        const Eigen::MatrixXd& firstMatrix = std::get< Eigen::MatrixXd >( first );
+        const Eigen::MatrixXd& secondMatrix = std::get< Eigen::MatrixXd >( second );
+        return firstMatrix.rows( ) == secondMatrix.rows( ) && firstMatrix.cols( ) == secondMatrix.cols( ) && firstMatrix == secondMatrix;
+    }
+    else if( std::holds_alternative< Eigen::SparseMatrix< double > >( first ) )
+    {
+        Eigen::SparseMatrix< double > firstMatrix = std::get< Eigen::SparseMatrix< double > >( first );
+        Eigen::SparseMatrix< double > secondMatrix = std::get< Eigen::SparseMatrix< double > >( second );
+        if( firstMatrix.rows( ) != secondMatrix.rows( ) || firstMatrix.cols( ) != secondMatrix.cols( ) )
+        {
+            return false;
+        }
+
+        // Remove explicitly stored zeros (keeping NaN entries), after which equal matrices have identical compressed storage
+        auto isNotZero = []( const Eigen::Index&, const Eigen::Index&, const double& value ) { return value != 0.0; };
+        firstMatrix.prune( isNotZero );
+        secondMatrix.prune( isNotZero );
+        firstMatrix.makeCompressed( );
+        secondMatrix.makeCompressed( );
+        if( firstMatrix.nonZeros( ) != secondMatrix.nonZeros( ) )
+        {
+            return false;
+        }
+        for( Eigen::Index k = 0; k <= firstMatrix.outerSize( ); k++ )
+        {
+            if( firstMatrix.outerIndexPtr( )[ k ] != secondMatrix.outerIndexPtr( )[ k ] )
+            {
+                return false;
+            }
+        }
+        for( Eigen::Index k = 0; k < firstMatrix.nonZeros( ); k++ )
+        {
+            if( firstMatrix.innerIndexPtr( )[ k ] != secondMatrix.innerIndexPtr( )[ k ] ||
+                !( firstMatrix.valuePtr( )[ k ] == secondMatrix.valuePtr( )[ k ] ) )
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    else
+    {
+        // Both absent
+        return true;
+    }
+}
+
 template< typename ObservationScalarType = double, typename TimeType = double >
 struct CovarianceAnalysisOutput {
     virtual ~CovarianceAnalysisOutput( ) = default;
 
-    CovarianceAnalysisOutput( const Eigen::MatrixXd& normalizedDesignMatrix,
+    CovarianceAnalysisOutput( const DenseOrSparseOrNoMatrix& normalizedDesignMatrix,
                               const Eigen::VectorXd& weightsMatrixDiagonal,
                               const Eigen::VectorXd& designMatrixTransformationDiagonal,
                               const Eigen::MatrixXd& inverseNormalizedCovarianceMatrix,
-                              const Eigen::MatrixXd& normalizedDesignMatrixConsiderParameters = Eigen::MatrixXd::Zero( 0, 0 ),
+                              const DenseOrSparseOrNoMatrix& normalizedDesignMatrixConsiderParameters = DenseOrSparseOrNoMatrix( ),
                               const Eigen::VectorXd& considerNormalizationFactors = Eigen::VectorXd::Zero( 0 ),
                               const Eigen::MatrixXd& considerCovarianceContribution = Eigen::MatrixXd::Zero( 0, 0 ),
                               const Eigen::MatrixXd& considerCovariance = Eigen::MatrixXd::Zero( 0, 0 ),
@@ -806,9 +634,12 @@ struct CovarianceAnalysisOutput {
         interArcContinuityCost_( interArcContinuityCost ), interArcContinuityDiscrepancies_( interArcContinuityDiscrepancies ),
         exceptionDuringPropagation_( exceptionDuringPropagation )
     {
-        if( ( normalizedDesignMatrix.rows( ) == 0 ) && ( normalizedDesignMatrix_.cols( ) == 0 ) &&
-            ( normalizedDesignMatrixConsiderParameters.rows( ) == 0 ) && ( normalizedDesignMatrixConsiderParameters.cols( ) == 0 ) &&
-            !( ( weightsMatrixDiagonal.rows( ) == 0 ) && ( inverseNormalizedCovarianceMatrix.rows( ) == 0 ) ) )
+        // There were some extensive checks here to see if the design matrix was non-empty.
+        // The idea was to use the empty matrix `MatrixXd(0, 0)` as a place-holder for
+        // no design matrix being saved. Where we use `std::optional` or `std::variant`
+        // instead, we have an explicit representation for the absence of a saved
+        // design matrix, and the current check should suffice.
+        if( normalizedDesignMatrix_.index( ) == 0 )
         {
             designMatrixSaved_ = false;
         }
@@ -817,7 +648,7 @@ struct CovarianceAnalysisOutput {
             designMatrixSaved_ = true;
         }
         considerParametersIncluded_ = false;
-        if( normalizedDesignMatrixConsiderParameters.size( ) > 0 && considerNormalizationFactors.size( ) > 0 &&
+        if( getNumberOfColumns( normalizedDesignMatrixConsiderParameters ) > 0 && considerNormalizationFactors.size( ) > 0 &&
             considerCovarianceContribution.size( ) > 0 )
         {
             considerParametersIncluded_ = true;
@@ -888,51 +719,84 @@ struct CovarianceAnalysisOutput {
         return unnormalizedCovarianceMatrix_;
     }
 
+    //! Function to retrieve the matrix of normalized partial derivatives in the requested storage
+    /*!
+     * Function to retrieve the matrix of normalized partial derivatives, converted to the storage class `S`
+     * (`Dense` or `Sparse`) if it was saved in the other one.
+     * \return Matrix of normalized partial derivatives
+     */
+    template< typename S >
+    typename MatrixTraits< double, S >::matrix_type getNormalizedDesignMatrixGeneric( ) const
+    {
+        using traits = MatrixTraits< double, S >;
+        if( designMatrixSaved_ && std::holds_alternative< Eigen::MatrixXd >( normalizedDesignMatrix_ ) )
+        {
+            return traits::from_dense( std::get< Eigen::MatrixXd >( normalizedDesignMatrix_ ) );
+        }
+        else if( designMatrixSaved_ && std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrix_ ) )
+        {
+            return traits::from_sparse( std::get< Eigen::SparseMatrix< double > >( normalizedDesignMatrix_ ) );
+        }
+        else
+        {
+            return returnNoDesignMatrixAvailableGeneric< S >( );
+        }
+    }
+
+    template< typename S >
+    typename MatrixTraits< double, S >::matrix_type getUnnormalizedDesignMatrixGeneric( ) const
+    {
+        if( designMatrixSaved_ )
+        {
+            return getNormalizedDesignMatrixGeneric< S >( ) * designMatrixTransformationDiagonal_.asDiagonal( );
+        }
+        else
+        {
+            return returnNoDesignMatrixAvailableGeneric< S >( );
+        }
+    }
+
     //! Function to retrieve the matrix of unnormalized partial derivatives
     /*!
      * Function to retrieve the matrix of unnormalized partial derivatives (typically detnoed as H)
-     * \return Matrix of unnormalized partial derivatives
+     * \return Matrix of unnormalized partial derivatives, sparse if it was saved as a sparse matrix, dense otherwise
      */
-    Eigen::MatrixXd getUnnormalizedDesignMatrix( )
+    DenseOrSparseMatrix getUnnormalizedDesignMatrix( ) const
     {
-        if( designMatrixSaved_ )
+        if( std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrix_ ) )
         {
-            Eigen::MatrixXd unnormalizedPartialDerivatives =
-                    Eigen::MatrixXd::Zero( normalizedDesignMatrix_.rows( ), normalizedDesignMatrix_.cols( ) );
-
-            for( int i = 0; i < designMatrixTransformationDiagonal_.rows( ); i++ )
-            {
-                unnormalizedPartialDerivatives.block( 0, i, normalizedDesignMatrix_.rows( ), 1 ) =
-                        normalizedDesignMatrix_.block( 0, i, normalizedDesignMatrix_.rows( ), 1 ) *
-                        designMatrixTransformationDiagonal_( i );
-            }
-            return unnormalizedPartialDerivatives;
+            return getUnnormalizedDesignMatrixGeneric< Sparse >( );
         }
         else
         {
-            return returnNoDesignMatrixAvailable( );
+            return getUnnormalizedDesignMatrixGeneric< Dense >( );
         }
     }
 
-    Eigen::MatrixXd getNormalizedDesignMatrix( )
+    DenseOrSparseMatrix getNormalizedDesignMatrix( ) const
     {
-        if( designMatrixSaved_ )
+        if( std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrix_ ) )
         {
-            return normalizedDesignMatrix_;
+            return getNormalizedDesignMatrixGeneric< Sparse >( );
         }
         else
         {
-            return returnNoDesignMatrixAvailable( );
+            return getNormalizedDesignMatrixGeneric< Dense >( );
         }
     }
 
-    Eigen::MatrixXd getNormalizedWeightedDesignMatrix( )
+    DenseOrSparseMatrix getNormalizedWeightedDesignMatrix( ) const
     {
-        if( designMatrixSaved_ )
+        if( designMatrixSaved_ && std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrix_ ) )
         {
-            Eigen::MatrixXd weightedNormalizedDesignMatrix = normalizedDesignMatrix_;
-            scaleDesignMatrixWithWeights( weightedNormalizedDesignMatrix, weightsMatrixDiagonal_ );
-            return weightedNormalizedDesignMatrix;
+            return Eigen::SparseMatrix< double >( weightsMatrixDiagonal_.cwiseSqrt( ).asDiagonal( ) *
+                                                  getNormalizedDesignMatrixGeneric< Sparse >( ) );
+        }
+        else if( designMatrixSaved_ )
+        {
+            Eigen::MatrixXd A = getNormalizedDesignMatrixGeneric< Dense >( );
+            scaleDesignMatrixWithWeights( A, weightsMatrixDiagonal_ );
+            return A;
         }
         else
         {
@@ -955,11 +819,16 @@ struct CovarianceAnalysisOutput {
         return unnormalizedCovarianceWithConsiderParameters_;
     }
 
-    Eigen::MatrixXd getNormalizedDesignMatrixConsiderParameters( )
+    //! Function to retrieve the normalized partials w.r.t. consider parameters, sparse if saved as a sparse matrix, dense otherwise
+    DenseOrSparseMatrix getNormalizedDesignMatrixConsiderParameters( )
     {
-        if( designMatrixSaved_ )
+        if( designMatrixSaved_ && std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrixConsiderParameters_ ) )
         {
-            return normalizedDesignMatrixConsiderParameters_;
+            return std::get< Eigen::SparseMatrix< double > >( normalizedDesignMatrixConsiderParameters_ );
+        }
+        else if( designMatrixSaved_ && std::holds_alternative< Eigen::MatrixXd >( normalizedDesignMatrixConsiderParameters_ ) )
+        {
+            return std::get< Eigen::MatrixXd >( normalizedDesignMatrixConsiderParameters_ );
         }
         else
         {
@@ -972,11 +841,16 @@ struct CovarianceAnalysisOutput {
         return considerNormalizationFactors_;
     }
 
-    Eigen::MatrixXd getUnnormalizedWeightedDesignMatrix( )
+    DenseOrSparseMatrix getUnnormalizedWeightedDesignMatrix( )
     {
-        if( designMatrixSaved_ )
+        if( designMatrixSaved_ && std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrix_ ) )
         {
-            Eigen::MatrixXd weightedUnnormalizedDesignMatrix = getUnnormalizedDesignMatrix( );
+            return Eigen::SparseMatrix< double >( weightsMatrixDiagonal_.cwiseSqrt( ).asDiagonal( ) *
+                                                  getUnnormalizedDesignMatrixGeneric< Sparse >( ) );
+        }
+        else if( designMatrixSaved_ )
+        {
+            Eigen::MatrixXd weightedUnnormalizedDesignMatrix = getUnnormalizedDesignMatrixGeneric< Dense >( );
             scaleDesignMatrixWithWeights( weightedUnnormalizedDesignMatrix, weightsMatrixDiagonal_ );
             return weightedUnnormalizedDesignMatrix;
         }
@@ -1021,20 +895,18 @@ struct CovarianceAnalysisOutput {
         return interArcContinuityDiscrepancies_;
     }
 
-    Eigen::MatrixXd getUnnormalizedDesignMatrixConsiderParameters( )
+    //! Function to retrieve the unnormalized partials w.r.t. consider parameters, sparse if saved as a sparse matrix, dense otherwise
+    DenseOrSparseMatrix getUnnormalizedDesignMatrixConsiderParameters( )
     {
-        if( designMatrixSaved_ )
+        if( designMatrixSaved_ && std::holds_alternative< Eigen::SparseMatrix< double > >( normalizedDesignMatrixConsiderParameters_ ) )
         {
-            Eigen::MatrixXd unnormalizedPartials = Eigen::MatrixXd::Zero( normalizedDesignMatrixConsiderParameters_.rows( ),
-                                                                          normalizedDesignMatrixConsiderParameters_.cols( ) );
-
-            for( int i = 0; i < considerNormalizationFactors_.rows( ); i++ )
-            {
-                unnormalizedPartials.block( 0, i, normalizedDesignMatrixConsiderParameters_.rows( ), 1 ) =
-                        normalizedDesignMatrixConsiderParameters_.block( 0, i, normalizedDesignMatrixConsiderParameters_.rows( ), 1 ) *
-                        considerNormalizationFactors_( i );
-            }
-            return unnormalizedPartials;
+            return Eigen::SparseMatrix< double >( std::get< Eigen::SparseMatrix< double > >( normalizedDesignMatrixConsiderParameters_ ) *
+                                                  considerNormalizationFactors_.asDiagonal( ) );
+        }
+        else if( designMatrixSaved_ && std::holds_alternative< Eigen::MatrixXd >( normalizedDesignMatrixConsiderParameters_ ) )
+        {
+            return Eigen::MatrixXd( std::get< Eigen::MatrixXd >( normalizedDesignMatrixConsiderParameters_ ) *
+                                    considerNormalizationFactors_.asDiagonal( ) );
         }
         else
         {
@@ -1042,15 +914,23 @@ struct CovarianceAnalysisOutput {
         }
     }
 
-    Eigen::MatrixXd returnNoDesignMatrixAvailable( )
+    template< typename S >
+    typename MatrixTraits< double, S >::matrix_type returnNoDesignMatrixAvailableGeneric( ) const
     {
+        using matrix_t = typename MatrixTraits< double, S >::matrix_type;
         std::cerr << "Warning, returning empty matrix when retrieving design matrix, design matrix is not saved. Returning empty 0x0 "
                      "matrix. Toggle the option to save it using the CovarianceAnalysisInput.define_covariance_settings function"
                   << std::endl;
-        return Eigen::MatrixXd::Zero( 0, 0 );
+        return matrix_t( 0, 0 );
     }
+
+    Eigen::MatrixXd returnNoDesignMatrixAvailable( ) const
+    {
+        return returnNoDesignMatrixAvailableGeneric< Dense >( );
+    }
+
     //! Matrix of observation partials (normalixed) used in estimation (may be empty if so requested)
-    Eigen::MatrixXd normalizedDesignMatrix_;
+    DenseOrSparseOrNoMatrix normalizedDesignMatrix_;
 
     //! Diagonal of weights matrix used in the estimation
     Eigen::VectorXd weightsMatrixDiagonal_;
@@ -1080,7 +960,7 @@ struct CovarianceAnalysisOutput {
     Eigen::MatrixXd unnormalizedCovarianceWithConsiderParameters_;
 
     //! Matrix of observation partials w.r.t. consider parameters (normalized)
-    Eigen::MatrixXd normalizedDesignMatrixConsiderParameters_;
+    DenseOrSparseOrNoMatrix normalizedDesignMatrixConsiderParameters_;
 
     //! Vector of values by which the columns of the unnormalized consider design matrix were divided to normalize its entries.
     Eigen::VectorXd considerNormalizationFactors_;
@@ -1128,7 +1008,8 @@ protected:
     {
         return ( designMatrixSaved_ == rhs.designMatrixSaved_ ) && ( exceptionDuringPropagation_ == rhs.exceptionDuringPropagation_ ) &&
                 ( considerParametersIncluded_ == rhs.considerParametersIncluded_ ) &&
-                ( normalizedDesignMatrix_ == rhs.normalizedDesignMatrix_ ) && ( weightsMatrixDiagonal_ == rhs.weightsMatrixDiagonal_ ) &&
+                areOptionalMatricesEqual( normalizedDesignMatrix_, rhs.normalizedDesignMatrix_ ) &&
+                ( weightsMatrixDiagonal_ == rhs.weightsMatrixDiagonal_ ) &&
                 ( designMatrixTransformationDiagonal_ == rhs.designMatrixTransformationDiagonal_ ) &&
                 ( inverseNormalizedCovarianceMatrix_ == rhs.inverseNormalizedCovarianceMatrix_ ) &&
                 ( inverseUnnormalizedCovarianceMatrix_ == rhs.inverseUnnormalizedCovarianceMatrix_ ) &&
@@ -1137,7 +1018,7 @@ protected:
                 ( considerCovarianceContribution_ == rhs.considerCovarianceContribution_ ) &&
                 ( normalizedCovarianceWithConsiderParameters_ == rhs.normalizedCovarianceWithConsiderParameters_ ) &&
                 ( unnormalizedCovarianceWithConsiderParameters_ == rhs.unnormalizedCovarianceWithConsiderParameters_ ) &&
-                ( normalizedDesignMatrixConsiderParameters_ == rhs.normalizedDesignMatrixConsiderParameters_ ) &&
+                areOptionalMatricesEqual( normalizedDesignMatrixConsiderParameters_, rhs.normalizedDesignMatrixConsiderParameters_ ) &&
                 ( considerNormalizationFactors_ == rhs.considerNormalizationFactors_ ) &&
                 ( considerCovariance_ == rhs.considerCovariance_ ) && ( interArcContinuityCost_ == rhs.interArcContinuityCost_ ) &&
                 ( interArcContinuityDiscrepancies_ == rhs.interArcContinuityDiscrepancies_ );
@@ -1146,11 +1027,55 @@ protected:
 private:
     friend class cereal::access;
 
+    // A design matrix is stored as its storage type (0: not saved, 1: dense, 2: sparse), followed by the matrix if it was saved.
+    template< class Archive >
+    static void saveDesignMatrix( Archive& ar, const std::string& name, const DenseOrSparseOrNoMatrix& matrix )
+    {
+        std::uint32_t storage = static_cast< std::uint32_t >( matrix.index( ) );
+        ar( cereal::make_nvp( name + "Storage", storage ) );
+        if( const Eigen::MatrixXd* denseMatrix = std::get_if< Eigen::MatrixXd >( &matrix ) )
+        {
+            ar( cereal::make_nvp( name + "_", *denseMatrix ) );
+        }
+        else if( const Eigen::SparseMatrix< double >* sparseMatrix = std::get_if< Eigen::SparseMatrix< double > >( &matrix ) )
+        {
+            ar( cereal::make_nvp( name + "_", *sparseMatrix ) );
+        }
+    }
+
+    template< class Archive >
+    static void loadDesignMatrix( Archive& ar, const std::string& name, DenseOrSparseOrNoMatrix& matrix )
+    {
+        std::uint32_t storage;
+        ar( cereal::make_nvp( name + "Storage", storage ) );
+        if( storage == 0 )
+        {
+            matrix = std::monostate( );
+        }
+        else if( storage == 1 )
+        {
+            Eigen::MatrixXd denseMatrix;
+            ar( cereal::make_nvp( name + "_", denseMatrix ) );
+            matrix = std::move( denseMatrix );
+        }
+        else if( storage == 2 )
+        {
+            Eigen::SparseMatrix< double > sparseMatrix;
+            ar( cereal::make_nvp( name + "_", sparseMatrix ) );
+            matrix = std::move( sparseMatrix );
+        }
+        else
+        {
+            throw std::runtime_error( "Cannot deserialize CovarianceAnalysisOutput: unknown design matrix storage type " +
+                                      std::to_string( storage ) + "." );
+        }
+    }
+
     template< class Archive >
     void save( Archive& ar, const std::uint32_t version ) const
     {
         static_cast< void >( version );
-        ar( CEREAL_NVP( normalizedDesignMatrix_ ) );
+        saveDesignMatrix( ar, "normalizedDesignMatrix", normalizedDesignMatrix_ );
         ar( CEREAL_NVP( weightsMatrixDiagonal_ ) );
         ar( CEREAL_NVP( designMatrixTransformationDiagonal_ ) );
         ar( CEREAL_NVP( inverseNormalizedCovarianceMatrix_ ) );
@@ -1160,7 +1085,7 @@ private:
         ar( CEREAL_NVP( considerCovarianceContribution_ ) );
         ar( CEREAL_NVP( normalizedCovarianceWithConsiderParameters_ ) );
         ar( CEREAL_NVP( unnormalizedCovarianceWithConsiderParameters_ ) );
-        ar( CEREAL_NVP( normalizedDesignMatrixConsiderParameters_ ) );
+        saveDesignMatrix( ar, "normalizedDesignMatrixConsiderParameters", normalizedDesignMatrixConsiderParameters_ );
         ar( CEREAL_NVP( considerNormalizationFactors_ ) );
         ar( CEREAL_NVP( considerCovariance_ ) );
         ar( CEREAL_NVP( designMatrixSaved_ ) );
@@ -1174,7 +1099,7 @@ private:
     void load( Archive& ar, const std::uint32_t version )
     {
         static_cast< void >( version );
-        ar( CEREAL_NVP( normalizedDesignMatrix_ ) );
+        loadDesignMatrix( ar, "normalizedDesignMatrix", normalizedDesignMatrix_ );
         ar( CEREAL_NVP( weightsMatrixDiagonal_ ) );
         ar( CEREAL_NVP( designMatrixTransformationDiagonal_ ) );
         ar( CEREAL_NVP( inverseNormalizedCovarianceMatrix_ ) );
@@ -1184,7 +1109,7 @@ private:
         ar( CEREAL_NVP( considerCovarianceContribution_ ) );
         ar( CEREAL_NVP( normalizedCovarianceWithConsiderParameters_ ) );
         ar( CEREAL_NVP( unnormalizedCovarianceWithConsiderParameters_ ) );
-        ar( CEREAL_NVP( normalizedDesignMatrixConsiderParameters_ ) );
+        loadDesignMatrix( ar, "normalizedDesignMatrixConsiderParameters", normalizedDesignMatrixConsiderParameters_ );
         ar( CEREAL_NVP( considerNormalizationFactors_ ) );
         ar( CEREAL_NVP( considerCovariance_ ) );
         ar( CEREAL_NVP( designMatrixSaved_ ) );
@@ -1220,7 +1145,7 @@ struct EstimationOutput : public CovarianceAnalysisOutput< ObservationScalarType
      */
     EstimationOutput( const Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 >& parameterEstimate,
                       const Eigen::VectorXd& residuals,
-                      const Eigen::MatrixXd& normalizedDesignMatrix,
+                      const DenseOrSparseOrNoMatrix& normalizedDesignMatrix,
                       const Eigen::VectorXd& weightsMatrixDiagonal,
                       const Eigen::VectorXd& designMatrixTransformationDiagonal,
                       const Eigen::MatrixXd& inverseNormalizedCovarianceMatrix,
@@ -1229,7 +1154,7 @@ struct EstimationOutput : public CovarianceAnalysisOutput< ObservationScalarType
                       const std::vector< Eigen::VectorXd >& residualHistory = std::vector< Eigen::VectorXd >( ),
                       const std::vector< Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >& parameterHistory =
                               std::vector< Eigen::VectorXd >( ),
-                      const Eigen::MatrixXd& normalizedDesignMatrixConsiderParameters = Eigen::MatrixXd::Zero( 0, 0 ),
+                      const DenseOrSparseOrNoMatrix& normalizedDesignMatrixConsiderParameters = DenseOrSparseOrNoMatrix( ),
                       const Eigen::VectorXd& considerNormalizationFactors = Eigen::VectorXd::Zero( 0 ),
                       const Eigen::MatrixXd& covarianceConsiderContribution = Eigen::MatrixXd::Zero( 0, 0 ),
                       const Eigen::MatrixXd& considerCovariance = Eigen::MatrixXd::Zero( 0, 0 ),
@@ -1250,7 +1175,7 @@ struct EstimationOutput : public CovarianceAnalysisOutput< ObservationScalarType
                                                                      interArcContinuityDiscrepancies ),
         parameterEstimate_( parameterEstimate ), residuals_( residuals ), bestIteration_( bestIteration ),
         residualStandardDeviation_( residualStandardDeviation ), residualHistory_( residualHistory ), parameterHistory_( parameterHistory ),
-        exceptionDuringInversion_( exceptionDuringInversion ), numberOfParameters_( normalizedDesignMatrix.cols( ) )
+        exceptionDuringInversion_( exceptionDuringInversion ), numberOfParameters_( getNumberOfColumns( normalizedDesignMatrix ) )
     {}
 
     //! Function to get residual vectors per iteration concatenated into a matrix
@@ -1372,6 +1297,16 @@ struct EstimationOutput : public CovarianceAnalysisOutput< ObservationScalarType
         return interArcContinuityDiscrepancyHistory_;
     }
 
+    void setResidualTimes( const std::vector< double >& residualTimes )
+    {
+        residualTimes_ = residualTimes;
+    }
+
+    const std::vector< double >& getResidualTimes( ) const
+    {
+        return residualTimes_;
+    }
+
     std::shared_ptr< propagators::SimulationResults< ObservationScalarType, TimeType > > getBestIterationSimulationResults( )
     {
         return simulationResultsPerIteration_.at( bestIteration_ );
@@ -1390,6 +1325,9 @@ struct EstimationOutput : public CovarianceAnalysisOutput< ObservationScalarType
 
     //! Vector of residuals per iteration
     std::vector< Eigen::VectorXd > residualHistory_;
+
+    //! Observation times corresponding to the entries of the residual vectors
+    std::vector< double > residualTimes_;
 
     //! Vector of parameter vectors per iteration (entry 0 is pre-estimation values)
     std::vector< Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > > parameterHistory_;
@@ -1484,11 +1422,10 @@ private:
     }
 };
 
-// extern template class CovarianceAnalysisInput< double, double >;
-// extern template struct CovarianceAnalysisOutput< double >;
-//
-// extern template class EstimationInput< double, double >;
-// extern template struct EstimationOutput< double >;
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
+extern template struct CovarianceAnalysisOutput< double, double >;
+extern template struct EstimationOutput< double, double >;
+#endif
 
 // Type aliases for CEREAL_REGISTER_TYPE registration
 using CovarianceAnalysisOutputDD = CovarianceAnalysisOutput< double, double >;

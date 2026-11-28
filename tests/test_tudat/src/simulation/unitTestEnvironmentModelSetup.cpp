@@ -10,6 +10,8 @@
 
 #define BOOST_TEST_MAIN
 
+#include <filesystem>
+#include <fstream>
 #include <limits>
 
 #include <boost/test/included/unit_test.hpp>
@@ -1390,7 +1392,6 @@ BOOST_AUTO_TEST_CASE( test_synchronousRotationModelSetup )
             std::numeric_limits< double >::epsilon( ) );
 }
 
-// #if TUDAT_BUILD_WITH_SOFA_INTERFACE
 //! Test set up of GCRS<->ITRS rotation model
 BOOST_AUTO_TEST_CASE( test_earthRotationModelSetup )
 {
@@ -2073,6 +2074,9 @@ BOOST_AUTO_TEST_CASE( test_DefaultSettingsDifferentBody )
     BodyListSettings bodySettings;
     bodySettings.addSettings( getDefaultSingleBodySettings( "Mars", "ECLIPJ2000" ), "Mars" );
     bodySettings.addSettings( getDefaultSingleAlternateNameBodySettings( "Earth", "Mars", "ECLIPJ2000" ), "Earth" );
+    // Saturn has a point-mass gravity field from Spice by default
+    bodySettings.addSettings( getDefaultSingleBodySettings( "Saturn", "ECLIPJ2000" ), "Saturn" );
+    bodySettings.addSettings( getDefaultSingleAlternateNameBodySettings( "SaturnCopy", "Saturn", "ECLIPJ2000" ), "SaturnCopy" );
 
     // Create bodies
     SystemOfBodies bodies = createSystemOfBodies( bodySettings );
@@ -2095,9 +2099,73 @@ BOOST_AUTO_TEST_CASE( test_DefaultSettingsDifferentBody )
     double earthPotential = bodies.at( "Earth" )->getGravityFieldModel( )->getGravitationalPotential( testPosition );
     double marsPotential = bodies.at( "Mars" )->getGravityFieldModel( )->getGravitationalPotential( testPosition );
     BOOST_CHECK_CLOSE_FRACTION( earthPotential, marsPotential, std::numeric_limits< double >::epsilon( ) );
+    BOOST_CHECK_EQUAL( bodies.at( "SaturnCopy" )->getGravityFieldModel( )->getGravitationalParameter( ),
+                       bodies.at( "Saturn" )->getGravityFieldModel( )->getGravitationalParameter( ) );
+
+    // The Sun has a default radiation source, also when its settings are created under another name
+    BOOST_CHECK( getDefaultSingleAlternateNameBodySettings( "SunCopy", "Sun", "ECLIPJ2000" )->radiationSourceModelSettings != nullptr );
 
     BOOST_CHECK_EQUAL( bodies.at( "Earth" )->getRotationalEphemeris( )->getTargetFrameOrientation( ), "IAU_Earth" );
     BOOST_CHECK_EQUAL( bodies.at( "Mars" )->getRotationalEphemeris( )->getTargetFrameOrientation( ), "IAU_Mars" );
+}
+
+//! Test reading of gravity field from a SHADR file (header and coefficients of example in PDS SHADR specification)
+BOOST_AUTO_TEST_CASE( test_shadrGravityFieldFileReading )
+{
+    const std::string fileName = ( std::filesystem::temp_directory_path( ) / "tudat_test_shadr_gravity_field.tab" ).string( );
+    {
+        std::ofstream file( fileName );
+        file << "3.3970000000000000E+03, 4.2828370245291269E+04, 6.1699999999999995E-05,   90,   90,    1, "
+                "0.0000000000000000E+00, 0.0000000000000000E+00\n";
+        file << "    2,    0,-8.7450461309664714E-04, 0.0000000000000000E+00, 8.6998585172904000E-11, 0.0000000000000000E+00,\n";
+        file << "    3,    1, 3.0000000000000000E-06, 2.0000000000000000E-06, 1.0000000000000000E-10, 1.0000000000000000E-10,\n";
+        file << "    2,    2, 8.4612335136206705E-05,-4.8939418702301600E-05, 1.0000000000000000E-10, 1.0000000000000000E-10,\n";
+        file << "    2,    0,    2,    0, 7.5687236278213800E-21, 0.0000000000000000E+00, 0.0000000000000000E+00, "
+                "0.0000000000000000E+00\n";
+    }
+
+    std::shared_ptr< SphericalHarmonicsGravityFieldSettings > gravityFieldSettings =
+            shadrSphericalHarmonicsGravityFieldSettings( fileName, 2, 2, "IAU_Mars" );
+
+    // Check that all degrees are read if the maximum order is lower than the maximum degree
+    std::shared_ptr< SphericalHarmonicsGravityFieldSettings > lowOrderGravityFieldSettings =
+            shadrSphericalHarmonicsGravityFieldSettings( fileName, 3, 1 );
+    std::filesystem::remove( fileName );
+    BOOST_CHECK_EQUAL( lowOrderGravityFieldSettings->getCosineCoefficients( )( 2, 0 ), -8.7450461309664714E-04 );
+    BOOST_CHECK_EQUAL( lowOrderGravityFieldSettings->getCosineCoefficients( )( 3, 1 ), 3.0E-6 );
+    BOOST_CHECK_EQUAL( lowOrderGravityFieldSettings->getSineCoefficients( )( 3, 1 ), 2.0E-6 );
+
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getGravitationalParameter( ), 4.2828370245291269E13, 1.0E-15 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getReferenceRadius( ), 3.397E6, 1.0E-15 );
+    BOOST_CHECK_EQUAL( gravityFieldSettings->getAssociatedReferenceFrame( ), "IAU_Mars" );
+
+    Eigen::MatrixXd expectedCosineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
+    Eigen::MatrixXd expectedSineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
+    expectedCosineCoefficients( 0, 0 ) = 1.0;
+    expectedCosineCoefficients( 2, 0 ) = -8.7450461309664714E-04;
+    expectedCosineCoefficients( 2, 2 ) = 8.4612335136206705E-05;
+    expectedSineCoefficients( 2, 2 ) = -4.8939418702301600E-05;
+    BOOST_CHECK( gravityFieldSettings->getCosineCoefficients( ) == expectedCosineCoefficients );
+    BOOST_CHECK( gravityFieldSettings->getSineCoefficients( ) == expectedSineCoefficients );
+
+    // Check that unnormalized coefficients (normalization state 0) are normalized
+    {
+        std::ofstream file( fileName );
+        file << "7.1492000000000000E+04, 1.2668653500000000E+08, 0.0000000000000000E+00,    2,    2,    0, "
+                "0.0000000000000000E+00, 0.0000000000000000E+00\n";
+        file << "    2,    0,-1.0000000000000000E-03, 0.0000000000000000E+00, 0.0000000000000000E+00, 0.0000000000000000E+00\n";
+        file << "    2,    2, 2.0000000000000000E-04,-1.0000000000000000E-04, 0.0000000000000000E+00, 0.0000000000000000E+00\n";
+    }
+    gravityFieldSettings = shadrSphericalHarmonicsGravityFieldSettings( fileName, 2, 2 );
+    std::filesystem::remove( fileName );
+
+    // Normalization factors sqrt( ( 2 - delta_0m ) * ( 2n + 1 ) * ( n - m )! / ( n + m )! )
+    const double normalizationFactor20 = std::sqrt( 5.0 );
+    const double normalizationFactor22 = std::sqrt( 10.0 / 24.0 );
+    BOOST_CHECK_EQUAL( gravityFieldSettings->getCosineCoefficients( )( 0, 0 ), 1.0 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getCosineCoefficients( )( 2, 0 ), -1.0E-3 / normalizationFactor20, 1.0E-14 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getCosineCoefficients( )( 2, 2 ), 2.0E-4 / normalizationFactor22, 1.0E-14 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getSineCoefficients( )( 2, 2 ), -1.0E-4 / normalizationFactor22, 1.0E-14 );
 }
 
 BOOST_AUTO_TEST_SUITE_END( )

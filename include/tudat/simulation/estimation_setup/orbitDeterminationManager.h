@@ -77,41 +77,6 @@ public:
     //! Typedef for vector of parameters.
     typedef Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > ParameterVectorType;
 
-    std::vector< std::shared_ptr< numerical_integrators::IntegratorSettings< TimeType > > > preprocessDeprecatedIntegratorSettings(
-            const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< ObservationScalarType > > parametersToEstimate,
-            const std::vector< std::shared_ptr< numerical_integrators::IntegratorSettings< TimeType > > > integratorSettings,
-            const std::shared_ptr< propagators::PropagatorSettings< ObservationScalarType > > propagatorSettings,
-            const int integratorIndexOffset = 0 );
-
-    OrbitDeterminationManager(
-            const SystemOfBodies& bodies,
-            const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< ObservationScalarType > > parametersToEstimate,
-            const std::vector< std::shared_ptr< observation_models::ObservationModelSettings > >& observationSettingsList,
-            const std::vector< std::shared_ptr< numerical_integrators::IntegratorSettings< TimeType > > > integratorSettings,
-            const std::shared_ptr< propagators::PropagatorSettings< ObservationScalarType > > propagatorSettings,
-            const bool propagateOnCreation = true );
-
-    //! Constructor
-    /*!
-     *  Constructor
-     *  \param bodies Map of body objects with names of bodies, storing all environment models used in simulation.
-     *  \param parametersToEstimate Container object for all parameters that are to be estimated
-     *  \param observationSettingsMap Sets of observation model settings per link ends (i.e. transmitter, receiver, etc.)
-     *  per observable type for which measurement data is to be provided in orbit determination process
-     *  (through estimateParameters function)
-     *  \param integratorSettings Settings for numerical integrator.
-     *  \param propagatorSettings Settings for propagator.
-     *  \param propagateOnCreation Boolean denoting whether initial propagatoon is to be performed upon object creation (default
-     *  true)
-     */
-    OrbitDeterminationManager(
-            const SystemOfBodies& bodies,
-            const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< ObservationScalarType > > parametersToEstimate,
-            const std::vector< std::shared_ptr< observation_models::ObservationModelSettings > >& observationSettingsList,
-            const std::shared_ptr< numerical_integrators::IntegratorSettings< TimeType > > integratorSettings,
-            const std::shared_ptr< propagators::PropagatorSettings< ObservationScalarType > > propagatorSettings,
-            const bool propagateOnCreation = true );
-
     OrbitDeterminationManager(
             const SystemOfBodies& bodies,
             const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< ObservationScalarType > > parametersToEstimate,
@@ -165,6 +130,9 @@ public:
      * \return Vector with scaling values used for normalization
      */
     Eigen::VectorXd normalizeDesignMatrix( Eigen::MatrixXd& observationMatrix );
+
+    //! Function to normalize a sparse matrix of partial derivatives; same normalization as the dense version
+    Eigen::VectorXd normalizeDesignMatrix( Eigen::SparseMatrix< double >& observationMatrix );
 
     void getNormalizedConsiderCovariance(
             const std::shared_ptr< CovarianceAnalysisInput< ObservationScalarType, TimeType > > estimationInput,
@@ -265,7 +233,19 @@ protected:
             const std::shared_ptr< propagators::PropagatorSettings< ObservationScalarType > > propagatorSettings,
             const bool propagateOnCreation = true );
 
-    std::pair< std::pair< Eigen::MatrixXd, Eigen::MatrixXd >, Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >
+    //! Function to perform the parameter estimation, with a design matrix of type DesignMatrixType (dense or sparse)
+    template< typename DesignMatrixType >
+    std::shared_ptr< EstimationOutput< ObservationScalarType, TimeType > > performEstimation(
+            std::shared_ptr< EstimationInput< ObservationScalarType, TimeType > > estimationInput );
+
+    //! Function to perform the covariance analysis, with a design matrix of type DesignMatrixType (dense or sparse)
+    template< typename DesignMatrixType >
+    std::shared_ptr< CovarianceAnalysisOutput< ObservationScalarType, TimeType > > performCovarianceAnalysis(
+            const std::shared_ptr< CovarianceAnalysisInput< ObservationScalarType, TimeType > > estimationInput );
+
+    //! Function to compute the design matrices (estimated and consider parameters) and residuals
+    template< typename DesignMatrixType = Eigen::MatrixXd >
+    std::pair< std::pair< DesignMatrixType, DesignMatrixType >, Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >
     performPreEstimationSteps( std::shared_ptr< CovarianceAnalysisInput< ObservationScalarType, TimeType > > estimationInput,
                                const ParameterVectorType& newParameterEstimate,
                                const bool calculateResiduals,
@@ -273,8 +253,9 @@ protected:
                                bool& exceptionDuringPropagation,
                                std::shared_ptr< propagators::SimulationResults< ObservationScalarType, TimeType > >& simulationResults );
 
-    std::pair< Eigen::MatrixXd, Eigen::MatrixXd > separateEstimatedAndConsiderDesignMatrices( const Eigen::MatrixXd& designMatrix,
-                                                                                              const int numberObservations );
+    template< typename DesignMatrixType >
+    std::pair< DesignMatrixType, DesignMatrixType > separateEstimatedAndConsiderDesignMatrices( const DesignMatrixType& designMatrix,
+                                                                                                const int numberObservations );
 
     //! Boolean to denote whether any dynamical parameters are estimated
     bool integrateAndEstimateOrbit_;
@@ -322,7 +303,7 @@ protected:
     bool considerParametersIncluded_;
 };
 
-#if TUDAT_BUILD_EXPLICIT_INSTANTIATIONS
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
 extern template class OrbitDeterminationManager< double, double >;
 #endif
 

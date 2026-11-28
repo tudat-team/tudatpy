@@ -13,6 +13,8 @@
 
 #include <iostream>
 #include <stdexcept>
+#include <type_traits>
+#include <utility>
 
 #include "tudat/astro/observation_models/observationManager.h"
 #include "tudat/astro/orbit_determination/podInputOutputTypes.h"
@@ -33,8 +35,33 @@ template< typename ObservationScalarType,
 std::shared_ptr< EstimationOutput< ObservationScalarType, TimeType > >
 OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimateParameters(
         std::shared_ptr< EstimationInput< ObservationScalarType, TimeType > > estimationInput )
-
 {
+    if( considerParametersIncluded_ && parametersToEstimate_->getConstraintSize( ) > 0 )
+    {
+        throw std::runtime_error(
+                "Error when estimating parameters, linear parameter constraints cannot be combined with consider parameters" );
+    }
+
+    if( estimationInput->getUseSparseDesignMatrix( ) )
+    {
+        return performEstimation< Eigen::SparseMatrix< double > >( estimationInput );
+    }
+    else
+    {
+        return performEstimation< Eigen::MatrixXd >( estimationInput );
+    }
+}
+
+template< typename ObservationScalarType,
+          typename TimeType,
+          typename std::enable_if< is_state_scalar_and_time_type< ObservationScalarType, TimeType >::value, int >::type Dummy >
+template< typename DesignMatrixType >
+std::shared_ptr< EstimationOutput< ObservationScalarType, TimeType > >
+OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::performEstimation(
+        std::shared_ptr< EstimationInput< ObservationScalarType, TimeType > > estimationInput )
+{
+    using DesignMatrixTraits = typename linear_algebra::from_eigen< DesignMatrixType >::traits;
+
     currentParameterEstimate_ = parametersToEstimate_->template getFullParameterValues< ObservationScalarType >( );
 
     // Get number of observations
@@ -61,23 +88,23 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
     ParameterVectorType bestParameterEstimate = ParameterVectorType::Constant( numberEstimatedParameters_, TUDAT_NAN );
     Eigen::VectorXd bestTransformationData = Eigen::VectorXd::Constant( numberEstimatedParameters_, TUDAT_NAN );
     Eigen::VectorXd bestResiduals = Eigen::VectorXd::Constant( totalNumberOfObservations, TUDAT_NAN );
-    Eigen::MatrixXd bestDesignMatrixEstimatedParameters = Eigen::MatrixXd::Zero( 0, 0 );
+    // Dense or sparse, depending on the estimation input; left empty if the design matrix is not saved
+    DenseOrSparseOrNoMatrix bestDesignMatrixEstimatedParameters;
     Eigen::VectorXd bestWeightsMatrixDiagonal = Eigen::VectorXd::Constant( totalNumberOfObservations, TUDAT_NAN );
     Eigen::MatrixXd bestInverseNormalizedCovarianceMatrix =
             Eigen::MatrixXd::Constant( numberEstimatedParameters_, numberEstimatedParameters_, TUDAT_NAN );
 
     Eigen::VectorXd bestConsiderTransformationData;
-    Eigen::MatrixXd bestDesignMatrixConsiderParameters, bestConsiderCovarianceContribution;
+    DenseOrSparseOrNoMatrix bestDesignMatrixConsiderParameters;
+    Eigen::MatrixXd bestConsiderCovarianceContribution;
     if( considerParametersIncluded_ )
     {
         bestConsiderTransformationData = Eigen::VectorXd::Constant( numberConsiderParameters_, TUDAT_NAN );
-        bestDesignMatrixConsiderParameters = Eigen::MatrixXd::Zero( 0, 0 );
         bestConsiderCovarianceContribution = Eigen::MatrixXd::Constant( numberEstimatedParameters_, numberEstimatedParameters_, TUDAT_NAN );
     }
     else
     {
         bestConsiderTransformationData = Eigen::VectorXd::Zero( 0 );
-        bestDesignMatrixConsiderParameters = Eigen::MatrixXd::Zero( 0, 0 );
         bestConsiderCovarianceContribution = Eigen::MatrixXd::Zero( 0, 0 );
     }
 
@@ -115,13 +142,12 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
 
         // Compute design matrices (for estimated and consider parameters) and residuals.
         std::shared_ptr< propagators::SimulationResults< ObservationScalarType, TimeType > > simulationResults;
-        std::pair< std::pair< Eigen::MatrixXd, Eigen::MatrixXd >, Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >
-                designMatricesAndResiduals = performPreEstimationSteps(
+        std::pair< std::pair< DesignMatrixType, DesignMatrixType >, Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >
+                designMatricesAndResiduals = performPreEstimationSteps< DesignMatrixType >(
                         estimationInput, newParameterEstimate, true, numberOfIterations, exceptionDuringPropagation, simulationResults );
-        Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > residuals = designMatricesAndResiduals.second;
-        Eigen::MatrixXd designMatrixEstimatedParameters = designMatricesAndResiduals.first.first;
-        Eigen::MatrixXd designMatrixConsiderParameters;
-        designMatrixConsiderParameters = designMatricesAndResiduals.first.second;
+        Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > residuals = std::move( designMatricesAndResiduals.second );
+        DesignMatrixType designMatrixEstimatedParameters = std::move( designMatricesAndResiduals.first.first );
+        DesignMatrixType designMatrixConsiderParameters = std::move( designMatricesAndResiduals.first.second );
 
         // Set simulation results
         if( estimationInput->getSaveStateHistoryForEachIteration( ) )
@@ -132,7 +158,14 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
                         "Error when saving state history for each estimation iteration: no propagation results exist "
                         "in observation-only estimation." );
             }
-            simulationResultsPerIteration.push_back( simulationResults->clone( ) );
+            if( estimationInput->getSaveVariationalResultsForEachIteration( ) )
+            {
+                simulationResultsPerIteration.push_back( simulationResults->clone( ) );
+            }
+            else
+            {
+                simulationResultsPerIteration.push_back( simulationResults->cloneDynamicsOnly( ) );
+            }
         }
 
         // Normalise estimated parameters partials and inverse apriori covariance
@@ -205,20 +238,24 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
             {
                 conditionNumberCheck = TUDAT_NAN;
             }
-            // Perform LSQ inversion
-            leastSquaresOutput =
-                    std::move( linear_algebra::performLeastSquaresAdjustmentFromDesignMatrix( designMatrixEstimatedParameters,
-                                                                                              residuals.template cast< double >( ),
-                                                                                              weightsMatrixDiagonals,
-                                                                                              normalizedInverseAprioriCovarianceMatrix,
-                                                                                              conditionNumberCheck,
-                                                                                              constraintStateMultiplier,
-                                                                                              constraintRightHandSide,
-                                                                                              designMatrixConsiderParameters,
-                                                                                              normalizedConsiderParametersDeviation,
-                                                                                              interArcContribution.additionalNormalMatrix,
-                                                                                              interArcContribution.additionalRightHandSide,
-                                                                                              normalizedAprioriParameterDeviation ) );
+            // Perform LSQ inversion in the storage of the design matrix (dense or sparse). The other matrices are
+            // converted to the same storage, the inverse covariance is returned as a dense matrix.
+            std::pair< Eigen::VectorXd, DesignMatrixType > leastSquaresSolution =
+                    linear_algebra::performLeastSquaresAdjustmentFromDesignMatrix< DesignMatrixType >(
+                            designMatrixEstimatedParameters,
+                            residuals.template cast< double >( ),
+                            weightsMatrixDiagonals,
+                            DesignMatrixTraits::from_dense( normalizedInverseAprioriCovarianceMatrix ),
+                            conditionNumberCheck,
+                            constraintStateMultiplier,
+                            constraintRightHandSide,
+                            designMatrixConsiderParameters,
+                            normalizedConsiderParametersDeviation,
+                            DesignMatrixTraits::from_dense( interArcContribution.additionalNormalMatrix ),
+                            interArcContribution.additionalRightHandSide,
+                            normalizedAprioriParameterDeviation );
+            leastSquaresOutput = std::make_pair( std::move( leastSquaresSolution.first ),
+                                                 DesignMatrixTraits::to_dense( std::move( leastSquaresSolution.second ) ) );
 
             if( constraintStateMultiplier.rows( ) > 0 )
             {
@@ -237,12 +274,21 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
         ParameterVectorType parameterAddition = ( leastSquaresOutput.first.cwiseQuotient( estimatedParameterNormalizationTerms ) )
                                                         .template cast< ObservationScalarType >( );
 
+        if( estimationInput->iterationCallback_ )
+        {
+            estimationInput->iterationCallback_(
+                    numberOfIterations,
+                    residuals.template cast< double >( ),
+                    normaliseUnnormaliseInverseCovarianceMatrix( leastSquaresOutput.second, normalizationTerms, false ) );
+        }
+
         // Compute contribution consider parameters
         Eigen::MatrixXd covarianceContributionConsiderParameters;
         if( considerParametersIncluded_ )
         {
+            Eigen::MatrixXd normalizedCovariance = leastSquaresOutput.second.inverse( );
             covarianceContributionConsiderParameters =
-                    linear_algebra::calculateConsiderParametersCovarianceContribution( ( leastSquaresOutput.second ).inverse( ),
+                    linear_algebra::calculateConsiderParametersCovarianceContribution( normalizedCovariance,
                                                                                        designMatrixEstimatedParameters,
                                                                                        weightsMatrixDiagonals,
                                                                                        designMatrixConsiderParameters,
@@ -369,6 +415,17 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
         std::cout << "Cost function from best iteration: " << bestCostFunction << std::endl;
     }
 
+    // Reset parameters to the best iteration (residuals in the observation collection are already from the best iteration). Note
+    // that the environment (e.g. ephemerides of propagated bodies) is not reset, and corresponds to the last propagation.
+    if( estimationInput->resetParametersToBestIteration_ )
+    {
+        if( bestIteration >= 0 )
+        {
+            parametersToEstimate_->template resetParameterValues< ObservationScalarType >( bestParameterEstimate );
+            currentParameterEstimate_ = bestParameterEstimate;
+        }
+    }
+
     // Create estimation output object
     std::shared_ptr< EstimationOutput< ObservationScalarType, TimeType > > estimationOutput =
             std::make_shared< EstimationOutput< ObservationScalarType, TimeType > >( bestParameterEstimate,
@@ -389,6 +446,7 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::estimatePar
                                                                                      exceptionDuringPropagation,
                                                                                      bestInterArcContinuityCost,
                                                                                      bestInterArcContinuityDiscrepancies );
+    estimationOutput->setResidualTimes( estimationInput->getObservationCollection( )->getConcatenatedDoubleTimeVector( ) );
 
     if( estimationInput->getSaveStateHistoryForEachIteration( ) )
     {
@@ -449,7 +507,8 @@ void OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::resetP
 template< typename ObservationScalarType,
           typename TimeType,
           typename std::enable_if< is_state_scalar_and_time_type< ObservationScalarType, TimeType >::value, int >::type Dummy >
-std::pair< std::pair< Eigen::MatrixXd, Eigen::MatrixXd >, Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >
+template< typename DesignMatrixType >
+std::pair< std::pair< DesignMatrixType, DesignMatrixType >, Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > >
 OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::performPreEstimationSteps(
         std::shared_ptr< CovarianceAnalysisInput< ObservationScalarType, TimeType > > estimationInput,
         const ParameterVectorType& newParameterEstimate,
@@ -502,7 +561,7 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::performPreE
 
     // Calculate residuals and observation matrix for current parameter estimate.
     Eigen::Matrix< ObservationScalarType, Eigen::Dynamic, 1 > residuals;
-    Eigen::MatrixXd designMatrix;
+    DesignMatrixType designMatrix;
     if( calculateResiduals )
     {
         calculateDesignMatrixAndResiduals< ObservationScalarType, TimeType >( estimationInput->getObservationCollection( ),
@@ -523,10 +582,10 @@ OrbitDeterminationManager< ObservationScalarType, TimeType, Dummy >::performPreE
     }
 
     // Divide partials matrix between estimated and consider parameters
-    std::pair< Eigen::MatrixXd, Eigen::MatrixXd > designMatrices =
+    std::pair< DesignMatrixType, DesignMatrixType > designMatrices =
             separateEstimatedAndConsiderDesignMatrices( designMatrix, totalNumberOfObservations );
 
-    return std::make_pair( designMatrices, residuals );
+    return std::make_pair( std::move( designMatrices ), std::move( residuals ) );
 }
 
 }  // namespace simulation_setup

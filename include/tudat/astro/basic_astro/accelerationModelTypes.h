@@ -42,7 +42,6 @@ enum AvailableAcceleration {
     undefined_acceleration,
     point_mass_gravity,
     aerodynamic,
-    cannon_ball_radiation_pressure,
     spherical_harmonic_gravity,
     mutual_spherical_harmonic_gravity,
     full_two_body_spherical_harmonic_gravity,
@@ -67,6 +66,7 @@ enum AvailableAcceleration {
     rtg_acceleration,
     relativistic_acceleration_from_metric,
     three_coefficient_radiation_pressure,
+    gravitational_parameter_rate_acceleration,
     marsden_acceleration
 };
 

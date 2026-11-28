@@ -478,14 +478,15 @@ void getMultiArcInitialAndFinalConditions( const double initialTime,
                 multiArcJuiceAccelerationMap.at( i ),
                 std::vector< std::string >( { "JUICE" } ),
                 multiArcSystemInitialStates.at( i ),
-                juiceArcEndTimes.at( i ) ) );
+                flybyTimes.at( i ),
+                multiArcIntegratorSettings->clone( ),
+                std::make_shared< PropagationTimeTerminationSettings >( juiceArcEndTimes.at( i ) ) ) );
     }
 
     std::shared_ptr< propagators::MultiArcPropagatorSettings<> > multiArcPropagatorSettings =
             std::make_shared< MultiArcPropagatorSettings<> >( arcPropagationSettingsList );
 
-    MultiArcDynamicsSimulator<> backwardsFlybyMultiArcDynamicsSimulator =
-            MultiArcDynamicsSimulator<>( bodies, multiArcIntegratorSettings, multiArcPropagatorSettings, flybyTimes, true, false, false );
+    MultiArcDynamicsSimulator<> backwardsFlybyMultiArcDynamicsSimulator = MultiArcDynamicsSimulator<>( bodies, multiArcPropagatorSettings );
 
     std::vector< std::map< double, Eigen::VectorXd > > backwardsFlybyMultiArcStates =
             backwardsFlybyMultiArcDynamicsSimulator.getEquationsOfMotionNumericalSolution( );
@@ -674,7 +675,7 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
 
     // Create integrator settings
     std::shared_ptr< IntegratorSettings< double > > integratorSettings =
-            std::make_shared< IntegratorSettings< double > >( rungeKutta4, initialEpoch, propagationTimeStep );
+            std::make_shared< IntegratorSettings< double > >( rungeKutta4, propagationTimeStep );
 
     // Compute flybys times and associated central bodies
     std::vector< std::string > multiArcCentralBodies;
@@ -805,12 +806,14 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
             }
 
             multiArcInitialStates[ arc ] = arcWiseConcatenatedStates;
-            propagatorSettingsList.push_back(
-                    std::make_shared< TranslationalStatePropagatorSettings<> >( centralBodiesPerArc.at( arc ),
-                                                                                multiArcCompleteAccelerationMaps.at( arc ),
-                                                                                bodiesToPropagatePerArc.at( arc ),
-                                                                                arcWiseConcatenatedStates,
-                                                                                multiArcEndTimes.at( arc ) ) );
+            propagatorSettingsList.push_back( std::make_shared< TranslationalStatePropagatorSettings<> >(
+                    centralBodiesPerArc.at( arc ),
+                    multiArcCompleteAccelerationMaps.at( arc ),
+                    bodiesToPropagatePerArc.at( arc ),
+                    arcWiseConcatenatedStates,
+                    multiArcStartTimes.at( arc ),
+                    integratorSettings->clone( ),
+                    std::make_shared< PropagationTimeTerminationSettings >( multiArcEndTimes.at( arc ) ) ) );
         }
         std::cout << "create multi-arc propagator settings" << "\n\n";
         std::shared_ptr< MultiArcPropagatorSettings<> > multiArcPropagatorSettings =
@@ -829,7 +832,13 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
 
         std::shared_ptr< TranslationalStatePropagatorSettings<> > singleArcPropagatorSettings =
                 std::make_shared< TranslationalStatePropagatorSettings<> >(
-                        singleArcCentralBody, jupiterAccelerationModelMap, singleArcPropagatedBody, singleArcInitialStates, finalEpoch );
+                        singleArcCentralBody,
+                        jupiterAccelerationModelMap,
+                        singleArcPropagatedBody,
+                        singleArcInitialStates,
+                        initialEpoch,
+                        integratorSettings->clone( ),
+                        std::make_shared< PropagationTimeTerminationSettings >( finalEpoch ) );
 
         std::shared_ptr< HybridArcPropagatorSettings<> > hybridArcPropagatorSettings =
                 std::make_shared< HybridArcPropagatorSettings<> >( singleArcPropagatorSettings, multiArcPropagatorSettings );
@@ -887,7 +896,6 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
         //                createParametersToEstimate< double >( multiArcParameterNames, bodies, multiArcPropagatorSettings );
         //        printEstimatableParameterEntries( multiArcParametersToEstimate );
 
-        //        integratorSettings->initialTime_ = initialEpoch;
         //        HybridArcVariationalEquationsSolver< double, double > hybridArcVariationalEquationsSolver =
         //                HybridArcVariationalEquationsSolver< double, double >( bodies, integratorSettings, hybridArcPropagatorSettings,
         //                parametersToEstimate,
@@ -941,9 +949,8 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
         Eigen::VectorXd originalParameters = parametersToEstimate->getFullParameterValues< double >( );
         std::cout << "parameters values: " << parametersToEstimate->getFullParameterValues< double >( ).transpose( ) << "\n\n";
 
-        //        integratorSettings->initialTime_ = initialEpoch;
         OrbitDeterminationManager< double, double > orbitDeterminationManager = OrbitDeterminationManager< double, double >(
-                bodies, parametersToEstimate, observationSettingsList, integratorSettings, hybridArcPropagatorSettings );
+                bodies, parametersToEstimate, observationSettingsList, hybridArcPropagatorSettings );
 
         // Compute observation times
         std::vector< double > observationTimes;
@@ -998,15 +1005,19 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
             std::cout << "arc " << k << " - start: " << arcStartTimes.at( k ) << " - end: " << multiArcEndTimes.at( k ) << "\n\n";
         }
 
-        //        integratorSettings->initialTime_ = initialEpoch;
         //        HybridArcVariationalEquationsSolver< double, double > hybridArcVariationalEquationsSolver =
         //                HybridArcVariationalEquationsSolver< double, double >( bodies, integratorSettings, hybridArcPropagatorSettings,
         //                parametersToEstimate,
         //                                                                       arcStartTimes, true, false, true );
 
-        podInput->defineEstimationSettings( false, false, true, true, true, false );
+        podInput->defineEstimationSettings( false, false, true, true, true, true, 1.0E8, true, false );
         std::shared_ptr< EstimationOutput< double > > podOutput = orbitDeterminationManager.estimateParameters( podInput );
         BOOST_REQUIRE( podOutput != nullptr );
+        auto iterationResults = std::dynamic_pointer_cast< HybridArcSimulationResults< SingleArcSimulationResults, double, double > >(
+                podOutput->getSimulationResults( ).at( 0 ) );
+        BOOST_REQUIRE( iterationResults != nullptr );
+        BOOST_CHECK( iterationResults->getSingleArcResults( )->getEquationsOfMotionNumericalSolution( ).size( ) > 0 );
+        BOOST_CHECK_EQUAL( iterationResults->getMultiArcResults( )->getArcStartTimes( ).size( ), arcStartTimes.size( ) );
         BOOST_CHECK_EQUAL( podOutput->parameterEstimate_.rows( ), originalParameters.rows( ) );
         BOOST_CHECK_EQUAL( podOutput->residuals_.rows( ), observationsAndTimes->getTotalObservableSize( ) );
         BOOST_CHECK( podOutput->parameterEstimate_.allFinite( ) );
@@ -1028,7 +1039,7 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
                 1.0E-10 );
         BOOST_CHECK_SMALL( podOutput->residuals_.cwiseAbs( ).maxCoeff( ), 1.0E-3 );
         BOOST_CHECK_SMALL( ( podOutput->residuals_ - residualHistory.col( podOutput->bestIteration_ ) ).norm( ), 1.0E-12 );
-        const Eigen::MatrixXd normalizedDesignMatrix = podOutput->getNormalizedDesignMatrix( );
+        const Eigen::MatrixXd normalizedDesignMatrix = std::get< Eigen::MatrixXd >( podOutput->getNormalizedDesignMatrix( ) );
         BOOST_REQUIRE_EQUAL( normalizedDesignMatrix.rows( ), observationsAndTimes->getTotalObservableSize( ) );
         BOOST_REQUIRE_EQUAL( normalizedDesignMatrix.cols( ), originalParameters.rows( ) );
         BOOST_CHECK( normalizedDesignMatrix.allFinite( ) );
@@ -1043,6 +1054,15 @@ BOOST_AUTO_TEST_CASE( testHybridArcMultiBodyStateEstimation )
                 std::dynamic_pointer_cast< HybridArcVariationalEquationsSolver< double, double > >(
                         orbitDeterminationManager.getVariationalEquationsSolver( ) );
         BOOST_REQUIRE( hybridArcSolver != nullptr );
+
+        // Check that the variational results, as stored per iteration when saving variational results, report the multi-arc
+        // propagation as performed
+        auto storedVariationalResults =
+                std::dynamic_pointer_cast< HybridArcSimulationResults< SingleArcVariationalSimulationResults, double, double > >(
+                        hybridArcSolver->getVariationalPropagationResults( )->clone( ) );
+        BOOST_REQUIRE( storedVariationalResults != nullptr );
+        BOOST_CHECK( storedVariationalResults->getMultiArcResults( )->getPropagationIsPerformed( ) );
+        BOOST_CHECK_EQUAL( storedVariationalResults->getMultiArcResults( )->getArcStartTimes( ).size( ), arcStartTimes.size( ) );
         std::map< double, Eigen::VectorXd > singleArcSolution = hybridArcSolver->getSingleArcSolver( )->getEquationsOfMotionSolution( );
         std::shared_ptr< interpolators::LagrangeInterpolator< double, Eigen::VectorXd > > singleArcSolutionInterpolator =
                 std::make_shared< interpolators::LagrangeInterpolator< double, Eigen::VectorXd > >(

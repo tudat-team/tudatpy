@@ -17,7 +17,6 @@
 
 #include "tudat/basics/utilities.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/estimatableParameter.h"
-#include "tudat/astro/electromagnetism/radiationPressureInterface.h"
 #include "tudat/astro/electromagnetism/radiationPressureTargetModel.h"
 #include "tudat/astro/electromagnetism/radiationPressureAcceleration.h"
 #include "tudat/math/interpolators/piecewiseConstantInterpolator.h"
@@ -263,7 +262,7 @@ public:
      * Function to get the current value of the radiation pressure coefficient that is to be estimated.
      * \return Current value of the radiation pressure coefficient that is to be estimated.
      */
-    Eigen::VectorXd getParameterValue( )
+    Eigen::VectorXd getParameterValue( ) override
     {
         return utilities::convertStlVectorToEigenVector( radiationPressureCoefficients_ );
     }
@@ -273,7 +272,7 @@ public:
      * Function to reset the value of the radiation pressure coefficient that is to be estimated.
      * \param parameterValue New value of the radiation pressure coefficient that is to be estimated.
      */
-    void setParameterValue( Eigen::VectorXd parameterValue )
+    void setParameterValue( Eigen::VectorXd parameterValue ) override
     {
         if( static_cast< int >( radiationPressureCoefficients_.size( ) ) != static_cast< int >( parameterValue.rows( ) ) )
         {
@@ -295,7 +294,7 @@ public:
      *  Function to retrieve the size of the parameter
      *  \return Size of parameter value
      */
-    int getParameterSize( )
+    int getParameterSize( ) override
     {
         return radiationPressureCoefficients_.size( );
     }
@@ -303,6 +302,12 @@ public:
     std::shared_ptr< interpolators::LookUpScheme< double > > getArcTimeLookupScheme( )
     {
         return coefficientInterpolator_->getLookUpScheme( );
+    }
+
+    //! Function to retrieve the time intervals in which each parameter entry can influence the dynamics
+    std::vector< std::pair< double, double > > getTimeIntervalsOfInfluencePerEntry( ) override
+    {
+        return getArcWiseParameterTimeIntervalsOfInfluence( timeLimits_, getParameterSize( ) );
     }
 
 protected:
