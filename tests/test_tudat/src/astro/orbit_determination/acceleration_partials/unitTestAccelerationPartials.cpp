@@ -2529,9 +2529,9 @@ BOOST_AUTO_TEST_CASE( testMarsdenPartials )
 
     // Declare perturbations for numerical partials.
     Eigen::Vector3d positionPerturbation;
-    positionPerturbation << 10000.0, 10000.0, 10000.0;
+    positionPerturbation << 1.0E6, 1.0E6, 1.0E6;
     Eigen::Vector3d velocityPerturbation;
-    velocityPerturbation << 1.0, 1.0, 1.0;
+    velocityPerturbation << 0.1, 0.1, 0.1;
 
     // Create state modification functions for bodies.
     std::function< void( Eigen::Vector6d ) > asteroidStateSetFunction = std::bind( &Body::setState, asteroid, std::placeholders::_1 );
@@ -2547,20 +2547,20 @@ BOOST_AUTO_TEST_CASE( testMarsdenPartials )
     Eigen::Matrix3d testPartialWrtSunVelocity = calculateAccelerationWrtStatePartials(
             sunStateSetFunction, marsdenAccelerationModel, sun->getState( ), velocityPerturbation, 3 );
     Eigen::MatrixXd testPartialWrtAllCoefficients = calculateAccelerationWrtParameterPartials(
-            allCoefficientsParameter, marsdenAccelerationModel, Eigen::VectorXd::Constant( 3, 1.0E-9 ) );
+            allCoefficientsParameter, marsdenAccelerationModel, Eigen::VectorXd::Constant( 3, 1.0E-7 ) );
     Eigen::MatrixXd testPartialWrtSubsetCoefficients = calculateAccelerationWrtParameterPartials(
-            subsetCoefficientsParameter, marsdenAccelerationModel, Eigen::VectorXd::Constant( 2, 1.0E-9 ) );
+            subsetCoefficientsParameter, marsdenAccelerationModel, Eigen::VectorXd::Constant( 2, 1.0E-7 ) );
     Eigen::Vector3d testPartialWrtTimeOffset =
             calculateAccelerationWrtParameterPartials( timeOffsetParameter, marsdenAccelerationModel, 100.0 );
 
     // Compare numerical and analytical results.
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAsteroidPosition, partialWrtAsteroidPosition, 1.0E-6 );
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAsteroidVelocity, partialWrtAsteroidVelocity, 1.0E-6 );
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunPosition, partialWrtSunPosition, 1.0E-6 );
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunVelocity, partialWrtSunVelocity, 1.0E-6 );
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAllCoefficients, partialWrtAllCoefficients, 1.0E-8 );
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSubsetCoefficients, partialWrtSubsetCoefficients, 1.0E-8 );
-    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtTimeOffset, partialWrtTimeOffset, 1.0E-6 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAsteroidPosition, partialWrtAsteroidPosition, 1.0E-9 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAsteroidVelocity, partialWrtAsteroidVelocity, 1.0E-8 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunPosition, partialWrtSunPosition, 1.0E-9 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunVelocity, partialWrtSunVelocity, 1.0E-8 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAllCoefficients, partialWrtAllCoefficients, 1.0E-14 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSubsetCoefficients, partialWrtSubsetCoefficients, 1.0E-14 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtTimeOffset, partialWrtTimeOffset, 1.0E-9 );
 
     // Check that the subset partial consists of the A1 and A3 columns of the full partial.
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSubsetCoefficients.col( 0 ), partialWrtAllCoefficients.col( 0 ), 1.0E-15 );

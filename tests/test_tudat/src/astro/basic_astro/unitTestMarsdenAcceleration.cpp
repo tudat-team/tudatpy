@@ -101,7 +101,7 @@ BOOST_AUTO_TEST_CASE( testMarsdenAccelerationInPropagation )
                         bodiesToPropagate,
                         initialState,
                         0.0,
-                        rungeKuttaFixedStepSettings< double >( physical_constants::JULIAN_DAY, rungeKutta4 ),
+                        rungeKuttaFixedStepSettings< double >( physical_constants::JULIAN_DAY, rungeKutta4Classic ),
                         std::make_shared< PropagationTimeTerminationSettings >( orbitalPeriod ),
                         cowell,
                         dependentVariables );

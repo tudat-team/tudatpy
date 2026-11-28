@@ -1554,7 +1554,8 @@ std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceler
     else
     {
         // function to define the relative state between the body and the Sun
-        auto relativeStateToSunFunction = [ bodyUndergoingAcceleration, bodyExertingAcceleration ]( ) {
+        std::function< Eigen::Vector6d( ) > relativeStateToSunFunction = [ bodyUndergoingAcceleration,
+                                                                           bodyExertingAcceleration ]( ) -> Eigen::Vector6d {
             return bodyUndergoingAcceleration->getState( ) - bodyExertingAcceleration->getState( );
         };
         accelerationModel = std::make_shared< basic_astrodynamics::MarsdenAcceleration >(
