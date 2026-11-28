@@ -1567,7 +1567,6 @@ public:
     double timeOffset_;
 
 protected:
-    // protected = members accessible from inside this class 9and derived classess) but not from the outside
     // Default constructor for serialization
     MarsdenAccelerationSettings( int ):
         A1_( 0.0 ), A2_( 0.0 ), A3_( 0.0 ), normalizationConstant_( 0.1112620426 ), scaleDistance_( 2.808 ), exponentM_( 2.15 ),

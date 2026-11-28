@@ -2887,7 +2887,7 @@ Returns
 
  Function for creating parameter settings for the Marsden time offset.
 
- Function for creating parameter settings for the time offset :math:`\tau` (in seconds) between perihelion and peak activity of the Marsden non-gravitational acceleration (see :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden`).
+ Function for creating parameter settings for the time offset :math:`\tau` (in seconds) between perihelion and peak activity of the Marsden non-gravitational acceleration (see :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden`). Note that the model uses a linear motion approximation of the heliocentric distance at :math:`t-\tau`, which is only accurate for small time offsets.
 
  * The body specified by the ``body_name`` parameter to undergo :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden` acceleration with ``central_body_name`` as body exerting the acceleration
 

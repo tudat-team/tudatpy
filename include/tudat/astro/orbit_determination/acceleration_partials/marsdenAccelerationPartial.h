@@ -34,13 +34,12 @@ struct MarsdenRswDerivatives {
 
 void computeMarsdenRswDerivatives( const Eigen::Vector6d& relativeState, MarsdenRswDerivatives& rswDerivatives );
 
-Eigen::Vector3d computeMarsdenGFunctionGradientWrtDelayedPosition( const Eigen::Vector6d& relativeState,
-                                                                   const double normalizationConstant,
+Eigen::Vector3d computeMarsdenGFunctionGradientWrtDelayedPosition( const Eigen::Vector3d& delayedPosition,
+                                                                   const double gFunction,
                                                                    const double scaleDistance,
                                                                    const double exponentM,
                                                                    const double exponentN,
-                                                                   const double exponentK,
-                                                                   const double timeOffset );
+                                                                   const double exponentK );
 
 //! Partial of the Marsden acceleration (inertial frame) w.r.t. the position of the accelerated body.
 /*!
@@ -156,44 +155,7 @@ public:
             std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter );
 
     //! Function for updating the state partials to the current time.
-    void update( const double currentTime = TUDAT_NAN )
-    {
-        marsdenAcceleration_->updateMembers( currentTime );
-
-        if( !( currentTime_ == currentTime ) )
-        {
-            const Eigen::Vector3d coefficients = marsdenAcceleration_->getCoefficients( );
-            computeMarsdenRswDerivatives( marsdenAcceleration_->getCurrentRelativeState( ), currentRswDerivatives_ );
-            currentGFunctionGradient_ =
-                    computeMarsdenGFunctionGradientWrtDelayedPosition( marsdenAcceleration_->getCurrentRelativeState( ),
-                                                                       marsdenAcceleration_->getNormalizationConstant( ),
-                                                                       marsdenAcceleration_->getScaleDistance( ),
-                                                                       marsdenAcceleration_->getExponentM( ),
-                                                                       marsdenAcceleration_->getExponentN( ),
-                                                                       marsdenAcceleration_->getExponentK( ),
-                                                                       marsdenAcceleration_->getTimeOffset( ) );
-            currentAccelerationDirection_ = coefficients( 0 ) * currentRswDerivatives_.radialDirection +
-                    coefficients( 1 ) * currentRswDerivatives_.transverseDirection +
-                    coefficients( 2 ) * currentRswDerivatives_.normalDirection;
-
-            currentPartialWrtPosition_ =
-                    calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( currentRswDerivatives_,
-                                                                                       coefficients,
-                                                                                       currentAccelerationDirection_,
-                                                                                       marsdenAcceleration_->getCurrentGFunction( ),
-                                                                                       currentGFunctionGradient_ );
-
-            currentPartialWrtVelocity_ =
-                    calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( currentRswDerivatives_,
-                                                                                       coefficients,
-                                                                                       currentAccelerationDirection_,
-                                                                                       marsdenAcceleration_->getCurrentGFunction( ),
-                                                                                       currentGFunctionGradient_,
-                                                                                       marsdenAcceleration_->getTimeOffset( ) );
-
-            currentTime_ = currentTime;
-        }
-    }
+    void update( const double currentTime = TUDAT_NAN ) override;
 
 protected:
     //! Partial w.r.t. coefficients A1, A2, A3 (= R_hat, S_hat, W_hat * g(r)).

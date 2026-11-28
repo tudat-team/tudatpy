@@ -19,21 +19,17 @@ namespace acceleration_partials
 {
 
 //! Gradient of g(r) w.r.t. the delayed position d = r - v * tau  [1/m].
-Eigen::Vector3d computeMarsdenGFunctionGradientWrtDelayedPosition( const Eigen::Vector6d& relativeState,
-                                                                   const double normalizationConstant,
+Eigen::Vector3d computeMarsdenGFunctionGradientWrtDelayedPosition( const Eigen::Vector3d& delayedPosition,
+                                                                   const double gFunction,
                                                                    const double scaleDistance,
                                                                    const double exponentM,
                                                                    const double exponentN,
-                                                                   const double exponentK,
-                                                                   const double timeOffset )
+                                                                   const double exponentK )
 {
-    const Eigen::Vector3d delayedPosition = relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * timeOffset;
     const double delayedDistance = delayedPosition.norm( );
 
     // Scaled distance x = |d| / ( AU * r0 ) and g( x ) = alpha * x^-m * ( 1 + x^n )^-k
     const double scaledDistance = delayedDistance / physical_constants::ASTRONOMICAL_UNIT / scaleDistance;
-    const double gFunction = normalizationConstant * std::pow( scaledDistance, -exponentM ) *
-            std::pow( 1.0 + std::pow( scaledDistance, exponentN ), -exponentK );
 
     // dg/dx = g * ( -m / x - k * n * x^( n - 1 ) / ( 1 + x^n ) )
     const double gFunctionDerivativeWrtScaledDistance = gFunction *
@@ -105,12 +101,49 @@ Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBod
             accelerationDirection * ( -timeOffset * gFunctionGradient ).transpose( );
 }
 
+void MarsdenAccelerationPartial::update( const double currentTime )
+{
+    marsdenAcceleration_->updateMembers( currentTime );
+
+    if( !( currentTime_ == currentTime ) )
+    {
+        const Eigen::Vector3d coefficients = marsdenAcceleration_->getCoefficients( );
+        computeMarsdenRswDerivatives( marsdenAcceleration_->getCurrentRelativeState( ), currentRswDerivatives_ );
+        currentGFunctionGradient_ = computeMarsdenGFunctionGradientWrtDelayedPosition( marsdenAcceleration_->getCurrentDelayedPosition( ),
+                                                                                       marsdenAcceleration_->getCurrentGFunction( ),
+                                                                                       marsdenAcceleration_->getScaleDistance( ),
+                                                                                       marsdenAcceleration_->getExponentM( ),
+                                                                                       marsdenAcceleration_->getExponentN( ),
+                                                                                       marsdenAcceleration_->getExponentK( ) );
+        currentAccelerationDirection_ = coefficients( 0 ) * currentRswDerivatives_.radialDirection +
+                coefficients( 1 ) * currentRswDerivatives_.transverseDirection + coefficients( 2 ) * currentRswDerivatives_.normalDirection;
+
+        currentPartialWrtPosition_ =
+                calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( currentRswDerivatives_,
+                                                                                   coefficients,
+                                                                                   currentAccelerationDirection_,
+                                                                                   marsdenAcceleration_->getCurrentGFunction( ),
+                                                                                   currentGFunctionGradient_ );
+
+        currentPartialWrtVelocity_ =
+                calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( currentRswDerivatives_,
+                                                                                   coefficients,
+                                                                                   currentAccelerationDirection_,
+                                                                                   marsdenAcceleration_->getCurrentGFunction( ),
+                                                                                   currentGFunctionGradient_,
+                                                                                   marsdenAcceleration_->getTimeOffset( ) );
+
+        currentTime_ = currentTime;
+    }
+}
+
 //! Function for setting up and retrieving a function returning a partial w.r.t. a double parameter.
 std::pair< std::function< void( Eigen::MatrixXd& ) >, int > MarsdenAccelerationPartial::getParameterPartialFunctionDerivedAcceleration(
         std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter )
 {
     if( parameter->getParameterName( ).first == estimatable_parameters::marsden_time_offset &&
-        parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) )
+        parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) &&
+        parameter->getParameterName( ).second.second == this->getAcceleratingBody( ) )
     {
         return std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtTimeOffset, this, std::placeholders::_1 ), 1 );
     }
@@ -121,7 +154,8 @@ std::pair< std::function< void( Eigen::MatrixXd& ) >, int > MarsdenAccelerationP
         std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter )
 {
     if( parameter->getParameterName( ).first == estimatable_parameters::marsden_acceleration_coefficients &&
-        parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) )
+        parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) &&
+        parameter->getParameterName( ).second.second == this->getAcceleratingBody( ) )
     {
         std::shared_ptr< estimatable_parameters::MarsdenAccelerationCoefficients > coefficientsParameter =
                 std::dynamic_pointer_cast< estimatable_parameters::MarsdenAccelerationCoefficients >( parameter );

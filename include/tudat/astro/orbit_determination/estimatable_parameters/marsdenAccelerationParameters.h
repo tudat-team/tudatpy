@@ -26,14 +26,14 @@ class MarsdenAccelerationCoefficients : public EstimatableParameter< Eigen::Vect
 public:
     //! Constructor
     /*!
-     * \param marsdenAcceleration Marsden acceleration model of which the coefficients are estimated
+     * \param marsdenAccelerations Marsden acceleration models (e.g. one per arc) of which the coefficients are estimated
      * \param associatedBody Body undergoing the Marsden acceleration
      * \param centralBody Body exerting the Marsden acceleration
      * \param useA1 Whether the radial coefficient A1 is estimated
      * \param useA2 Whether the transverse coefficient A2 is estimated
      * \param useA3 Whether the normal coefficient A3 is estimated
      */
-    MarsdenAccelerationCoefficients( const std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > marsdenAcceleration,
+    MarsdenAccelerationCoefficients( const std::vector< std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > >& marsdenAccelerations,
                                      const std::string& associatedBody,
                                      const std::string& centralBody,
                                      const bool useA1,
@@ -58,7 +58,7 @@ public:
     }
 
 private:
-    std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > marsdenAcceleration_;
+    std::vector< std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > > marsdenAccelerations_;
 
     std::vector< int > coefficientIndices_;
 };
@@ -69,22 +69,25 @@ class MarsdenTimeOffsetParameter : public EstimatableParameter< double >
 public:
     //! Constructor
     /*!
-     * \param marsdenAcceleration Marsden acceleration model of which the time offset is estimated
+     * \param marsdenAccelerations Marsden acceleration models (e.g. one per arc) of which the time offset is estimated
      * \param associatedBody Body undergoing the Marsden acceleration
      * \param centralBody Body exerting the Marsden acceleration
      */
-    MarsdenTimeOffsetParameter( const std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > marsdenAcceleration,
+    MarsdenTimeOffsetParameter( const std::vector< std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > >& marsdenAccelerations,
                                 const std::string& associatedBody,
                                 const std::string& centralBody );
 
     double getParameterValue( ) override
     {
-        return marsdenAcceleration_->getTimeOffset( );
+        return marsdenAccelerations_.at( 0 )->getTimeOffset( );
     }
 
     void setParameterValue( double parameterValue ) override
     {
-        marsdenAcceleration_->resetTimeOffset( parameterValue );
+        for( unsigned int i = 0; i < marsdenAccelerations_.size( ); i++ )
+        {
+            marsdenAccelerations_.at( i )->resetTimeOffset( parameterValue );
+        }
     }
 
     int getParameterSize( ) override
@@ -93,7 +96,7 @@ public:
     }
 
 private:
-    std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > marsdenAcceleration_;
+    std::vector< std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > > marsdenAccelerations_;
 };
 
 }  // namespace estimatable_parameters

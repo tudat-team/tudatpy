@@ -1539,9 +1539,6 @@ std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceler
         const std::string& nameOfBodyExertingAcceleration,
         const std::shared_ptr< AccelerationSettings > accelerationSettings )
 {
-    // Declare pointer to return object
-    std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > accelerationModel;
-
     // Dynamic cast acceleration settings to required type and check consistency.
     std::shared_ptr< simulation_setup::MarsdenAccelerationSettings > marsdenAccelerationSettings =
             std::dynamic_pointer_cast< simulation_setup::MarsdenAccelerationSettings >( accelerationSettings );
@@ -1551,25 +1548,21 @@ std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceler
         throw std::runtime_error( "Error, expected Marsden acceleration settings when making acceleration model on " +
                                   nameOfBodyUndergoingAcceleration + " due to " + nameOfBodyExertingAcceleration );
     }
-    else
-    {
-        // function to define the relative state between the body and the Sun
-        std::function< Eigen::Vector6d( ) > relativeStateToSunFunction = [ bodyUndergoingAcceleration,
-                                                                           bodyExertingAcceleration ]( ) -> Eigen::Vector6d {
-            return bodyUndergoingAcceleration->getState( ) - bodyExertingAcceleration->getState( );
-        };
-        accelerationModel = std::make_shared< basic_astrodynamics::MarsdenAcceleration >(
-                Eigen::Vector3d( marsdenAccelerationSettings->A1_, marsdenAccelerationSettings->A2_, marsdenAccelerationSettings->A3_ ),
-                relativeStateToSunFunction,
-                marsdenAccelerationSettings->normalizationConstant_,
-                marsdenAccelerationSettings->scaleDistance_,
-                marsdenAccelerationSettings->exponentM_,
-                marsdenAccelerationSettings->exponentN_,
-                marsdenAccelerationSettings->exponentK_,
-                marsdenAccelerationSettings->timeOffset_ );
-    }
 
-    return accelerationModel;
+    // function to define the relative state between the body and the Sun
+    std::function< Eigen::Vector6d( ) > relativeStateToSunFunction = [ bodyUndergoingAcceleration,
+                                                                       bodyExertingAcceleration ]( ) -> Eigen::Vector6d {
+        return bodyUndergoingAcceleration->getState( ) - bodyExertingAcceleration->getState( );
+    };
+    return std::make_shared< basic_astrodynamics::MarsdenAcceleration >(
+            Eigen::Vector3d( marsdenAccelerationSettings->A1_, marsdenAccelerationSettings->A2_, marsdenAccelerationSettings->A3_ ),
+            relativeStateToSunFunction,
+            marsdenAccelerationSettings->normalizationConstant_,
+            marsdenAccelerationSettings->scaleDistance_,
+            marsdenAccelerationSettings->exponentM_,
+            marsdenAccelerationSettings->exponentN_,
+            marsdenAccelerationSettings->exponentK_,
+            marsdenAccelerationSettings->timeOffset_ );
 }
 
 std::shared_ptr< basic_astrodynamics::CustomAccelerationModel > createCustomAccelerationModel(

@@ -1384,9 +1384,9 @@ AccelerationSettings
 
     m.def( "marsden",
            &tss::marsdenAcceleration,
-           py::arg( "A1" ),
-           py::arg( "A2" ),
-           py::arg( "A3" ),
+           py::arg( "a1" ),
+           py::arg( "a2" ),
+           py::arg( "a3" ),
            py::arg( "normalization_constant" ) = 0.1112620426,
            py::arg( "scale_distance" ) = 2.808,
            py::arg( "exponent_m" ) = 2.15,
@@ -1412,14 +1412,24 @@ heliocentric position :math:`\mathbf{r}(t)` and velocity :math:`\mathbf{v}(t)` u
 
 The acceleration is rotated to the inertial frame using the RSW frame at time :math:`t`.
 
+.. note::
+   The linear motion approximation of :math:`r(t-\tau)` is only accurate for :math:`|\tau| \ll r/v`.
+   :cite:t:`yeomans1989` evaluate :math:`g` at the true heliocentric distance at :math:`t-\tau`, so for larger
+   time offsets (in particular close to perihelion) this model is not equivalent to theirs, and published time offsets
+   (e.g. the DT values of JPL) will not reproduce the published accelerations.
+
+.. note::
+   The coefficients :math:`A_1, A_2, A_3` are given in m/s^2, whereas published values (e.g. by JPL) are typically
+   given in au/d^2.
+
 Parameters
 ----------
-A1 : float
-    Radial acceleration coefficient [m/s^2].
-A2 : float
-    Transverse acceleration coefficient [m/s^2].
-A3 : float
-    Normal acceleration coefficient [m/s^2].
+a1 : float
+    Radial acceleration coefficient :math:`A_1` [m/s^2].
+a2 : float
+    Transverse acceleration coefficient :math:`A_2` [m/s^2].
+a3 : float
+    Normal acceleration coefficient :math:`A_3` [m/s^2].
 normalization_constant : float, default=0.1112620426
     Normalization constant :math:`\alpha` of g(r).
 scale_distance : float, default=2.808

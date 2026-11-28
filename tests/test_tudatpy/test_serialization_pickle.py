@@ -102,6 +102,9 @@ class TestAccelerationSettingsPickle:
     def test_yarkovsky(self):
         assert_roundtrip(acc.yarkovsky(0.1))
 
+    def test_marsden(self):
+        assert_roundtrip(acc.marsden(1.0e-8, 2.0e-9, 3.0e-10, time_offset=86400.0))
+
     def test_thrust_from_engines(self):
         assert_roundtrip(acc.thrust_from_engines(["engine1", "engine2"]))
 
@@ -513,6 +516,7 @@ class TestPolymorphicDispatch:
         ),
         ("empirical", lambda: acc.empirical(constant_acceleration=np.array([1, 2, 3]))),
         ("yarkovsky", lambda: acc.yarkovsky(0.1)),
+        ("marsden", lambda: acc.marsden(1.0e-8, 2.0e-9, 3.0e-10)),
         ("thrust_from_engines", lambda: acc.thrust_from_engines(["engine1"])),
         ("rtg", lambda: acc.rtg(np.array([0.1, 0.0, 0.0]), 0.1, 0.0)),
         (

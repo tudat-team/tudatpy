@@ -82,40 +82,7 @@ public:
      * Function to update constituent elements of the Marsden acceleration to current time
      * \param currentTime Time to which the Marsden acceleration elements are to be updated.
      */
-    void updateMembers( const double currentTime = TUDAT_NAN )  // This checks that the time is different from the "last time" (so we are
-                                                                // not recomputing at the same epoch)
-    {
-        if( !( this->currentTime_ == currentTime ) )
-        {
-            // Distance (even when tau is different from 0) at which the rotation matrix gets evaluated
-            currentRelativeState_ =
-                    relativeStateToSunFunction_( );  // Function defined in createAccelerationModels.cpp (state of the body = body
-                                                     // undergoing the acceleration- state of the sun = body exerting the acceleration)
-
-            // Heliocentric position shifted when the tau parameter is != 0.
-            // It evaluates the heliocentric position at t - tau, from a linear motion law: r(t - tau) = r(t) - v(t) * tau
-            // (works for positive and negative tau; reduces to r(t) for tau = 0)
-            // IT IS AN APPROXIMATION!! It would be better to be able to access the past or future state (how??)
-            currentDelayedPosition_ = currentRelativeState_.segment( 0, 3 ) - currentRelativeState_.segment( 3, 3 ) * timeOffset_;
-
-            // Heliocentric distance in AU, at t - tau. Distance used in the computation of g(r)
-            currentHeliocentricDistanceAu_ = currentDelayedPosition_.norm( ) / physical_constants::ASTRONOMICAL_UNIT;
-
-            // Scaling function g(r)
-            const double rRatio = currentHeliocentricDistanceAu_ / scaleDistance_;
-            // Calculation of the g(r) function
-            currentGFunction_ = normalizationConstant_ * std::pow( rRatio, -exponentM_ ) *
-                    std::pow( 1.0 + std::pow( rRatio, exponentN_ ), -exponentK_ );
-
-            // Rotation RSW -> inertial, from the heliocentric state
-            currentRotationRswToInertial_ = reference_frames::getRswSatelliteCenteredToInertialFrameRotationMatrix( currentRelativeState_ );
-
-            currentAccelerationInRswFrame_ = coefficients_ * currentGFunction_;
-            currentAcceleration_ = currentRotationRswToInertial_ * currentAccelerationInRswFrame_;
-
-            this->currentTime_ = currentTime;
-        }
-    }
+    void updateMembers( const double currentTime = TUDAT_NAN ) override;
 
     // Getters
     // the "const" indicates that these methods only read the object, they do not modify it
@@ -144,12 +111,16 @@ public:
         return currentRelativeState_;
     }
 
+    Eigen::Vector3d getCurrentDelayedPosition( ) const
+    {
+        return currentDelayedPosition_;
+    }
+
     Eigen::Vector3d getCoefficients( ) const
     {
         return coefficients_;
     }
 
-    // Not sure if we need to be able to retrieve this - maybe needed for the partials?
     double getNormalizationConstant( ) const
     {
         return normalizationConstant_;

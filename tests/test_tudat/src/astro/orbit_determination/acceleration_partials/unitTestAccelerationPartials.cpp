@@ -2505,13 +2505,16 @@ BOOST_AUTO_TEST_CASE( testMarsdenPartials )
     std::shared_ptr< AccelerationPartial > marsdenPartial = createAnalyticalAccelerationPartial(
             marsdenAccelerationModel, std::make_pair( "Asteroid", asteroid ), std::make_pair( "Sun", sun ), bodies );
 
-    // Create parameter objects: all coefficients, a subset of the coefficients, and the time offset.
+    // Create parameter objects: all coefficients, subsets of the coefficients, and the time offset.
+    std::vector< std::shared_ptr< MarsdenAcceleration > > marsdenAccelerationModelsList = { marsdenAccelerationModel };
     std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > allCoefficientsParameter =
-            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModel, "Asteroid", "Sun", true, true, true );
+            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModelsList, "Asteroid", "Sun", true, true, true );
     std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > subsetCoefficientsParameter =
-            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModel, "Asteroid", "Sun", true, false, true );
+            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModelsList, "Asteroid", "Sun", true, false, true );
+    std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > singleCoefficientParameter =
+            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModelsList, "Asteroid", "Sun", false, true, false );
     std::shared_ptr< EstimatableParameter< double > > timeOffsetParameter =
-            std::make_shared< MarsdenTimeOffsetParameter >( marsdenAccelerationModel, "Asteroid", "Sun" );
+            std::make_shared< MarsdenTimeOffsetParameter >( marsdenAccelerationModelsList, "Asteroid", "Sun" );
 
     // Calculate analytical partials.
     marsdenPartial->update( 0.0 );
@@ -2525,6 +2528,7 @@ BOOST_AUTO_TEST_CASE( testMarsdenPartials )
     marsdenPartial->wrtVelocityOfAcceleratingBody( partialWrtSunVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
     Eigen::MatrixXd partialWrtAllCoefficients = marsdenPartial->wrtParameter( allCoefficientsParameter );
     Eigen::MatrixXd partialWrtSubsetCoefficients = marsdenPartial->wrtParameter( subsetCoefficientsParameter );
+    Eigen::MatrixXd partialWrtSingleCoefficient = marsdenPartial->wrtParameter( singleCoefficientParameter );
     Eigen::Vector3d partialWrtTimeOffset = marsdenPartial->wrtParameter( timeOffsetParameter );
 
     // Declare perturbations for numerical partials.
@@ -2565,6 +2569,21 @@ BOOST_AUTO_TEST_CASE( testMarsdenPartials )
     // Check that the subset partial consists of the A1 and A3 columns of the full partial.
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSubsetCoefficients.col( 0 ), partialWrtAllCoefficients.col( 0 ), 1.0E-15 );
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSubsetCoefficients.col( 1 ), partialWrtAllCoefficients.col( 2 ), 1.0E-15 );
+
+    // Check that the single-coefficient partial is the A2 column of the full partial.
+    BOOST_CHECK_EQUAL( partialWrtSingleCoefficient.cols( ), 1 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSingleCoefficient.col( 0 ), partialWrtAllCoefficients.col( 1 ), 1.0E-15 );
+
+    // Check that setting a subset of the coefficients leaves the other coefficients unchanged.
+    const Eigen::Vector3d coefficientsBeforeReset = marsdenAccelerationModel->getCoefficients( );
+    subsetCoefficientsParameter->setParameterValue( ( Eigen::VectorXd( 2 ) << 3.0E-7, 4.0E-8 ).finished( ) );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 0 ), 3.0E-7 );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 1 ), coefficientsBeforeReset( 1 ) );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 2 ), 4.0E-8 );
+    singleCoefficientParameter->setParameterValue( ( Eigen::VectorXd( 1 ) << -6.0E-8 ).finished( ) );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 0 ), 3.0E-7 );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 1 ), -6.0E-8 );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 2 ), 4.0E-8 );
 }
 
 BOOST_AUTO_TEST_CASE( testRTGPartials )
