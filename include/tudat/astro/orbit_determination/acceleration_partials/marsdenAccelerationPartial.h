@@ -25,32 +25,39 @@ namespace tudat
 namespace acceleration_partials
 {
 
+//! Unit vectors of the RSW frame and their derivatives w.r.t. position and velocity (dR/dv = 0).
+struct MarsdenRswDerivatives {
+    Eigen::Vector3d radialDirection, transverseDirection, normalDirection;
+    Eigen::Matrix3d radialDirectionWrtPosition, transverseDirectionWrtPosition, normalDirectionWrtPosition;
+    Eigen::Matrix3d transverseDirectionWrtVelocity, normalDirectionWrtVelocity;
+};
+
+void computeMarsdenRswDerivatives( const Eigen::Vector6d& relativeState, MarsdenRswDerivatives& rswDerivatives );
+
+Eigen::Vector3d computeMarsdenGFunctionGradientWrtDelayedPosition( const Eigen::Vector6d& relativeState,
+                                                                   const double normalizationConstant,
+                                                                   const double scaleDistance,
+                                                                   const double exponentM,
+                                                                   const double exponentN,
+                                                                   const double exponentK,
+                                                                   const double timeOffset );
+
 //! Partial of the Marsden acceleration (inertial frame) w.r.t. the position of the accelerated body.
 /*!
- *  a = R_rsw( r, v ) * [A1, A2, A3]^T * g( |r - v * timeOffset| / AU ).
- *  \param relativeState Cartesian state of accelerated body w.r.t. the Sun (inertial frame) [m, m/s].
- *  \param coefficients Radial, transverse and normal coefficients A1, A2, A3 [m/s^2].
- *  \param normalizationConstant, scaleDistance, exponentM, exponentN, exponentK Parameters of g(r).
- *  \param timeOffset Time offset between perihelion and peak activity [s].
+ *  a = R_rsw( r, v ) * [A1, A2, A3]^T * g( |r - v * tau| / AU ).
  */
-
-Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( const Eigen::Vector6d& relativeState,
+Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( const MarsdenRswDerivatives& rswDerivatives,
                                                                                    const Eigen::Vector3d& coefficients,
-                                                                                   const double normalizationConstant,
-                                                                                   const double scaleDistance,
-                                                                                   const double exponentM,
-                                                                                   const double exponentN,
-                                                                                   const double exponentK,
-                                                                                   const double timeOffset );
+                                                                                   const Eigen::Vector3d& accelerationDirection,
+                                                                                   const double gFunction,
+                                                                                   const Eigen::Vector3d& gFunctionGradient );
 
 //! Partial of the Marsden acceleration (inertial frame) w.r.t. the velocity of the accelerated body.
-Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( const Eigen::Vector6d& relativeState,
+Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( const MarsdenRswDerivatives& rswDerivatives,
                                                                                    const Eigen::Vector3d& coefficients,
-                                                                                   const double normalizationConstant,
-                                                                                   const double scaleDistance,
-                                                                                   const double exponentM,
-                                                                                   const double exponentN,
-                                                                                   const double exponentK,
+                                                                                   const Eigen::Vector3d& accelerationDirection,
+                                                                                   const double gFunction,
+                                                                                   const Eigen::Vector3d& gFunctionGradient,
                                                                                    const double timeOffset );
 
 //! Class to calculate the partials of the Marsden acceleration w.r.t. parameters and states.
@@ -65,6 +72,8 @@ public:
     {
         currentPartialWrtPosition_.setZero( );
         currentPartialWrtVelocity_.setZero( );
+        currentGFunctionGradient_.setZero( );
+        currentAccelerationDirection_.setZero( );
     }
 
     //! Partial of the acceleration w.r.t. the position of body undergoing acceleration (added to partialMatrix block).
@@ -138,11 +147,11 @@ public:
         return 0;
     }
 
-    //! Function for setting up and retrieving a function returning a partial w.r.t. a double parameter (time offset).
+    //! Function for setting up and retrieving a function returning a partial w.r.t. a double parameter (tau).
     std::pair< std::function< void( Eigen::MatrixXd& ) >, int > getParameterPartialFunctionDerivedAcceleration(
             std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter );
 
-    //! Function for setting up and retrieving a function returning a partial w.r.t. a vector parameter (A1, A2, A3 coefficients).
+    //! Function for setting up and retrieving a function returning a partial w.r.t. a vector parameter (A1, A2, A3).
     std::pair< std::function< void( Eigen::MatrixXd& ) >, int > getParameterPartialFunctionDerivedAcceleration(
             std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter );
 
@@ -153,24 +162,33 @@ public:
 
         if( !( currentTime_ == currentTime ) )
         {
+            const Eigen::Vector3d coefficients = marsdenAcceleration_->getCoefficients( );
+            computeMarsdenRswDerivatives( marsdenAcceleration_->getCurrentRelativeState( ), currentRswDerivatives_ );
+            currentGFunctionGradient_ =
+                    computeMarsdenGFunctionGradientWrtDelayedPosition( marsdenAcceleration_->getCurrentRelativeState( ),
+                                                                       marsdenAcceleration_->getNormalizationConstant( ),
+                                                                       marsdenAcceleration_->getScaleDistance( ),
+                                                                       marsdenAcceleration_->getExponentM( ),
+                                                                       marsdenAcceleration_->getExponentN( ),
+                                                                       marsdenAcceleration_->getExponentK( ),
+                                                                       marsdenAcceleration_->getTimeOffset( ) );
+            currentAccelerationDirection_ = coefficients( 0 ) * currentRswDerivatives_.radialDirection +
+                    coefficients( 1 ) * currentRswDerivatives_.transverseDirection +
+                    coefficients( 2 ) * currentRswDerivatives_.normalDirection;
+
             currentPartialWrtPosition_ =
-                    calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( marsdenAcceleration_->getCurrentRelativeState( ),
-                                                                                       marsdenAcceleration_->getCoefficients( ),
-                                                                                       marsdenAcceleration_->getNormalizationConstant( ),
-                                                                                       marsdenAcceleration_->getScaleDistance( ),
-                                                                                       marsdenAcceleration_->getExponentM( ),
-                                                                                       marsdenAcceleration_->getExponentN( ),
-                                                                                       marsdenAcceleration_->getExponentK( ),
-                                                                                       marsdenAcceleration_->getTimeOffset( ) );
+                    calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( currentRswDerivatives_,
+                                                                                       coefficients,
+                                                                                       currentAccelerationDirection_,
+                                                                                       marsdenAcceleration_->getCurrentGFunction( ),
+                                                                                       currentGFunctionGradient_ );
 
             currentPartialWrtVelocity_ =
-                    calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( marsdenAcceleration_->getCurrentRelativeState( ),
-                                                                                       marsdenAcceleration_->getCoefficients( ),
-                                                                                       marsdenAcceleration_->getNormalizationConstant( ),
-                                                                                       marsdenAcceleration_->getScaleDistance( ),
-                                                                                       marsdenAcceleration_->getExponentM( ),
-                                                                                       marsdenAcceleration_->getExponentN( ),
-                                                                                       marsdenAcceleration_->getExponentK( ),
+                    calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( currentRswDerivatives_,
+                                                                                       coefficients,
+                                                                                       currentAccelerationDirection_,
+                                                                                       marsdenAcceleration_->getCurrentGFunction( ),
+                                                                                       currentGFunctionGradient_,
                                                                                        marsdenAcceleration_->getTimeOffset( ) );
 
             currentTime_ = currentTime;
@@ -178,10 +196,10 @@ public:
     }
 
 protected:
-    //! Partial w.r.t. the coefficients A1, A2, A3 with given indices (0: A1, 1: A2, 2: A3); column i = RSW unit vector * g(r).
+    //! Partial w.r.t. coefficients A1, A2, A3 (= R_hat, S_hat, W_hat * g(r)).
     void wrtCoefficients( Eigen::MatrixXd& partial, const std::vector< int >& coefficientIndices );
 
-    //! Partial w.r.t. the time offset (computed in the .cpp, as it is not linear in the time offset).
+    //! Partial w.r.t. the time offset tau (computed in the .cpp, as it is not linear in tau).
     void wrtTimeOffset( Eigen::MatrixXd& timeOffsetPartial );
 
     const std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > marsdenAcceleration_;
@@ -191,6 +209,12 @@ protected:
 
     //! Current partial w.r.t. velocity of body undergoing acceleration.
     Eigen::Matrix3d currentPartialWrtVelocity_;
+
+    MarsdenRswDerivatives currentRswDerivatives_;
+
+    Eigen::Vector3d currentGFunctionGradient_;
+
+    Eigen::Vector3d currentAccelerationDirection_;
 };
 
 }  // namespace acceleration_partials

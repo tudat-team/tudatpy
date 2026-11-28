@@ -38,9 +38,9 @@ namespace basic_astrodynamics
  *  The acceleration is defined in the RSW frame (radial, transverse, normal) of the body w.r.t. the Sun:
  *
  *  a_RSW = [A1, A2, A3] * g(r)
- *  g(r)  = normalizationConstant * (r/scaleDistance)^(-exponentM) * ( 1 + (r/scaleDistance)^exponentN )^(-exponentK)
+ *  g(r)  = alpha * (r/r0)^(-m) * ( 1 + (r/r0)^n )^(-k)
  *
- *  with r the heliocentric distance in AU, evaluated at t - timeOffset (in this function approximated with a linear motion law).
+ *  with r the heliocentric distance in AU, evaluated at t - tau (in this function approximated with a linear motion law).
  *  The result is rotated to the integration (inertial) frame, using the RSW frame at time t.
  *  The model's parameters can be set by the user - default to standard Marsden Acceleration model's parameters
  */
@@ -49,7 +49,7 @@ class MarsdenAcceleration : public basic_astrodynamics::AccelerationModel< Eigen
 public:
     // Constructor.
     /*
-     *  \param coefficients Radial, transverse and normal acceleration coefficients A1, A2, A3 [m/s^2].
+     *  \param coefficients Radial (A1), transverse (A2) and normal (A3) acceleration coefficients [m/s^2].
      *  \param relativeStateToSunFunction Function returning the Cartesian state (6D) of the body undergoing
      *         acceleration w.r.t. the Sun, in the integration frame [m, m/s].
      *  \param normalizationConstant Normalization constant of g(r).
@@ -58,8 +58,8 @@ public:
      *  \param exponentN Exponent n of g(r).
      *  \param exponentK Exponent k of g(r).
      *  \param timeOffset Time offset [s] between perihelion and peak activity (default 0). The heliocentric distance in
-     *         g(r) is evaluated at t - timeOffset (positive or negative), using a linear motion law:
-     *         r(t - timeOffset) = r(t) - v(t) * timeOffset. The RSW rotation matrix is always taken at time t.
+     *         g(r) is evaluated at t - tau (positive or negative), using a linear motion law:
+     *         r(t - tau) = r(t) - v(t) * tau. The RSW rotation matrix is always taken at time t.
      */
     MarsdenAcceleration( const Eigen::Vector3d& coefficients,
                          const std::function< Eigen::Matrix< double, 6, 1 >( ) > relativeStateToSunFunction,
@@ -87,18 +87,18 @@ public:
     {
         if( !( this->currentTime_ == currentTime ) )
         {
-            // Distance (even when timeOffset is different from 0) at which the rotation matrix gets evaluated
+            // Distance (even when tau is different from 0) at which the rotation matrix gets evaluated
             currentRelativeState_ =
                     relativeStateToSunFunction_( );  // Function defined in createAccelerationModels.cpp (state of the body = body
                                                      // undergoing the acceleration- state of the sun = body exerting the acceleration)
 
-            // Heliocentric position shifted when the timeOffset parameter is != 0.
-            // It evaluates the heliocentric position at t - timeOffset, from a linear motion law: r(t - timeOffset) = r(t) - v(t) *
-            // timeOffset (works for positive and negative timeOffset; reduces to r(t) for timeOffset = 0) IT IS AN APPROXIMATION!! It would
-            // be better to be able to access the past or future state (how??)
+            // Heliocentric position shifted when the tau parameter is != 0.
+            // It evaluates the heliocentric position at t - tau, from a linear motion law: r(t - tau) = r(t) - v(t) * tau
+            // (works for positive and negative tau; reduces to r(t) for tau = 0)
+            // IT IS AN APPROXIMATION!! It would be better to be able to access the past or future state (how??)
             currentDelayedPosition_ = currentRelativeState_.segment( 0, 3 ) - currentRelativeState_.segment( 3, 3 ) * timeOffset_;
 
-            // Heliocentric distance in AU, at t - timeOffset. Distance used in the computation of g(r)
+            // Heliocentric distance in AU, at t - tau. Distance used in the computation of g(r)
             currentHeliocentricDistanceAu_ = currentDelayedPosition_.norm( ) / physical_constants::ASTRONOMICAL_UNIT;
 
             // Scaling function g(r)
@@ -112,6 +112,8 @@ public:
 
             currentAccelerationInRswFrame_ = coefficients_ * currentGFunction_;
             currentAcceleration_ = currentRotationRswToInertial_ * currentAccelerationInRswFrame_;
+
+            this->currentTime_ = currentTime;
         }
     }
 
@@ -142,12 +144,12 @@ public:
         return currentRelativeState_;
     }
 
-    // Coefficients A1, A2, A3 [m/s^2]
     Eigen::Vector3d getCoefficients( ) const
     {
         return coefficients_;
     }
 
+    // Not sure if we need to be able to retrieve this - maybe needed for the partials?
     double getNormalizationConstant( ) const
     {
         return normalizationConstant_;
@@ -179,20 +181,20 @@ public:
     }
 
     // Setters (for the estimatable parameters)
-    // Reset coefficients A1, A2, A3 [m/s^2].
+    // Reset A1, A2, A3 [m/s^2].
     void resetCoefficients( const Eigen::Vector3d& coefficients )
     {
         coefficients_ = coefficients;
     }
 
-    // Reset the time offset [s].
+    // Reset the time offset tau [s].
     void resetTimeOffset( const double timeOffset )
     {
         timeOffset_ = timeOffset;
     }
 
 private:
-    //! Acceleration coefficients in RSW frame (radial, transverse, normal) [m/s^2]
+    //! Acceleration coefficients in RSW frame [m/s^2]
     Eigen::Vector3d coefficients_;
 
     //! Parameters of g(r)
@@ -211,10 +213,10 @@ private:
     //! Time offset between perihelion and peak activity [s]
     double timeOffset_;
 
-    //! Current heliocentric position at t - timeOffset (linear motion law) [m]
+    //! Current heliocentric position at t - tau (linear motion law) [m]
     Eigen::Vector3d currentDelayedPosition_;
 
-    //! Current heliocentric distance at t - timeOffset [AU]
+    //! Current heliocentric distance at t - tau [AU]
     double currentHeliocentricDistanceAu_;
 
     //! Current value of g(r)

@@ -69,6 +69,8 @@ void expose_parameters_setup_types( py::module& m )
             .value( "radiation_pressure_coefficient_type", tep::EstimatebleParametersEnum::radiation_pressure_coefficient )
             .value( "three_coefficient_radiation_pressure_coefficients_type",
                     tep::EstimatebleParametersEnum::three_coefficient_radiation_pressure_coefficients )
+            .value( "marsden_acceleration_coefficients_type", tep::EstimatebleParametersEnum::marsden_acceleration_coefficients )
+            .value( "marsden_time_offset_type", tep::EstimatebleParametersEnum::marsden_time_offset )
             .value( "arc_wise_radiation_pressure_coefficient_type",
                     tep::EstimatebleParametersEnum::arc_wise_radiation_pressure_coefficient )
             .value( "spherical_harmonics_cosine_coefficient_block_type",
