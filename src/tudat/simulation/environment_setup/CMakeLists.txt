@@ -44,6 +44,7 @@ set(environment_HEADERS
         setRelativisticTimeConverters.h
         spaceTimePropertiesSettings.h
         createMetric.h
+        environmentModelClosure.h
         )
 
 # Add header files.
@@ -77,6 +78,7 @@ set(environment_SOURCES
         createClimateModel.cpp
         createCameras.cpp
         createMetric.cpp
+        environmentModelClosure.cpp
         )
 
 if (TUDAT_BUILD_WITH_SERIALIZATION)
