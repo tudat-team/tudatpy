@@ -111,10 +111,8 @@ enum EstimatebleParametersEnum {
     tangential_accommodation_coefficient,
     normal_velocity_at_wall_ratio,
     three_coefficient_radiation_pressure_coefficients,
-    marsden_a1_coefficient,
-    marsden_a2_coefficient,
-    marsden_a3_coefficient,
-    marsden_tau,
+    marsden_acceleration_coefficients,
+    marsden_time_offset,
 };
 
 std::string getParameterTypeString( const EstimatebleParametersEnum parameterType );

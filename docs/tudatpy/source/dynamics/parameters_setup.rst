@@ -81,6 +81,10 @@ Functions
 
    yarkovsky_parameter
 
+   marsden_acceleration_coefficients
+
+   marsden_time_offset
+
    constant_rotation_rate
 
    rotation_pole_position
@@ -239,6 +243,10 @@ Functions
 .. autofunction:: tudatpy.dynamics.parameters_setup.spherical_harmonics_s_coefficients_block
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.yarkovsky_parameter
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.marsden_acceleration_coefficients
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.marsden_time_offset
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.constant_rotation_rate
 

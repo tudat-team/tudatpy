@@ -243,17 +243,11 @@ std::string getParameterTypeString( const EstimatebleParametersEnum parameterTyp
         case arc_wise_exponential_atmosphere_scale_height:
             parameterDescription = "arc-wise scale height of exponential atmosphere model ";
             break;
-        case marsden_a1_coefficient:
-            parameterDescription = "A1 parameter of the Marsden acceleration model";
+        case marsden_acceleration_coefficients:
+            parameterDescription = "Marsden acceleration coefficients ";
             break;
-        case marsden_a2_coefficient:
-            parameterDescription = "A2 parameter of the Marsden acceleration model";
-            break;
-        case marsden_a3_coefficient:
-            parameterDescription = "A3 parameter of the Marsden acceleration model";
-            break;
-        case marsden_tau:
-            parameterDescription = "tau parameter of the Marsden acceleration model";
+        case marsden_time_offset:
+            parameterDescription = "Marsden acceleration time offset ";
             break;
         default:
             std::string errorMessage =
@@ -499,16 +493,10 @@ bool isDoubleParameter( const EstimatebleParametersEnum parameterType )
         case arc_wise_exponential_atmosphere_scale_height:
             isDoubleParameter = false;
             break;
-        case marsden_a1_coefficient:
-            isDoubleParameter = true;
+        case marsden_acceleration_coefficients:
+            isDoubleParameter = false;
             break;
-        case marsden_a2_coefficient:
-            isDoubleParameter = true;
-            break;
-        case marsden_a3_coefficient:
-            isDoubleParameter = true;
-            break;
-        case marsden_tau:
+        case marsden_time_offset:
             isDoubleParameter = true;
             break;
         default:

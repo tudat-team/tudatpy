@@ -1593,16 +1593,15 @@ std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceler
         auto relativeStateToSunFunction = [ bodyUndergoingAcceleration, bodyExertingAcceleration ]( ) {
             return bodyUndergoingAcceleration->getState( ) - bodyExertingAcceleration->getState( );
         };
-        accelerationModel = std::make_shared< basic_astrodynamics::MarsdenAcceleration >( marsdenAccelerationSettings->A1_,
-                                                                                          marsdenAccelerationSettings->A2_,
-                                                                                          marsdenAccelerationSettings->A3_,
-                                                                                          relativeStateToSunFunction,
-                                                                                          marsdenAccelerationSettings->alpha_,
-                                                                                          marsdenAccelerationSettings->r0_,
-                                                                                          marsdenAccelerationSettings->m_,
-                                                                                          marsdenAccelerationSettings->n_,
-                                                                                          marsdenAccelerationSettings->k_,
-                                                                                          marsdenAccelerationSettings->tau_ );
+        accelerationModel = std::make_shared< basic_astrodynamics::MarsdenAcceleration >(
+                Eigen::Vector3d( marsdenAccelerationSettings->A1_, marsdenAccelerationSettings->A2_, marsdenAccelerationSettings->A3_ ),
+                relativeStateToSunFunction,
+                marsdenAccelerationSettings->normalizationConstant_,
+                marsdenAccelerationSettings->scaleDistance_,
+                marsdenAccelerationSettings->exponentM_,
+                marsdenAccelerationSettings->exponentN_,
+                marsdenAccelerationSettings->exponentK_,
+                marsdenAccelerationSettings->timeOffset_ );
     }
 
     return accelerationModel;

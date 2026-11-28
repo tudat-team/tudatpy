@@ -2110,15 +2110,19 @@ Returns
 
      )doc" );
 
-    m.def( "marsden_a1_coefficient",
-           &tep::marsdenA1Coefficient,
+    m.def( "marsden_acceleration_coefficients",
+           &tep::marsdenAccelerationCoefficients,
            py::arg( "body_name" ),
            py::arg( "central_body_name" ) = "Sun",
+           py::arg( "use_a1" ) = true,
+           py::arg( "use_a2" ) = true,
+           py::arg( "use_a3" ) = true,
            R"doc(
 
- Function for creating parameter settings for the radial Marsden coefficient.
+ Function for creating parameter settings for the Marsden acceleration coefficients.
 
- Function for creating parameter settings for the radial coefficient :math:`A_{1}` of the Marsden non-gravitational acceleration (see :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden`).
+ Function for creating parameter settings for the radial, transverse and normal coefficients :math:`A_{1}`, :math:`A_{2}`, :math:`A_{3}` of the Marsden non-gravitational acceleration (see :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden`).
+ The parameter contains the selected coefficients, in the order :math:`A_{1}`, :math:`A_{2}`, :math:`A_{3}`.
 
  * The body specified by the ``body_name`` parameter to undergo :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden` acceleration with ``central_body_name`` as body exerting the acceleration
 
@@ -2128,71 +2132,23 @@ Returns
      Name of the body, with whose Marsden acceleration model the estimatable parameter is associated.
  central_body_name : str, default = "Sun"
      Name of the body exerting the acceleration.
+ use_a1 : bool, default = True
+     Whether the radial coefficient :math:`A_{1}` is estimated.
+ use_a2 : bool, default = True
+     Whether the transverse coefficient :math:`A_{2}` is estimated.
+ use_a3 : bool, default = True
+     Whether the normal coefficient :math:`A_{3}` is estimated.
 
  Returns
  -------
  :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings`
-     :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings` object for the radial Marsden coefficient :math:`A_{1}` of the specified body.
+     :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings` object for the Marsden coefficients of the specified body.
 
 
      )doc" );
 
-    m.def( "marsden_a2_coefficient",
-           &tep::marsdenA2Coefficient,
-           py::arg( "body_name" ),
-           py::arg( "central_body_name" ) = "Sun",
-           R"doc(
-
- Function for creating parameter settings for the transverse Marsden coefficient.
-
- Function for creating parameter settings for the transverse coefficient :math:`A_{2}` of the Marsden non-gravitational acceleration (see :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden`).
-
- * The body specified by the ``body_name`` parameter to undergo :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden` acceleration with ``central_body_name`` as body exerting the acceleration
-
- Parameters
- ----------
- body_name : str
-     Name of the body, with whose Marsden acceleration model the estimatable parameter is associated.
- central_body_name : str, default = "Sun"
-     Name of the body exerting the acceleration.
-
- Returns
- -------
- :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings`
-     :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings` object for the transverse Marsden coefficient :math:`A_{2}` of the specified body.
-
-
-     )doc" );
-
-    m.def( "marsden_a3_coefficient",
-           &tep::marsdenA3Coefficient,
-           py::arg( "body_name" ),
-           py::arg( "central_body_name" ) = "Sun",
-           R"doc(
-
- Function for creating parameter settings for the normal Marsden coefficient.
-
- Function for creating parameter settings for the normal coefficient :math:`A_{3}` of the Marsden non-gravitational acceleration (see :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden`).
-
- * The body specified by the ``body_name`` parameter to undergo :func:`~tudatpy.dynamics.propagation_setup.acceleration.marsden` acceleration with ``central_body_name`` as body exerting the acceleration
-
- Parameters
- ----------
- body_name : str
-     Name of the body, with whose Marsden acceleration model the estimatable parameter is associated.
- central_body_name : str, default = "Sun"
-     Name of the body exerting the acceleration.
-
- Returns
- -------
- :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings`
-     :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings` object for the normal Marsden coefficient :math:`A_{3}` of the specified body.
-
-
-     )doc" );
-
-    m.def( "marsden_tau",
-           &tep::marsdenTau,
+    m.def( "marsden_time_offset",
+           &tep::marsdenTimeOffset,
            py::arg( "body_name" ),
            py::arg( "central_body_name" ) = "Sun",
            R"doc(

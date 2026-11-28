@@ -1384,19 +1384,30 @@ AccelerationSettings
            py::arg( "A1" ),
            py::arg( "A2" ),
            py::arg( "A3" ),
-           py::arg( "alpha" ) = 0.1112620426,
-           py::arg( "r0" ) = 2.808,
-           py::arg( "m" ) = 2.15,
-           py::arg( "n" ) = 5.093,
-           py::arg( "k" ) = 4.6142,
-           py::arg( "tau" ) = 0.0,
+           py::arg( "normalization_constant" ) = 0.1112620426,
+           py::arg( "scale_distance" ) = 2.808,
+           py::arg( "exponent_m" ) = 2.15,
+           py::arg( "exponent_n" ) = 5.093,
+           py::arg( "exponent_k" ) = 4.6142,
+           py::arg( "time_offset" ) = 0.0,
            R"doc(
 Create settings for the Marsden non-gravitational acceleration.
 
-The acceleration is defined in the RSW frame of the body w.r.t. the central body (Sun) as
-:math:`\mathbf{a}_{RSW} = [A_1, A_2, A_3]\, g(r)`, with
-:math:`g(r) = \alpha (r/r_0)^{-m} (1 + (r/r_0)^n)^{-k}` and :math:`r` the heliocentric distance in au,
-evaluated at :math:`t-\tau` using a linear motion approximation.
+Creates settings for the non-gravitational acceleration model of :cite:t:`marsden1973`, extended with the time offset
+:math:`\tau` between perihelion and peak activity of :cite:t:`yeomans1989`. The acceleration is defined in the RSW frame
+of the body w.r.t. the central body (Sun) as
+
+.. math::
+   \mathbf{a}_{RSW}(t) = \begin{pmatrix} A_1 \\ A_2 \\ A_3 \end{pmatrix} g\left(r(t-\tau)\right), \qquad
+   g(r) = \alpha \left(\frac{r}{r_0}\right)^{-m} \left(1 + \left(\frac{r}{r_0}\right)^{n}\right)^{-k}
+
+with :math:`r` the heliocentric distance in au. The distance at :math:`t-\tau` is computed from the current
+heliocentric position :math:`\mathbf{r}(t)` and velocity :math:`\mathbf{v}(t)` using a linear motion approximation:
+
+.. math::
+   r(t-\tau) = \left\| \mathbf{r}(t) - \tau\,\mathbf{v}(t) \right\|
+
+The acceleration is rotated to the inertial frame using the RSW frame at time :math:`t`.
 
 Parameters
 ----------
@@ -1406,18 +1417,18 @@ A2 : float
     Transverse acceleration coefficient [m/s^2].
 A3 : float
     Normal acceleration coefficient [m/s^2].
-alpha : float, default=0.1112620426
-    Normalization constant of g(r).
-r0 : float, default=2.808
-    Scale distance of g(r) [au].
-m : float, default=2.15
-    Exponent m of g(r).
-n : float, default=5.093
-    Exponent n of g(r).
-k : float, default=4.6142
-    Exponent k of g(r).
-tau : float, default=0.0
-    Time offset between perihelion and peak activity [s].
+normalization_constant : float, default=0.1112620426
+    Normalization constant :math:`\alpha` of g(r).
+scale_distance : float, default=2.808
+    Scale distance :math:`r_0` of g(r) [au].
+exponent_m : float, default=2.15
+    Exponent :math:`m` of g(r).
+exponent_n : float, default=5.093
+    Exponent :math:`n` of g(r).
+exponent_k : float, default=4.6142
+    Exponent :math:`k` of g(r).
+time_offset : float, default=0.0
+    Time offset :math:`\tau` between perihelion and peak activity [s].
 
 Returns
 -------

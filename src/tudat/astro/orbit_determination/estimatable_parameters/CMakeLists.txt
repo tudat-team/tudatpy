@@ -17,6 +17,7 @@ set(estimatable_parameters_SOURCES
   "tidalLoveNumber.cpp"
   "specularDiffuseReflectivity.cpp"
   "panelMaterialProperty.cpp"
+  "marsdenAccelerationParameters.cpp"
 )
 
 # Set the header files.
@@ -51,6 +52,7 @@ set(estimatable_parameters_HEADERS
   "panelMaterialProperty.h"
   "polynomialClockCorrections.h"
   "iauRotationModelParameters.h"
+  "marsdenAccelerationParameters.h"
 )
 
 

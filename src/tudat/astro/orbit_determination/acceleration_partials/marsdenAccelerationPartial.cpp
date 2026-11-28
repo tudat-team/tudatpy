@@ -9,6 +9,7 @@
  */
 
 #include "tudat/astro/orbit_determination/acceleration_partials/marsdenAccelerationPartial.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/marsdenAccelerationParameters.h"
 
 namespace tudat
 {
@@ -27,27 +28,28 @@ Eigen::Matrix3d skew( const Eigen::Vector3d& a )
     return s;
 }
 
-//! Gradient of g(r) w.r.t. the delayed position d = r - v * tau  [1/m].
+//! Gradient of g(r) w.r.t. the delayed position d = r - v * timeOffset  [1/m].
 Eigen::Vector3d computeGFunctionGradientWrtDelayedPosition( const Eigen::Vector6d& relativeState,
-                                                            const double alpha,
-                                                            const double r0,
-                                                            const double m,
-                                                            const double n,
-                                                            const double k,
-                                                            const double tau )
+                                                            const double normalizationConstant,
+                                                            const double scaleDistance,
+                                                            const double exponentM,
+                                                            const double exponentN,
+                                                            const double exponentK,
+                                                            const double timeOffset )
 {
-    const Eigen::Vector3d delayedPosition = relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * tau;
+    const Eigen::Vector3d delayedPosition = relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * timeOffset;
     const double delayedDistance = delayedPosition.norm( );
 
-    // Scaled distance x = |d| / ( AU * r0 ) and g( x ) = alpha * x^-m * ( 1 + x^n )^-k
-    const double x = delayedDistance / physical_constants::ASTRONOMICAL_UNIT / r0;
-    const double g = alpha * std::pow( x, -m ) * std::pow( 1.0 + std::pow( x, n ), -k );
+    // Scaled distance x = |d| / ( AU * scaleDistance ) and g( x ) = normalizationConstant * x^-exponentM * ( 1 + x^exponentN )^-exponentK
+    const double x = delayedDistance / physical_constants::ASTRONOMICAL_UNIT / scaleDistance;
+    const double g = normalizationConstant * std::pow( x, -exponentM ) * std::pow( 1.0 + std::pow( x, exponentN ), -exponentK );
 
-    // dg/dx = g * ( -m / x - k * n * x^( n - 1 ) / ( 1 + x^n ) )
-    const double dgdx = g * ( -m / x - k * n * std::pow( x, n - 1.0 ) / ( 1.0 + std::pow( x, n ) ) );
+    // dg/dx = g * ( -exponentM / x - exponentK * exponentN * x^( exponentN - 1 ) / ( 1 + x^exponentN ) )
+    const double dgdx =
+            g * ( -exponentM / x - exponentK * exponentN * std::pow( x, exponentN - 1.0 ) / ( 1.0 + std::pow( x, exponentN ) ) );
 
-    // dx/dd = d / ( |d| * AU * r0 )
-    return dgdx * delayedPosition / ( delayedDistance * physical_constants::ASTRONOMICAL_UNIT * r0 );
+    // dx/dd = d / ( |d| * AU * scaleDistance )
+    return dgdx * delayedPosition / ( delayedDistance * physical_constants::ASTRONOMICAL_UNIT * scaleDistance );
 }
 
 //! Unit vectors of the RSW frame and their derivatives w.r.t. position and velocity (dR/dv = 0).
@@ -89,111 +91,118 @@ RswDerivatives computeRswDerivatives( const Eigen::Vector6d& relativeState )
 }  // namespace
 
 Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtPositionOfAcceleratedBody( const Eigen::Vector6d& relativeState,
-                                                                                   const double A1,
-                                                                                   const double A2,
-                                                                                   const double A3,
-                                                                                   const double alpha,
-                                                                                   const double r0,
-                                                                                   const double m,
-                                                                                   const double n,
-                                                                                   const double k,
-                                                                                   const double tau )
+                                                                                   const Eigen::Vector3d& coefficients,
+                                                                                   const double normalizationConstant,
+                                                                                   const double scaleDistance,
+                                                                                   const double exponentM,
+                                                                                   const double exponentN,
+                                                                                   const double exponentK,
+                                                                                   const double timeOffset )
 {
     const RswDerivatives rsw = computeRswDerivatives( relativeState );
 
     const double delayedDistanceAu =
-            ( relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * tau ).norm( ) / physical_constants::ASTRONOMICAL_UNIT;
-    const double rRatio = delayedDistanceAu / r0;
-    const double g = alpha * std::pow( rRatio, -m ) * std::pow( 1.0 + std::pow( rRatio, n ), -k );
+            ( relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * timeOffset ).norm( ) / physical_constants::ASTRONOMICAL_UNIT;
+    const double rRatio = delayedDistanceAu / scaleDistance;
+    const double g = normalizationConstant * std::pow( rRatio, -exponentM ) * std::pow( 1.0 + std::pow( rRatio, exponentN ), -exponentK );
 
-    const Eigen::Vector3d dgdPosition = computeGFunctionGradientWrtDelayedPosition( relativeState, alpha, r0, m, n, k, tau );
-    const Eigen::Vector3d directionInInertialFrame = A1 * rsw.R + A2 * rsw.S + A3 * rsw.W;
+    const Eigen::Vector3d dgdPosition = computeGFunctionGradientWrtDelayedPosition(
+            relativeState, normalizationConstant, scaleDistance, exponentM, exponentN, exponentK, timeOffset );
+    const Eigen::Vector3d directionInInertialFrame = coefficients( 0 ) * rsw.R + coefficients( 1 ) * rsw.S + coefficients( 2 ) * rsw.W;
 
     // a = ( A1 R + A2 S + A3 W ) g  ->  da/dr = g ( A1 dR + A2 dS + A3 dW ) + ( A1 R + A2 S + A3 W ) dg/dr^T
-    return g * ( A1 * rsw.dRdr + A2 * rsw.dSdr + A3 * rsw.dWdr ) + directionInInertialFrame * dgdPosition.transpose( );
+    return g * ( coefficients( 0 ) * rsw.dRdr + coefficients( 1 ) * rsw.dSdr + coefficients( 2 ) * rsw.dWdr ) +
+            directionInInertialFrame * dgdPosition.transpose( );
 }
 
 Eigen::Matrix3d calculatePartialOfMarsdenAccelerationWrtVelocityOfAcceleratedBody( const Eigen::Vector6d& relativeState,
-                                                                                   const double A1,
-                                                                                   const double A2,
-                                                                                   const double A3,
-                                                                                   const double alpha,
-                                                                                   const double r0,
-                                                                                   const double m,
-                                                                                   const double n,
-                                                                                   const double k,
-                                                                                   const double tau )
+                                                                                   const Eigen::Vector3d& coefficients,
+                                                                                   const double normalizationConstant,
+                                                                                   const double scaleDistance,
+                                                                                   const double exponentM,
+                                                                                   const double exponentN,
+                                                                                   const double exponentK,
+                                                                                   const double timeOffset )
 {
     const RswDerivatives rsw = computeRswDerivatives( relativeState );
 
     const double delayedDistanceAu =
-            ( relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * tau ).norm( ) / physical_constants::ASTRONOMICAL_UNIT;
-    const double rRatio = delayedDistanceAu / r0;
-    const double g = alpha * std::pow( rRatio, -m ) * std::pow( 1.0 + std::pow( rRatio, n ), -k );
+            ( relativeState.segment( 0, 3 ) - relativeState.segment( 3, 3 ) * timeOffset ).norm( ) / physical_constants::ASTRONOMICAL_UNIT;
+    const double rRatio = delayedDistanceAu / scaleDistance;
+    const double g = normalizationConstant * std::pow( rRatio, -exponentM ) * std::pow( 1.0 + std::pow( rRatio, exponentN ), -exponentK );
 
-    const Eigen::Vector3d dgdDelayedPosition = computeGFunctionGradientWrtDelayedPosition( relativeState, alpha, r0, m, n, k, tau );
-    const Eigen::Vector3d directionInInertialFrame = A1 * rsw.R + A2 * rsw.S + A3 * rsw.W;
+    const Eigen::Vector3d dgdDelayedPosition = computeGFunctionGradientWrtDelayedPosition(
+            relativeState, normalizationConstant, scaleDistance, exponentM, exponentN, exponentK, timeOffset );
+    const Eigen::Vector3d directionInInertialFrame = coefficients( 0 ) * rsw.R + coefficients( 1 ) * rsw.S + coefficients( 2 ) * rsw.W;
 
-    // R does not depend on v; d = r - v tau  ->  dg/dv = -tau * dg/dd
-    return g * ( A2 * rsw.dSdv + A3 * rsw.dWdv ) + directionInInertialFrame * ( -tau * dgdDelayedPosition ).transpose( );
+    // R does not depend on v; d = r - v timeOffset  ->  dg/dv = -timeOffset * dg/dd
+    return g * ( coefficients( 1 ) * rsw.dSdv + coefficients( 2 ) * rsw.dWdv ) +
+            directionInInertialFrame * ( -timeOffset * dgdDelayedPosition ).transpose( );
 }
 
 //! Function for setting up and retrieving a function returning a partial w.r.t. a double parameter.
 std::pair< std::function< void( Eigen::MatrixXd& ) >, int > MarsdenAccelerationPartial::getParameterPartialFunctionDerivedAcceleration(
         std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter )
 {
-    std::pair< std::function< void( Eigen::MatrixXd& ) >, int > partialFunctionPair;
-
-    // Check dependencies. NOTE: the parameter names below are placeholders and must match the enum you add.
-    if( parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) )
+    if( parameter->getParameterName( ).first == estimatable_parameters::marsden_time_offset &&
+        parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) )
     {
-        switch( parameter->getParameterName( ).first )
-        {
-            case estimatable_parameters::marsden_a1_coefficient:
-                partialFunctionPair = std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtA1, this, std::placeholders::_1 ), 1 );
-                break;
-            case estimatable_parameters::marsden_a2_coefficient:
-                partialFunctionPair = std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtA2, this, std::placeholders::_1 ), 1 );
-                break;
-            case estimatable_parameters::marsden_a3_coefficient:
-                partialFunctionPair = std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtA3, this, std::placeholders::_1 ), 1 );
-                break;
-            case estimatable_parameters::marsden_tau:
-                partialFunctionPair = std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtTau, this, std::placeholders::_1 ), 1 );
-                break;
-            default:
-                partialFunctionPair = std::make_pair( std::function< void( Eigen::MatrixXd& ) >( ), 0 );
-                break;
-        }
+        return std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtTimeOffset, this, std::placeholders::_1 ), 1 );
     }
-    else
-    {
-        partialFunctionPair = std::make_pair( std::function< void( Eigen::MatrixXd& ) >( ), 0 );
-    }
-
-    return partialFunctionPair;
+    return std::make_pair( std::function< void( Eigen::MatrixXd& ) >( ), 0 );
 }
 
-//! Function to calculate the partial w.r.t. the time offset tau.
-void MarsdenAccelerationPartial::wrtTau( Eigen::MatrixXd& tauPartial )
+//! Function for setting up and retrieving a function returning a partial w.r.t. a vector parameter.
+std::pair< std::function< void( Eigen::MatrixXd& ) >, int > MarsdenAccelerationPartial::getParameterPartialFunctionDerivedAcceleration(
+        std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter )
+{
+    if( parameter->getParameterName( ).first == estimatable_parameters::marsden_acceleration_coefficients &&
+        parameter->getParameterName( ).second.first == this->getAcceleratedBody( ) )
+    {
+        std::shared_ptr< estimatable_parameters::MarsdenAccelerationCoefficients > coefficientsParameter =
+                std::dynamic_pointer_cast< estimatable_parameters::MarsdenAccelerationCoefficients >( parameter );
+        if( coefficientsParameter == nullptr )
+        {
+            throw std::runtime_error( "Error when getting Marsden acceleration coefficients partial; parameter type is inconsistent." );
+        }
+        return std::make_pair( std::bind( &MarsdenAccelerationPartial::wrtCoefficients,
+                                          this,
+                                          std::placeholders::_1,
+                                          coefficientsParameter->getCoefficientIndices( ) ),
+                               coefficientsParameter->getParameterSize( ) );
+    }
+    return std::make_pair( std::function< void( Eigen::MatrixXd& ) >( ), 0 );
+}
+
+//! Function to calculate the partial w.r.t. the coefficients A1, A2, A3.
+void MarsdenAccelerationPartial::wrtCoefficients( Eigen::MatrixXd& partial, const std::vector< int >& coefficientIndices )
+{
+    partial.resize( 3, coefficientIndices.size( ) );
+    for( unsigned int i = 0; i < coefficientIndices.size( ); i++ )
+    {
+        partial.col( i ) = marsdenAcceleration_->getCurrentRotationRswToInertial( ).col( coefficientIndices.at( i ) ) *
+                marsdenAcceleration_->getCurrentGFunction( );
+    }
+}
+
+//! Function to calculate the partial w.r.t. the time offset.
+void MarsdenAccelerationPartial::wrtTimeOffset( Eigen::MatrixXd& timeOffsetPartial )
 {
     const Eigen::Vector6d relativeState = marsdenAcceleration_->getCurrentRelativeState( );
 
-    // d = r - v tau  ->  dd/dtau = -v  ->  dg/dtau = -v . dg/dd
-    const Eigen::Vector3d dgdDelayedPosition = computeGFunctionGradientWrtDelayedPosition( relativeState,
-                                                                                           marsdenAcceleration_->getAlpha( ),
-                                                                                           marsdenAcceleration_->getR0( ),
-                                                                                           marsdenAcceleration_->getM( ),
-                                                                                           marsdenAcceleration_->getN( ),
-                                                                                           marsdenAcceleration_->getK( ),
-                                                                                           marsdenAcceleration_->getTau( ) );
-    const double dgdTau = -relativeState.segment( 3, 3 ).dot( dgdDelayedPosition );
+    // d = r - v timeOffset  ->  dd/dtimeOffset = -v  ->  dg/dtimeOffset = -v . dg/dd
+    const Eigen::Vector3d dgdDelayedPosition =
+            computeGFunctionGradientWrtDelayedPosition( relativeState,
+                                                        marsdenAcceleration_->getNormalizationConstant( ),
+                                                        marsdenAcceleration_->getScaleDistance( ),
+                                                        marsdenAcceleration_->getExponentM( ),
+                                                        marsdenAcceleration_->getExponentN( ),
+                                                        marsdenAcceleration_->getExponentK( ),
+                                                        marsdenAcceleration_->getTimeOffset( ) );
+    const double dgdTimeOffset = -relativeState.segment( 3, 3 ).dot( dgdDelayedPosition );
 
-    // The RSW rotation is taken at time t, so only g(r) depends on tau.
-    const Eigen::Vector3d directionInInertialFrame = marsdenAcceleration_->getCurrentRotationRswToInertial( ) *
-            Eigen::Vector3d( marsdenAcceleration_->getA1( ), marsdenAcceleration_->getA2( ), marsdenAcceleration_->getA3( ) );
-
-    tauPartial = directionInInertialFrame * dgdTau;
+    // The RSW rotation is taken at time t, so only g(r) depends on the time offset.
+    timeOffsetPartial = marsdenAcceleration_->getCurrentRotationRswToInertial( ) * marsdenAcceleration_->getCoefficients( ) * dgdTimeOffset;
 }
 
 }  // namespace acceleration_partials
