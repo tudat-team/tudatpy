@@ -295,7 +295,7 @@ void Body::setGravityFieldModel( const std::shared_ptr< gravitation::GravityFiel
     {
         // Direct Body construction remains useful: it creates gravity-derived mass and center of
         // mass, but spherical-harmonic inertia remains unavailable until an explicit scaled mean
-        // moment is supplied through gravity-derived rigid-body properties.
+        // moment of inertia is supplied through gravity-derived rigid-body properties.
         massProperties_ = std::make_shared< FromGravityFieldRigidBodyProperties >( gravityFieldModel );
     }
     else if( gravityLinkedRigidBodyProperties != nullptr )

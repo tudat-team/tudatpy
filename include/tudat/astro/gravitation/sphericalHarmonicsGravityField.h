@@ -436,7 +436,7 @@ public:
      *
      *  This runtime gravity model contains no inertia configuration. Direct C++ callers that
      *  require gravity-derived inertia must attach a FromGravityFieldRigidBodyProperties object
-     *  with an explicit scaled mean moment through Body.
+     *  with an explicit scaled mean moment of inertia through Body.
      */
     SphericalHarmonicsGravityField( const double gravitationalParameter,
                                     const double referenceRadius,

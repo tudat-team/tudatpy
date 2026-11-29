@@ -1485,7 +1485,7 @@ EstimatableParameterSettings
    :func:`~tudatpy.dynamics.environment_setup.rigid_body.from_gravity_field`,
    a spherical-harmonic gravity field including degree two, and a finite scaled mean moment of inertia.
 
- The estimated value is the scaled mean moment :math:`(I_{xx}+I_{yy}+I_{zz})/(3MR^2)`.
+ The estimated value is the scaled mean moment of inertia :math:`(I_{xx}+I_{yy}+I_{zz})/(3MR^2)`.
  Explicitly prescribed inertia tensors cannot be used with this parameter.
 
 

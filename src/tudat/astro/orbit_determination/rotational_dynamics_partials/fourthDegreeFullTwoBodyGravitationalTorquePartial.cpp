@@ -1474,21 +1474,12 @@ void FourthDegreeFullTwoBodyGravitationalTorquePartial::wrtMassOfBodyExertingTor
 void FourthDegreeFullTwoBodyGravitationalTorquePartial::wrtGravitationalParameter( Eigen::MatrixXd& partialMatrix,
                                                                                    const bool wrtBodyUndergoingTorque )
 {
-    // Gravity-derived mass and inertia tensor are proportional to the gravitational parameter, so that dX/dmu = X/mu
-    if( wrtBodyUndergoingTorque )
-    {
-        partialMatrix = currentPartialWrtIndependentInertiaTensorComponentsOfBodyUndergoingTorque_ *
-                detail::getIndependentInertiaTensorComponentsFromMatrix( torqueModel_->getCurrentInertiaTensorOfBodyUndergoingTorque( ) ) /
-                gravitationalParameterOfBodyUndergoingTorqueFunction_( );
-    }
-    else
-    {
-        partialMatrix = ( currentPartialWrtMassOfBodyExertingTorque_ * torqueModel_->getCurrentMassOfBodyExertingTorque( ) +
-                          currentPartialWrtIndependentInertiaTensorComponentsOfBodyExertingTorqueInFrameOfBodyUndergoingTorque_ *
-                                  detail::getIndependentInertiaTensorComponentsFromMatrix(
-                                          torqueModel_->getCurrentInertiaTensorOfBodyExertingTorqueInFrameOfBodyUndergoingTorque( ) ) ) /
-                gravitationalParameterOfBodyExertingTorqueFunction_( );
-    }
+    // Gravity-derived mass and inertia tensor are proportional to the gravitational parameter. The torque is linear in the inertia
+    // tensor of the body undergoing torque, and linear in the mass and inertia tensor of the body exerting torque, so that
+    // dT/dmu = T/mu for either body
+    partialMatrix = torqueModel_->getTorque( ) /
+            ( wrtBodyUndergoingTorque ? gravitationalParameterOfBodyUndergoingTorqueFunction_( )
+                                      : gravitationalParameterOfBodyExertingTorqueFunction_( ) );
 }
 
 void FourthDegreeFullTwoBodyGravitationalTorquePartial::wrtRotationModelParameter(

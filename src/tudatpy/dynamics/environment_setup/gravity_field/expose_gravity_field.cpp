@@ -480,7 +480,7 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
 
  with :math:`\mathbf{r}` the position vector of the evaluation point, measured from the body's center of mass. The angles :math:`\phi` and :math:`\theta` are the body-fixed latitude and longitude of the evaluation point, and :math:`\bar{P}_{lm}` is the associated Legendre polynomial (at degree/order :math:`l/m`).
 
- For the spherical harmonic gravity field (including other spherical harmonic functions), the normalized mean moment of inertia must be set by the user, to allow an inertia tensor to be computed. This is done using the :func:`~tudatpy.dynamics.environment_setup.rigid_body.from_gravity_field` rigid body settings, as in the example below
+ For the spherical harmonic gravity field (including other spherical harmonic functions), the scaled mean moment of inertia must be set by the user, to allow an inertia tensor to be computed. This is done using the :func:`~tudatpy.dynamics.environment_setup.rigid_body.from_gravity_field` rigid body settings, as in the example below
 
  .. code-block:: python
 
