@@ -187,9 +187,40 @@ def _epoch_from_calendar(data: pd.DataFrame, columns) -> pd.Series | None:
         },
         errors="coerce",
     )
-    return (
+    seconds = (
         stamps - pd.Timestamp("2000-01-01")
     ).dt.total_seconds() + (day_of_month - 1) * 86400.0
+    return seconds + _time_of_day(data, columns)
+
+
+def _time_of_day(data: pd.DataFrame, columns) -> pd.Series:
+    """Seconds into the day from separate hour, minute and second columns.
+
+    Many descriptors give the time of day as three columns rather than as a
+    fraction of the day.  Ignoring them puts every observation of a night at
+    midnight, which shows up as a diurnal signal in the residuals.
+    """
+    # Descriptors write "hour" and "hours", "minute" and "min" interchangeably.
+    hour = _component(columns, ("hour", "hours"))
+    minute = _component(columns, ("minute", "min"))
+    second = _component(columns, ("second", "sec"))
+    if hour is None:
+        return pd.Series(0.0, index=data.index)
+    # A decimal hour with no minute column is the whole time of day.
+    if minute is None:
+        return pd.to_numeric(data[hour], errors="coerce").fillna(0.0) * 3600.0
+    # The seconds are often folded into a decimal minute instead of being a
+    # column of their own, so they are optional.
+    seconds = (
+        pd.to_numeric(data[second], errors="coerce").fillna(0.0)
+        if second is not None
+        else 0.0
+    )
+    return (
+        pd.to_numeric(data[hour], errors="coerce").fillna(0.0) * 3600.0
+        + pd.to_numeric(data[minute], errors="coerce").fillna(0.0) * 60.0
+        + seconds
+    )
 
 
 def _find_xy(columns, axis: str) -> str | None:
