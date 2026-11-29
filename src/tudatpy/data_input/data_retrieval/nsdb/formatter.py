@@ -40,7 +40,8 @@ _MINUTES = "alpha, m"
 _SECONDS = "alpha, s"
 _DEGREES = "delta, deg"
 _ARCMINUTES = "delta, '"
-_ARCSECONDS = "delta, ''"
+#: The arcsecond is written as two apostrophes or as a double quote.
+_ARCSECONDS = ("delta, ''", 'delta, "')
 
 
 def _normalise(name: object) -> str:
@@ -63,7 +64,7 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
         names = [column.description for column in record.format_columns]
         return pd.read_fwf(path, colspecs=spans, names=names, header=None)
 
-    names = [column.description for column in record.format_columns]
+    names = _unique_names(record)
     # Read as text first: a handful of files use a comma as the decimal separator
     # or a semicolon inside a sexagesimal field, and pandas would otherwise infer
     # a numeric dtype and fail on those rows.
@@ -72,13 +73,54 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
         sep=r"\s+",
         header=None,
         comment="#",
-        names=names,
         dtype=str,
         engine="python",
     )
-    for column in frame.columns:
-        frame[column] = frame[column].str.replace(",", ".", regex=False).astype(float)
+    # Some descriptors under-declare the format: the file carries a trailing
+    # filter or band column that the Format section never mentions.  Name the
+    # extras rather than letting them land in the last declared column, and leave
+    # them as text since nothing declares their type.
+    declared = len(names)
+    if frame.shape[1] > declared:
+        frame.columns = names + [f"_extra_{i}" for i in range(frame.shape[1] - declared)]
+    else:
+        frame.columns = names[: frame.shape[1]]
+    for column in frame.columns[:declared]:
+        frame[column] = _to_numeric(frame[column])
     return frame
+
+
+def _to_numeric(series: pd.Series) -> pd.Series:
+    """Convert a column to float, leaving it as text if it is not numeric.
+
+    Not every declared column is a number: descriptors also declare the filter
+    band, the observatory code and the MPC reference, which are text.  Coercing
+    those would either raise or silently blank them.
+    """
+    text = series.str.replace(",", ".", regex=False)
+    numeric = pd.to_numeric(text, errors="coerce")
+    if numeric.isna().sum() > text.isna().sum():
+        return text
+    return numeric
+
+
+def _unique_names(record: DatasetRecord) -> list[str]:
+    """Declared column descriptions, made unique.
+
+    A few descriptors repeat a description verbatim, which pandas rejects as
+    duplicate column names.
+    """
+    names: list[str] = []
+    seen: dict[str, int] = {}
+    for column in record.format_columns:
+        name = column.description
+        if name in seen:
+            seen[name] += 1
+            name = f"{name} #{seen[name]}"
+        else:
+            seen[name] = 0
+        names.append(name)
+    return names
 
 
 def _sentinel_mask(series: pd.Series, column, override: DatasetOverride | None) -> pd.Series:
@@ -163,10 +205,12 @@ def _find_xy(columns, axis: str) -> str | None:
     return None
 
 
-def _component(columns, marker: str) -> str | None:
-    """The column whose description carries ``marker``."""
+def _component(columns, marker) -> str | None:
+    """The column whose description carries ``marker``, or any of several."""
+    markers = (marker,) if isinstance(marker, str) else marker
     for column in columns:
-        if marker in _normalise(column):
+        text = _normalise(column)
+        if any(candidate in text for candidate in markers):
             return column
     return None
 
