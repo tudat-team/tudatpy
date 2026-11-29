@@ -47,6 +47,9 @@ class DatasetOverride:
         time_scale: Time scale, when the descriptor is wrong.
         units: Per-column angular unit, when the label is ambiguous.
         epoch_of_equinox: Equinox to precess from, when the label is misleading.
+        aberration: Whether to remove aberration from an apparent frame.  ``None``
+            applies it whenever a system of bodies is available; ``False`` keeps
+            the recorded direction as it stands.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -59,6 +62,7 @@ class DatasetOverride:
     time_scale: str | None = None
     units: dict[str, str] = field(default_factory=dict)
     epoch_of_equinox: str | None = None
+    aberration: bool | None = None
     unsupported: str | None = None
 
     @property

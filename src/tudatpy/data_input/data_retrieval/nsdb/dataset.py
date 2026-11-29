@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .corrections import overrides
+from .corrections import observer, overrides
 from .downloader import NSDBDownloader
 from .errors import NSDBUnsupportedDatasetError
 from .formatter import read_frame
@@ -53,17 +53,28 @@ class NSDBDataset:
             category=self.category,
         )
 
-    def frame(self) -> StandardFrame:
-        """Read and convert the dataset, caching the result in memory."""
-        if self._frame is not None:
-            return self._frame
+    def frame(self, bodies=None) -> StandardFrame:
+        """Read and convert the dataset, caching the result in memory.
+
+        Args:
+            bodies: A system of bodies, needed only for the corrections that
+                depend on the observer's motion.  Without it an apparent frame
+                keeps the direction the telescope recorded.
+
+        Returns:
+            The converted frame.
+        """
+        if self._frame is None:
+            entry = self.override
+            if entry is not None and not entry.is_supported:
+                raise NSDBUnsupportedDatasetError(f"{self.identifier}: {entry.unsupported}")
+            cached = self._downloader.fetch(self.identifier)
+            record = parse(cached.descriptor_path)
+            self._frame = read_frame(record, cached.data_path, entry)
         entry = self.override
-        if entry is not None and not entry.is_supported:
-            raise NSDBUnsupportedDatasetError(f"{self.identifier}: {entry.unsupported}")
-        cached = self._downloader.fetch(self.identifier)
-        record = parse(cached.descriptor_path)
-        self._frame = read_frame(record, cached.data_path, entry)
-        return self._frame
+        if entry is not None and entry.aberration is False:
+            return self._frame
+        return observer.correct(self._frame, bodies)
 
     def to_tudat(self, bodies=None, **kwargs):
         """Convert to a Tudat observation collection.
@@ -105,16 +116,16 @@ class NSDBCollection:
     def __init__(self, datasets) -> None:
         self.datasets = list(datasets)
 
-    def frame(self) -> pd.DataFrame:
+    def frame(self, bodies=None) -> pd.DataFrame:
         """All datasets as one frame, in order."""
-        frames = [dataset.frame().data for dataset in self.datasets]
+        frames = [dataset.frame(bodies).data for dataset in self.datasets]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     def to_tudat(self, bodies=None, **kwargs):
         """Convert the whole collection to a Tudat observation collection."""
         from .tudat import to_observation_collection
 
-        frames = [dataset.frame() for dataset in self.datasets]
+        frames = [dataset.frame(bodies) for dataset in self.datasets]
         return to_observation_collection(frames, bodies, **kwargs)
 
     def filter(self, predicate) -> NSDBCollection:
