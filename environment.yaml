@@ -37,6 +37,8 @@ dependencies:
   - cartopy # for fancy ground tracks visualizations (kosmos example)
   - geopandas # for fancy ground track visualizations (kosmos example)
   - requests
+  - platformdirs # for tudatpy.data_input.data_retrieval.nsdb cache location
+  - filelock     # for tudatpy.data_input.data_retrieval.nsdb cache locking
   - spiceypy # for automatic data downloader and kernel converter
   # Data downloader tabular output
   - tabulate
