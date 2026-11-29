@@ -27,6 +27,7 @@
 #include "tudat/simulation/estimation_setup/orbitDeterminationManager.h"
 #include "tudat/simulation/estimation_setup/simulateObservations.h"
 #include "tudat/simulation/estimation_setup/variationalEquationsSolver.h"
+#include "tudat/simulation/estimation_setup/estimationExternTemplatesTestCase.h"
 
 namespace tudat
 {
@@ -440,7 +441,8 @@ BOOST_AUTO_TEST_CASE( testEstimationWithReducedSensitivityMatrixColumns )
                     estimateParameters( arcType, getEmpiricalAccelerationArcStarts( testCase ), false );
 
             // Check that observation partials, covariance and estimate are equal to those without column reduction
-            checkMatrixColumnsClose( reducedOutput->getUnnormalizedDesignMatrix( ), fullOutput->getUnnormalizedDesignMatrix( ) );
+            checkMatrixColumnsClose( std::get< Eigen::MatrixXd >( reducedOutput->getUnnormalizedDesignMatrix( ) ),
+                                     std::get< Eigen::MatrixXd >( fullOutput->getUnnormalizedDesignMatrix( ) ) );
             checkMatrixColumnsClose(
                     reducedOutput->getUnnormalizedCovarianceMatrix( ), fullOutput->getUnnormalizedCovarianceMatrix( ), 1.0E-8 );
             Eigen::VectorXd estimateDifference = ( reducedOutput->parameterEstimate_ - fullOutput->parameterEstimate_ )

@@ -196,8 +196,7 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
     py::class_< ti::InterpolatorGenerationSettings< tudat::Time >, std::shared_ptr< ti::InterpolatorGenerationSettings< tudat::Time > > >(
             m, "InterpolatorGenerationSettingsTimeObject", R"doc(
 
-         Model created from settings returned by
-         :func:`~tudatpy.math.interpolators.interpolator_generation_settings_time_object`.
+         Settings returned by :func:`~tudatpy.math.interpolators.interpolator_generation_settings_time_object`.
 
       )doc" );
 
@@ -580,6 +579,29 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
 
 
      )doc" )
+            .def( "interpolate_derivative",
+                  &ti::OneDimensionalInterpolator< double, STATE_SCALAR_TYPE >::interpolateDerivative,
+                  py::arg( "independent_variable_value" ),
+                  R"doc(
+
+         This function computes the derivative of the interpolated value w.r.t. the independent variable.
+
+         The derivative is computed analytically from the interpolant used by :meth:`interpolate`. Outside the interpolation
+         domain, the boundary handling of the interpolator is applied: an exception is thrown, the derivative of the
+         extrapolated interpolant is used, or the derivative is zero (when using the boundary or default value) or NaN.
+
+
+         Parameters
+         ----------
+         independent_variable_value : float
+             Value of independent variable at which the derivative is to be computed.
+
+         Returns
+         -------
+         float
+             Derivative of the interpolated dependent variable value w.r.t. the independent variable
+
+     )doc" )
             .def_property_readonly( "independent_values",
                                     &ti::OneDimensionalInterpolator< double, STATE_SCALAR_TYPE >::getIndependentValues,
                                     R"doc(
@@ -631,6 +653,21 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
         -------
         float
             Interpolated dependent variable value, using implemented algorithm at requested independent variable value
+    )doc" )
+            .def( "interpolate_derivative",
+                  &ti::OneDimensionalInterpolator< Time, STATE_SCALAR_TYPE >::interpolateDerivative,
+                  py::arg( "independent_variable_value" ),
+                  R"doc(
+        Same as :meth:`~OneDimensionalInterpolatorScalar.interpolate_derivative`, but with a :func:`~Time` independent variable.
+
+        Parameters
+        ----------
+        independent_variable_value : Time
+            Value of independent variable at which the derivative is to be computed.
+        Returns
+        -------
+        float
+            Derivative of the interpolated dependent variable value w.r.t. the independent variable
     )doc" );
 
     py::class_< ti::OneDimensionalInterpolator< double, Eigen::VectorXd >,
@@ -664,6 +701,27 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
              Interpolated dependent variable value, using implemented algorithm at requested independent variable value
 
 
+
+     )doc" )
+            .def( "interpolate_derivative",
+                  &ti::OneDimensionalInterpolator< double, Eigen::VectorXd >::interpolateDerivative,
+                  py::arg( "independent_variable_value" ),
+                  R"doc(
+
+         This function computes the derivative of the interpolated value w.r.t. the independent variable.
+
+         Same as :meth:`~OneDimensionalInterpolatorScalar.interpolate_derivative`, but for vector dependent variables.
+
+
+         Parameters
+         ----------
+         independent_variable_value : float
+             Value of independent variable at which the derivative is to be computed.
+
+         Returns
+         -------
+         np.array
+             Derivative of the interpolated dependent variable value w.r.t. the independent variable
 
      )doc" )
             .def_property_readonly( "independent_values",
@@ -714,6 +772,21 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
         -------
         np.array
             Interpolated dependent variable value, using implemented algorithm at requested independent variable value
+    )doc" )
+            .def( "interpolate_derivative",
+                  &ti::OneDimensionalInterpolator< Time, Eigen::VectorXd >::interpolateDerivative,
+                  py::arg( "independent_variable_value" ),
+                  R"doc(
+        Same as :meth:`~OneDimensionalInterpolatorVector.interpolate_derivative`, but with a :func:`~Time` independent variable.
+
+        Parameters
+        ----------
+        independent_variable_value : astro.time_representation.Time
+            Value of independent variable at which the derivative is to be computed.
+        Returns
+        -------
+        np.array
+            Derivative of the interpolated dependent variable value w.r.t. the independent variable
     )doc" );
 
     py::class_< ti::OneDimensionalInterpolator< double, Eigen::MatrixXd >,
@@ -746,6 +819,27 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
              Interpolated dependent variable value, using implemented algorithm at requested independent variable value
 
 
+
+     )doc" )
+            .def( "interpolate_derivative",
+                  &ti::OneDimensionalInterpolator< double, Eigen::MatrixXd >::interpolateDerivative,
+                  py::arg( "independent_variable_value" ),
+                  R"doc(
+
+         This function computes the derivative of the interpolated value w.r.t. the independent variable.
+
+         Same as :meth:`~OneDimensionalInterpolatorScalar.interpolate_derivative`, but for matrix dependent variables.
+
+
+         Parameters
+         ----------
+         independent_variable_value : float
+             Value of independent variable at which the derivative is to be computed.
+
+         Returns
+         -------
+         np.array
+             Derivative of the interpolated dependent variable value w.r.t. the independent variable
 
      )doc" )
             .def_property_readonly( "independent_values",
@@ -797,6 +891,21 @@ The program will terminate and throw a :class:`~tudatpy.exceptions.LagrangeInter
         -------
         np.array
             Interpolated dependent variable value, using implemented algorithm at requested independent variable value
+    )doc" )
+            .def( "interpolate_derivative",
+                  &ti::OneDimensionalInterpolator< tudat::Time, Eigen::MatrixXd >::interpolateDerivative,
+                  py::arg( "independent_variable_value" ),
+                  R"doc(
+        Same as :meth:`~OneDimensionalInterpolatorMatrix.interpolate_derivative`, but with a :func:`~Time` independent variable.
+
+        Parameters
+        ----------
+        independent_variable_value : astro.time_representation.Time
+            Value of independent variable at which the derivative is to be computed.
+        Returns
+        -------
+        np.array
+            Derivative of the interpolated dependent variable value w.r.t. the independent variable
     )doc" );
 
     m.def( "create_one_dimensional_scalar_interpolator",
