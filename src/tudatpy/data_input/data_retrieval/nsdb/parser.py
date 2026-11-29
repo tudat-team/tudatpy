@@ -23,10 +23,15 @@ _SEPARATOR = re.compile(r"^-{4,}\s*$")
 _FIELD = re.compile(r"^([\w .]+):\s*(.*)$")
 
 #: ``8 - Neptune``.
-_PLANET = re.compile(r"^(\d+)\s*-\s*(.*)$")
+#: ``8 - Neptune``, and ``Neptune`` alone, which some descriptors write.
+_PLANET = re.compile(r"^(?:(\d+)\s*-\s*)?(.+)$")
 
 #: ``N2-Nereid   :174`` or ``N1 - Triton : 10``.
-_SATELLITE = re.compile(r"^([A-Za-z]\d+)\s*-?\s*([^:]+?)\s*(?::\s*(\d+))?$")
+#: ``N1 - Triton : 433``, ``N1-Triton:433``, and ``02 - N2 Nereid : 91``, where
+#: the leading number is the satellite's own number rather than a designation.
+_SATELLITE = re.compile(
+    r"^(?:\d+\s*-\s*)?([A-Za-z]\d+)\s*-?\s*([^:]+?)\s*(?::\s*(\d+))?$"
+)
 
 #: ``083 - Bordeaux``, ``H80 -``, ``999 Bordeaux-Floirac``, ``Cambridge``.
 _OBSERVATORY = re.compile(r"^(?:(\d+|[A-Z]\d{2})\s*-?\s*)?(.*)$")
@@ -211,7 +216,8 @@ def _parse_satellites(block: str) -> dict[str, dict]:
     """Parse the ``satellites`` field."""
     satellites: dict[str, dict] = {}
     for line in block.split("\n"):
-        match = _SATELLITE.match(line.strip())
+        # A trailing comma separates entries on one line, e.g. "N2 Nereid : 91,".
+        match = _SATELLITE.match(line.strip().rstrip(","))
         if match is None:
             continue
         designation, name, count = match.groups()
@@ -254,9 +260,13 @@ def parse(path: str | Path) -> DatasetRecord:
 
     planet = None
     if "planet" in contents:
-        match = _PLANET.match(contents["planet"])
+        match = _PLANET.match(contents["planet"].strip())
         if match is not None:
-            planet = {"number": int(match.group(1)), "name": match.group(2).strip()}
+            number, name = match.groups()
+            planet = {
+                "number": int(number) if number else None,
+                "name": name.strip(),
+            }
 
     observatories, unparsed = _parse_observatories(contents.get("observatory", ""))
 
