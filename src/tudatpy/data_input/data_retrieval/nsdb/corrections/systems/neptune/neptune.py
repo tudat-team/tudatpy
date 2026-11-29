@@ -42,6 +42,27 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         sentinel=SentinelFix(declared=999.0, observed=999.99),
     ),
     DatasetOverride(
+        "nm0001",
+        note="Day and hour are written as one glued field ('30.45754620' is day "
+        "30 and hour 45), so the epoch cannot be recovered by whitespace splitting.",
+        unsupported="day and hour are a single glued field",
+    ),
+    DatasetOverride(
+        "nm0002",
+        note="Day and hour are written as one glued field, as in nm0001.",
+        unsupported="day and hour are a single glued field",
+    ),
+    DatasetOverride(
+        "nm0005",
+        note="Day and hour are written as one glued field, as in nm0001.",
+        unsupported="day and hour are a single glued field",
+    ),
+    DatasetOverride(
+        "nm0006",
+        note="Day and hour are written as one glued field, as in nm0001.",
+        unsupported="day and hour are a single glued field",
+    ),
+    DatasetOverride(
         "nm0081",
         note="Declares 'epoch of equinox: J2015.0', which is Gaia DR1's catalogue "
         "epoch rather than an equinox; the coordinates are ICRS-aligned.",
