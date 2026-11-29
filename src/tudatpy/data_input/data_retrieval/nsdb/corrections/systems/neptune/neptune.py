@@ -76,11 +76,18 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         epoch_of_equinox="J2000",
     ),
     DatasetOverride(
+        "nm1010",
+        note="Declares 'epoch of equinox: 1950.0' but is a 2003 Subaru CCD "
+        "observation; the coordinates are J2000, as nm0081.",
+        epoch_of_equinox="J2000",
+    ),
+    DatasetOverride(
         "nm0043",
         note="Declares 'Paris M. T.' but was observed at USNO Washington (786); "
         "the descriptor names the wrong clock.",
         time_scale="Washington M.T.",
-    ),    DatasetOverride(
+    ),
+    DatasetOverride(
         "nm0044",
         note="Declares 'Paris M. T.' but was observed at USNO Washington (786), "
         "as nm0043.",

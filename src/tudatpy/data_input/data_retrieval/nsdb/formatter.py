@@ -15,7 +15,7 @@ import pandas as pd
 
 from .corrections import aliases
 from .corrections.overrides import DatasetOverride
-from .corrections.preprocessing import time_formatting, time_scales
+from .corrections.preprocessing import precession, time_formatting, time_scales
 from .errors import NSDBFormatError
 from .frame import (
     NOT_GIVEN,
@@ -400,6 +400,12 @@ def format_frame(
     scale = aliases.time_scale(raw_scale)
     frame["epoch_tdb"] = _to_tdb(frame["epoch_tdb"], raw_scale or scale, record)
 
+    equinox = parameters.get("epoch_of_equinox", "")
+    if override is not None and override.epoch_of_equinox:
+        equinox = override.epoch_of_equinox
+    if kind is CoordinateKind.RA_DEC:
+        _precess_to_j2000(frame, equinox)
+
     satellite = next(iter(record.satellites), "")
     return StandardFrame(
         data=frame,
@@ -430,6 +436,38 @@ def _to_tdb(epochs: pd.Series, scale: str, record: DatasetRecord) -> pd.Series:
     except (ValueError, KeyError):
         return epochs
     return pd.Series(converted, index=epochs.index)
+
+
+def _precess_to_j2000(frame: pd.DataFrame, equinox: str) -> None:
+    """Reorient an RA/Dec pair from the source's equinox to J2000, in place.
+
+    Only an RA/Dec pair is rotated.  A position angle is measured from the
+    reference frame's north pole, so its pole is part of the measurement's
+    definition rather than a later correction, and the caller sets it through the
+    observable's ancillary settings.  A tangent-plane X/Y offset needs the
+    reference body's direction at each epoch, which the reader does not have.
+
+    Rows marked "not given" are left alone: the sentinel is not an angle, and
+    rotating it would turn it into a plausible-looking number.
+    """
+    ra = frame["first_value"].to_numpy(dtype=float)
+    dec = frame["second_value"].to_numpy(dtype=float)
+    given = np.isfinite(ra) & np.isfinite(dec) & (ra != NOT_GIVEN) & (dec != NOT_GIVEN)
+    if not given.any():
+        return
+    try:
+        rotated_ra, rotated_dec = precession.precess_radec(
+            ra[given],
+            dec[given],
+            from_equinox=equinox,
+            epoch_tdb=frame["epoch_tdb"].to_numpy(dtype=float)[given],
+        )
+    except (ValueError, KeyError):
+        # An equinox the vocabulary cannot place is left as the source wrote it,
+        # rather than guessed at.
+        return
+    frame.loc[given, "first_value"] = rotated_ra
+    frame.loc[given, "second_value"] = rotated_dec
 
 
 def _compose_position_angle(data, degrees, minutes, record, override):
