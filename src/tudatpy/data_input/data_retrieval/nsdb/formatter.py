@@ -80,15 +80,16 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
     names = _unique_names(record)
     # Read as text first: a handful of files use a comma as the decimal separator
     # or a semicolon inside a sexagesimal field, and pandas would otherwise infer
-    # a numeric dtype and fail on those rows.
-    frame = pd.read_csv(
-        path,
-        sep=r"\s+",
-        header=None,
-        comment="#",
-        dtype=str,
-        engine="python",
-    )
+    # a numeric dtype and fail on those rows.  The rows are split by hand because
+    # a file may be ragged: no0007 carries a trailing column on some rows only,
+    # and pandas would reject the whole file rather than the odd row.
+    rows = [
+        line.split()
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    width = max((len(row) for row in rows), default=0)
+    frame = pd.DataFrame([row + [None] * (width - len(row)) for row in rows], dtype=object)
     # Some descriptors under-declare the format: the file carries a trailing
     # filter or band column that the Format section never mentions.  Name the
     # extras rather than letting them land in the last declared column, and leave
@@ -99,8 +100,9 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
         # seconds of the time of day from its Format section, so the extra field
         # sits in the middle and every later column would shift by one.  Insert
         # it where the time-of-day triple is incomplete.
-        frame.columns = _insert_extra(names, frame.shape[1] - declared) + [
-            f"_extra_{i}" for i in range(max(0, frame.shape[1] - declared - 1))
+        placed = _insert_extra(names, frame.shape[1] - declared)
+        frame.columns = placed + [
+            f"_extra_{i}" for i in range(frame.shape[1] - len(placed))
         ]
     else:
         frame.columns = names[: frame.shape[1]]
@@ -389,6 +391,7 @@ def format_frame(
     frame["original_reduction"] = parameters.get("reduction", "")
     frame["first_unit"] = "rad"
     frame["second_unit"] = "rad"
+    frame["satellite"] = _satellite_column(data, columns, record, override)
 
     # The ported resolver reads the descriptor's own phrase, because it knows the
     # zone and meridian offsets that a canonical scale name throws away: "Pacific
@@ -492,6 +495,52 @@ def _column_for(record: DatasetRecord, name: str):
         if column.description == name:
             return column
     return type("_Undeclared", (), {"sentinel": None})()
+
+
+def _satellite_column(
+    data: pd.DataFrame, columns, record: DatasetRecord, override=None
+) -> pd.Series:
+    """The satellite each row belongs to, from the ``N sat`` index column.
+
+    A dataset may mix several satellites, so the descriptor's satellite list is
+    only a legend; the row's own index says which one it is.  The index is
+    matched against the leading number of each entry, and against the
+    designation as a fallback.  A dataset with a single satellite needs no
+    column, and one whose index cannot be placed keeps the first name.
+
+    An override's ``satellites`` map wins over the descriptor, for the datasets
+    whose list is wrong or truncated.
+    """
+    names = list(record.satellites)
+    if not names:
+        return pd.Series("", index=data.index, dtype=object)
+    if len(names) == 1:
+        return pd.Series(aliases.satellite_name(names[0]), index=data.index, dtype=object)
+
+    index_column = _component(columns, ("n sat", "number of satellite", "index of satellite"))
+    if index_column is None:
+        return pd.Series(aliases.satellite_name(names[0]), index=data.index, dtype=object)
+
+    lookup = {}
+    for name, entry in record.satellites.items():
+        for key in (entry.get("index"), entry.get("designation"), name):
+            if key:
+                lookup.setdefault(str(key).strip().lower(), name)
+        # The index column may drop leading zeros, e.g. "01" for "1".
+        for key in (entry.get("index"), entry.get("designation")):
+            digits = re.sub(r"\D", "", key or "")
+            if digits:
+                lookup.setdefault(str(int(digits)), name)
+
+    raw = data[index_column].astype(str).str.strip()
+    if override is not None and override.satellites:
+        corrected = raw.map(override.satellites)
+        if corrected.notna().any():
+            return corrected.fillna(names[0]).map(aliases.satellite_name).astype(object)
+    resolved = raw.str.lower().map(lookup)
+    if resolved.isna().all():
+        resolved = raw.map(lambda value: lookup.get(str(int(value)) if value.isdigit() else ""))
+    return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
 
 
 def read_frame(

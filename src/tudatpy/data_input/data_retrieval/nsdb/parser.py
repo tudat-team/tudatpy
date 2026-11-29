@@ -27,11 +27,13 @@ _FIELD = re.compile(r"^([\w .]+):\s*(.*)$")
 _PLANET = re.compile(r"^(?:(\d+)\s*-\s*)?(.+)$")
 
 #: ``N2-Nereid   :174`` or ``N1 - Triton : 10``.
-#: ``N1 - Triton : 433``, ``N1-Triton:433``, and ``02 - N2 Nereid : 91``, where
-#: the leading number is the satellite's own number rather than a designation.
-_SATELLITE = re.compile(
-    r"^(?:\d+\s*-\s*)?([A-Za-z]\d+)\s*-?\s*([^:]+?)\s*(?::\s*(\d+))?$"
-)
+#: ``N1 - Triton : 433``, ``N1-Triton:433``, ``02 - N2 Nereid : 91``, where the
+#: leading number is the satellite's own number rather than a designation, and
+#: ``S/2002 N 1``, a provisional designation with no permanent number yet.
+_SATELLITE = re.compile(r"^([A-Za-z]\d+|S/\d{4}\s*N\s*\d+)?\s*-?\s*(.*)$")
+
+#: A provisional designation on its own, e.g. ``S/2002 N05``.
+_PROVISIONAL = re.compile(r"^S/\d{4}\s*N\s*\d+$")
 
 #: ``083 - Bordeaux``, ``H80 -``, ``999 Bordeaux-Floirac``, ``Cambridge``.
 _OBSERVATORY = re.compile(r"^(?:(\d+|[A-Z]\d{2})\s*-?\s*)?(.*)$")
@@ -213,17 +215,42 @@ def _parse_telescopes(block: str) -> tuple[dict, ...] | None:
 
 
 def _parse_satellites(block: str) -> dict[str, dict]:
-    """Parse the ``satellites`` field."""
+    """Parse the ``satellites`` field.
+
+    Entries are comma-separated and may run onto several lines.  Each is
+    ``<index> - <designation> <name> : <count>``, where the index and the
+    designation are both optional: ``N5 - Despina : 6``, ``9 - N9 Laomedeia :
+    8``, ``1 - S/2002 N 1 : 17`` and ``200205 - S/2002 N05 : 26`` all occur.
+    """
     satellites: dict[str, dict] = {}
-    for line in block.split("\n"):
-        # A trailing comma separates entries on one line, e.g. "N2 Nereid : 91,".
-        match = _SATELLITE.match(line.strip().rstrip(","))
+    for entry in block.replace("\n", " ").split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        head, _, count = entry.rpartition(":")
+        if not head:
+            head, count = entry, ""
+        # A leading number is the satellite's own index, which the data file
+        # repeats in its "N sat" column.
+        index = ""
+        leading = re.match(r"^(\d+)\s*-\s*", head.strip())
+        if leading is not None:
+            index = leading.group(1)
+            head = head.strip()[leading.end() :]
+        match = _SATELLITE.match(head.strip())
         if match is None:
             continue
-        designation, name, count = match.groups()
-        satellites[name.strip()] = {
-            "designation": designation,
-            "count": int(count) if count else None,
+        designation, name = match.groups()
+        name = name.strip()
+        # A provisional designation is the name when no permanent one is given.
+        if not name and designation and _PROVISIONAL.match(designation):
+            name, designation = designation, ""
+        if not name:
+            continue
+        satellites[name] = {
+            "designation": designation or "",
+            "index": index,
+            "count": int(count) if count.strip().isdigit() else None,
         }
     return satellites
 

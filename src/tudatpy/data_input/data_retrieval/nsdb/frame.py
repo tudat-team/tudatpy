@@ -74,7 +74,9 @@ class StandardFrame:
         frame_center: Origin of the coordinates.
         reference_frame: Kind of coordinate.
         time_scale: Scale the source epochs were given in.
-        satellite: The observed satellite, as the descriptor names it.
+        satellite: The observed satellite, as the descriptor names it.  A
+            dataset that mixes several keeps the first here; the ``satellite``
+            column in ``data`` carries the one each row belongs to.
         reference_body: For a relative measurement, the body it is referred to.
     """
 

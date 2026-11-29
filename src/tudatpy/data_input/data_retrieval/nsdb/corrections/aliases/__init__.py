@@ -11,6 +11,7 @@ from .aliases import (
     information_key,
     receptor,
     reference_frame,
+    satellite_name,
     section,
     time_scale,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "information_key",
     "receptor",
     "reference_frame",
+    "satellite_name",
     "section",
     "time_scale",
 ]

@@ -216,3 +216,32 @@ def time_scale(phrase: object) -> str:
     if text.startswith(("t m", "m z", "tm", "mz")):
         return "ut1"
     raise ValueError(f"Unrecognised time scale {phrase!r}.")
+
+
+#: Provisional designation to the permanent name the satellite now carries.
+#: The catalogue still uses the designation a dataset was published under, while
+#: the SPICE kernels name the body by its permanent name.  Only the designations
+#: that have since been named belong here: ``S/2002 N 5`` and ``S/2021 N 1`` are
+#: still provisional, and are carried by the kernels under those designations.
+SATELLITE_NAMES: dict[str, str] = {
+    "s/2002 n 1": "Halimede",
+    "s/2002 n 2": "Sao",
+    "s/2002 n 3": "Laomedeia",
+    "s/2002 n 4": "Neso",
+    "s/2003 n 1": "Psamathe",
+    "s/2004 n 1": "Hippocamp",
+}
+
+
+def satellite_name(name: object) -> str:
+    """The permanent name of a satellite, from whatever the catalogue calls it.
+
+    A provisional designation is folded to the permanent name, and the spaces
+    are folded to underscores so the result matches the SPICE kernel's spelling.
+    An unrecognised name is returned unchanged, with its spaces folded.
+    """
+    text = re.sub(r"\s+", " ", ("" if name is None else str(name)).strip())
+    # "S/2002 N05" and "S/2002 N 5" are the same designation.
+    text = re.sub(r"^(S/\d{4})\s*N\s*0*(\d+)$", r"\1 N \2", text, flags=re.IGNORECASE)
+    permanent = SATELLITE_NAMES.get(text.lower(), text)
+    return permanent.replace(" ", "_")

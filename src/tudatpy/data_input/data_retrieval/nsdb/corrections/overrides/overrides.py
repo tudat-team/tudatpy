@@ -50,6 +50,8 @@ class DatasetOverride:
         aberration: Whether to remove aberration from an apparent frame.  ``None``
             applies it whenever a system of bodies is available; ``False`` keeps
             the recorded direction as it stands.
+        satellites: Satellite name by the index the data file uses, when the
+            descriptor's own list is wrong or incomplete.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -63,6 +65,7 @@ class DatasetOverride:
     units: dict[str, str] = field(default_factory=dict)
     epoch_of_equinox: str | None = None
     aberration: bool | None = None
+    satellites: dict[str, str] = field(default_factory=dict)
     unsupported: str | None = None
 
     @property

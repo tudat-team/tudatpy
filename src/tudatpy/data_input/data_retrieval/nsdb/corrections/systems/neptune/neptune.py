@@ -82,6 +82,23 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         epoch_of_equinox="J2000",
     ),
     DatasetOverride(
+        "no0007",
+        note="The satellite list is truncated with '...' and the data file uses "
+        "indices it never declares: 9 is Halimede, not Laomedeia, and 201-204 "
+        "are the 2004 observations of the same four satellites.",
+        satellites={
+            "9": "Halimede",
+            "10": "Psamathe",
+            "11": "Sao",
+            "12": "Laomedeia",
+            "13": "Neso",
+            "201": "Halimede",
+            "202": "Sao",
+            "203": "Laomedeia",
+            "204": "Neso",
+        },
+    ),
+    DatasetOverride(
         "nm0043",
         note="Declares 'Paris M. T.' but was observed at USNO Washington (786); "
         "the descriptor names the wrong clock.",
