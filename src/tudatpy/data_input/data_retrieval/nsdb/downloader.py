@@ -48,7 +48,7 @@ class NSDBDownloader:
 
     def url_for(self, identifier: str, suffix: str) -> str:
         """Absolute URL of one artefact."""
-        return f"{self.base_url}{identifier}/{identifier}.{suffix}"
+        return f"{self.base_url}{identifier}.{suffix}"
 
     def fetch(self, identifier: str) -> CacheEntry:
         """Return a usable cache entry, downloading or revalidating as needed."""
@@ -117,7 +117,7 @@ class NSDBDownloader:
         return summaries
 
     def _read_category_page(self, planet: str, category) -> list[DatasetSummary]:
-        url = f"{self.base_url.rsplit('/', 2)[0]}/{category.page}.html"
+        url = f"{self.base_url.rstrip('/').rsplit('/', 1)[0]}/{category.page}.html"
         try:
             response = self.session.get(url, timeout=self.timeout)
         except requests.RequestException as error:

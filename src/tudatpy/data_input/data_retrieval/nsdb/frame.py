@@ -74,6 +74,8 @@ class StandardFrame:
         frame_center: Origin of the coordinates.
         reference_frame: Kind of coordinate.
         time_scale: Scale the source epochs were given in.
+        satellite: The observed satellite, as the descriptor names it.
+        reference_body: For a relative measurement, the body it is referred to.
     """
 
     data: pd.DataFrame
@@ -82,6 +84,8 @@ class StandardFrame:
     frame_center: FrameCenter
     reference_frame: ReferenceFrame
     time_scale: str
+    satellite: str = ""
+    reference_body: str = ""
 
     def __len__(self) -> int:
         return len(self.data)

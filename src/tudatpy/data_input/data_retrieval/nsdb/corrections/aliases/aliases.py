@@ -130,6 +130,13 @@ TIME_SCALES: dict[str, str] = {
     "wmt": "ut1",
     "gmt": "ut1",
     "pmt": "ut1",
+    # "GMT=UTC" is written as one token; the "=" is split before lookup.
+    "gmt utc": "utc",
+    # "90th Meridian Time = UTC - 6 h" and "90 degree time" are the same scale.
+    "90th meridian time utc - 6 h": "utc",
+    "90 degree time": "utc",
+    # "P.S.T. (Pacific S. T.)" is a US Pacific standard time.
+    "pst (pacific st)": "ut1",
 }
 
 
@@ -200,6 +207,10 @@ def time_scale(phrase: object) -> str:
     if text.endswith(" mt") or text in {"wmt", "gmt", "pmt", "pst", "cst", "mt"}:
         return "ut1"
     if "standard" in text or "mean time" in text or "stand" in text:
+        return "ut1"
+    # "Paris M. T. aberration time corrected" is a local mean time with a
+    # correction applied; the scale itself is still mean solar time.
+    if "aberration" in text:
         return "ut1"
     # Local mean times named after a place, e.g. "T.m.de Nice", "M.Z.Strasb".
     if text.startswith(("t m", "m z", "tm", "mz")):

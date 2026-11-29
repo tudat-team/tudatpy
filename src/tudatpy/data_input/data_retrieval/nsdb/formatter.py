@@ -100,9 +100,28 @@ def _scaled(series: pd.Series, column_name: str, override: DatasetOverride | Non
     return series.astype(float) * scale
 
 
-def _epoch_seconds(series: pd.Series) -> pd.Series:
-    """Decimal year to TDB seconds since J2000."""
-    return (series.astype(float) - 2000.0) * 365.25 * 86400.0
+#: Julian date of J2000.0, and the reference of the Gaia-style day count.
+_JD_J2000 = 2451545.0
+_JD_GAIA_REFERENCE = 2455197.5
+
+
+def _epoch_seconds(series: pd.Series, description: str = "") -> pd.Series:
+    """A single epoch column to TDB seconds since J2000.
+
+    Three encodings occur: a decimal year, a Julian date, and a day count
+    relative to a stated reference.  The magnitude decides which, because the
+    descriptor's wording is not reliable enough to key on.
+    """
+    values = pd.to_numeric(series, errors="coerce").astype(float)
+    finite = values.dropna()
+    if finite.empty:
+        return values
+    typical = float(finite.iloc[0])
+    if 1.0e6 < typical < 1.0e7:
+        return (values - _JD_J2000) * 86400.0
+    if abs(typical) < 1.0e5 and "2455197" in description:
+        return (values - (_JD_GAIA_REFERENCE - _JD_J2000)) * 86400.0
+    return (values - 2000.0) * 365.25 * 86400.0
 
 
 def _epoch_from_calendar(data: pd.DataFrame, columns) -> pd.Series | None:
@@ -116,15 +135,19 @@ def _epoch_from_calendar(data: pd.DataFrame, columns) -> pd.Series | None:
     day = _component(columns, "day")
     if year is None or month is None or day is None:
         return None
+    # The day carries the time of day as a fraction, so it must not be truncated.
+    day_of_month = pd.to_numeric(data[day], errors="coerce")
     stamps = pd.to_datetime(
         {
-            "year": data[year].astype(int),
-            "month": data[month].astype(int),
-            "day": data[day].astype(int),
+            "year": pd.to_numeric(data[year], errors="coerce").astype("Int64"),
+            "month": pd.to_numeric(data[month], errors="coerce").astype("Int64"),
+            "day": 1,
         },
         errors="coerce",
     )
-    return (stamps - pd.Timestamp("2000-01-01")).dt.total_seconds()
+    return (
+        stamps - pd.Timestamp("2000-01-01")
+    ).dt.total_seconds() + (day_of_month - 1) * 86400.0
 
 
 def _find_xy(columns, axis: str) -> str | None:
@@ -165,9 +188,10 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
 
 def _ra_dec(data: pd.DataFrame, columns) -> tuple[pd.Series, pd.Series] | None:
     """Right ascension and declination, from either a triple or a single column."""
-    hour_scale = aliases.SECONDS_OF_TIME_TO_RADIANS / 3600.0
+    # One hour of right ascension is 15 degrees; the triple is in hours.
+    hour_scale = np.pi / 12.0
     ra = _sexagesimal(data, columns, (_HOURS, _MINUTES, _SECONDS), scale=hour_scale)
-    dec = _sexagesimal(data, columns, (_DEGREES, _ARCSECONDS, _ARCMINUTES), scale=np.pi / 180.0)
+    dec = _sexagesimal(data, columns, (_DEGREES, _ARCMINUTES, _ARCSECONDS), scale=np.pi / 180.0)
     if ra is not None and dec is not None:
         return ra, dec
     return None
@@ -219,7 +243,9 @@ def format_frame(
             epoch_column = _find(columns, _EPOCH)
             if epoch_column is None:
                 raise NSDBFormatError(f"{record.identifier}: no epoch column found.")
-            frame["epoch_tdb"] = _epoch_seconds(data[epoch_column])
+            frame["epoch_tdb"] = _epoch_seconds(
+                data[epoch_column], str(epoch_column)
+            )
 
     if kind is CoordinateKind.RA_DEC:
         pair = _ra_dec(data, columns)
@@ -265,6 +291,7 @@ def format_frame(
     frame["first_unit"] = "rad"
     frame["second_unit"] = "rad"
 
+    satellite = next(iter(record.satellites), "")
     return StandardFrame(
         data=frame,
         observation_type=observation_type,
@@ -272,6 +299,8 @@ def format_frame(
         frame_center=aliases.frame_center(parameters.get("center_of_frame", "")),
         reference_frame=aliases.reference_frame(parameters.get("reference_frame", "")),
         time_scale=aliases.time_scale(parameters.get("time_scale", "")),
+        satellite=satellite,
+        reference_body=record.planet["name"] if record.planet else "",
     )
 
 
