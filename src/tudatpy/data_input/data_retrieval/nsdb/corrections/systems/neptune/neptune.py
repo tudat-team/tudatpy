@@ -75,4 +75,27 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         "epoch rather than an equinox; the coordinates are ICRS-aligned.",
         epoch_of_equinox="J2000",
     ),
+    DatasetOverride(
+        "nm0043",
+        note="Declares 'Paris M. T.' but was observed at USNO Washington (786); "
+        "the descriptor names the wrong clock.",
+        time_scale="Washington M.T.",
+    ),    DatasetOverride(
+        "nm0044",
+        note="Declares 'Paris M. T.' but was observed at USNO Washington (786), "
+        "as nm0043.",
+        time_scale="Washington M.T.",
+    ),
+    DatasetOverride(
+        "nm0063",
+        note="Declares 'Paris M. T. aberration time corrected' but was observed "
+        "at USNO Washington (786), as nm0043.",
+        time_scale="Washington M.T.",
+    ),
+    DatasetOverride(
+        "nm0045",
+        note="Row 12 writes '9999' for the position angle where the descriptor "
+        "declares 999.",
+        sentinel=SentinelFix(declared=999.0, observed=9999.0, column="position angle"),
+    ),
 )

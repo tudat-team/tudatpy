@@ -539,9 +539,10 @@ def to_tdb_seconds_since_j2000(
                 int(pre_1925.sum()),
             )
 
-    # 2. Meridian / zone offsets.
+    # 2. Meridian / zone offsets.  Both are quoted as local minus UT1, so they
+    # are subtracted to bring a local clock reading back to UT1.
     if resolution.scale in (InputTimeScale.LOCAL_MEAN_TIME, InputTimeScale.LOCAL_SIDEREAL_TIME):
-        offsets += _local_time_offset(
+        offsets -= _local_time_offset(
             resolution,
             observatory_code=observatory_code,
             station_longitude_radians=station_longitude_radians,
@@ -554,7 +555,7 @@ def to_tdb_seconds_since_j2000(
                 resolution.raw_label,
             )
     elif resolution.scale is InputTimeScale.STANDARD_ZONE:
-        offsets += resolution.zone_offset_seconds
+        offsets -= resolution.zone_offset_seconds
 
     adjusted = values + offsets
 

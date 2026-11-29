@@ -161,15 +161,23 @@ def _unique_names(record: DatasetRecord) -> list[str]:
 
 
 def _sentinel_mask(series: pd.Series, column, override: DatasetOverride | None) -> pd.Series:
-    """Rows holding the "not given" marker for this column."""
-    declared = column.sentinel
+    """Rows holding the "not given" marker for this column.
+
+    An override adds a marker the file uses but the descriptor does not declare;
+    it never removes the declared one, because a file can write both.
+    """
+    markers = [column.sentinel]
     if override is not None and override.sentinel is not None:
         fix = override.sentinel
         if fix.column is None or fix.column in _normalise(column.description):
-            declared = fix.observed
-    if declared is None:
+            markers.append(fix.observed)
+    markers = [marker for marker in markers if marker is not None]
+    if not markers:
         return pd.Series(False, index=series.index)
-    return np.isclose(series.astype(float), declared, rtol=0.0, atol=1e-6)
+    values = series.astype(float)
+    return np.logical_or.reduce(
+        [np.isclose(values, marker, rtol=0.0, atol=1e-6) for marker in markers]
+    )
 
 
 def _scaled(series: pd.Series, column_name: str, override: DatasetOverride | None) -> pd.Series:
@@ -362,6 +370,10 @@ def format_frame(
                 f"{record.identifier}: cannot locate the {kind.value} columns among {columns}."
             )
         for target, source in (("first_value", first), ("second_value", second)):
+            if isinstance(source, pd.Series):
+                # Already in radians, and already carrying the sentinel.
+                frame[target] = source
+                continue
             series = data[source]
             mask = _sentinel_mask(series, _column_for(record, source), override)
             values = _scaled(series, source, override)
@@ -378,8 +390,15 @@ def format_frame(
     frame["first_unit"] = "rad"
     frame["second_unit"] = "rad"
 
-    scale = aliases.time_scale(parameters.get("time_scale", ""))
-    frame["epoch_tdb"] = _to_tdb(frame["epoch_tdb"], scale, record)
+    # The ported resolver reads the descriptor's own phrase, because it knows the
+    # zone and meridian offsets that a canonical scale name throws away: "Pacific
+    # Standard Time" is UT1 - 8 h, not UT1.  An override wins, for the datasets
+    # whose descriptor names the wrong observatory's clock.
+    raw_scale = parameters.get("time_scale", "")
+    if override is not None and override.time_scale:
+        raw_scale = override.time_scale
+    scale = aliases.time_scale(raw_scale)
+    frame["epoch_tdb"] = _to_tdb(frame["epoch_tdb"], raw_scale or scale, record)
 
     satellite = next(iter(record.satellites), "")
     return StandardFrame(
@@ -414,7 +433,7 @@ def _to_tdb(epochs: pd.Series, scale: str, record: DatasetRecord) -> pd.Series:
 
 
 def _compose_position_angle(data, degrees, minutes, record, override):
-    """Fold a degrees/minutes position angle into one column, in degrees.
+    """Fold a degrees/minutes position angle into one column, in radians.
 
     Only the degrees carry the "not given" marker.  A sentinel in the minutes
     means the angle has no fractional part, not that it is absent: ``264 99`` is
@@ -424,12 +443,9 @@ def _compose_position_angle(data, degrees, minutes, record, override):
     mins = data[minutes].astype(float)
     deg_sentinel = _sentinel_mask(deg, _column_for(record, degrees), override)
     min_sentinel = _sentinel_mask(mins, _column_for(record, minutes), override)
-    composed = deg + mins.where(~min_sentinel, 0.0) / 60.0
+    composed = (deg + mins.where(~min_sentinel, 0.0) / 60.0) * (np.pi / 180.0)
     composed[deg_sentinel] = NOT_GIVEN
-    # The name carries the unit, which is what _scaled reads it from.
-    name = "_composed_position_angle, deg"
-    data[name] = composed
-    return name
+    return composed
 
 
 def _column_for(record: DatasetRecord, name: str):
