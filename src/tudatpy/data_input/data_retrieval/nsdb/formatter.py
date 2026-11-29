@@ -187,8 +187,10 @@ def _epoch_from_calendar(data: pd.DataFrame, columns) -> pd.Series | None:
         },
         errors="coerce",
     )
+    # J2000 is noon, not midnight: using midnight here offsets every epoch by
+    # half a day, which shows up as a diurnal signal in the residuals.
     seconds = (
-        stamps - pd.Timestamp("2000-01-01")
+        stamps - pd.Timestamp("2000-01-01T12:00:00")
     ).dt.total_seconds() + (day_of_month - 1) * 86400.0
     return seconds + _time_of_day(data, columns)
 
