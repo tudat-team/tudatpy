@@ -64,7 +64,7 @@ class DatasetOverride:
 
 
 def _load() -> dict[str, DatasetOverride]:
-    from .systems import jupiter, mars, neptune, pluto, saturn, uranus
+    from ..systems import jupiter, mars, neptune, pluto, saturn, uranus
 
     table: dict[str, DatasetOverride] = {}
     for module in (neptune, saturn, uranus, jupiter, mars, pluto):

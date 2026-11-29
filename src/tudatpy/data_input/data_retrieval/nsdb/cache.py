@@ -119,9 +119,8 @@ class NSDBCache:
     """
 
     def __init__(self, root: str | Path | None = None, policy: CachePolicy | None = None) -> None:
-        self.root = Path(
-            root or os.environ.get("TUDATPY_NSDB_CACHE") or user_cache_dir("tudatpy") / "nsdb"
-        )
+        default = Path(user_cache_dir("tudatpy")) / "nsdb"
+        self.root = Path(root or os.environ.get("TUDATPY_NSDB_CACHE") or default)
         self.policy = policy or CachePolicy.from_env()
 
     def entry_dir(self, identifier: str) -> Path:

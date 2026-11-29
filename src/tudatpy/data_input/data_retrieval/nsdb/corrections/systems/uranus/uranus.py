@@ -1,4 +1,4 @@
-"""Mars dataset overrides.
+"""Uranus dataset overrides.
 
 Placeholder: no entries yet.  Add them here as the system is brought up, one
 :class:`~..overrides.DatasetOverride` per dataset that needs a correction.
@@ -6,6 +6,6 @@ Placeholder: no entries yet.  Add them here as the system is brought up, one
 
 from __future__ import annotations
 
-from ..overrides import DatasetOverride
+from ...overrides.overrides import DatasetOverride
 
 OVERRIDES: tuple[DatasetOverride, ...] = ()

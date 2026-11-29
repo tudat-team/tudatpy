@@ -15,7 +15,7 @@ import re
 
 import numpy as np
 
-from ..frame import CoordinateKind, FrameCenter, ReceptorType, ReferenceFrame
+from ...frame import CoordinateKind, FrameCenter, ReceptorType, ReferenceFrame
 
 ARCSECOND_TO_RADIANS = np.pi / 648000.0
 SECONDS_OF_TIME_TO_RADIANS = np.pi / 43200.0

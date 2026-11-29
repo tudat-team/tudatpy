@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..overrides import DatasetOverride, SentinelFix
+from ...overrides.overrides import DatasetOverride, SentinelFix
 
 OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
