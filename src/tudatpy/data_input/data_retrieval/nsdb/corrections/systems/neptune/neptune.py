@@ -63,6 +63,12 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         unsupported="day and hour are a single glued field",
     ),
     DatasetOverride(
+        "nm0031",
+        note="Row 8 reads '1896 10 39', which is not a date; the day is "
+        "probably 29 with the 9 mistyped.",
+        unsupported="impossible calendar date (day 39)",
+    ),
+    DatasetOverride(
         "nm0081",
         note="Declares 'epoch of equinox: J2015.0', which is Gaia DR1's catalogue "
         "epoch rather than an equinox; the coordinates are ICRS-aligned.",

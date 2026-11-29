@@ -15,6 +15,7 @@ import pandas as pd
 
 from .corrections import aliases
 from .corrections.overrides import DatasetOverride
+from .corrections.preprocessing import time_formatting, time_scales
 from .errors import NSDBFormatError
 from .frame import (
     NOT_GIVEN,
@@ -38,6 +39,18 @@ _SEPARATION = ("separation", "distance")
 _HOURS = "alpha, h"
 _MINUTES = "alpha, m"
 _SECONDS = "alpha, s"
+#: Words that mark a coordinate or separation column rather than a time-of-day one.
+_COORDINATE_WORDS = (
+    "right ascension",
+    "alpha",
+    "declination",
+    "delta",
+    "separation",
+    "position angle",
+    "arcsec",
+    "arcmin",
+)
+
 _DEGREES = "delta, deg"
 _ARCMINUTES = "delta, '"
 #: The arcsecond is written as two apostrophes or as a double quote.
@@ -142,87 +155,58 @@ def _scaled(series: pd.Series, column_name: str, override: DatasetOverride | Non
     return series.astype(float) * scale
 
 
-#: Julian date of J2000.0, and the reference of the Gaia-style day count.
-_JD_J2000 = 2451545.0
-_JD_GAIA_REFERENCE = 2455197.5
+def _epoch_seconds(data: pd.DataFrame, columns) -> pd.Series:
+    """Observation epochs as seconds since J2000, on the source's own timescale.
 
-
-def _epoch_seconds(series: pd.Series, description: str = "") -> pd.Series:
-    """A single epoch column to TDB seconds since J2000.
-
-    Three encodings occur: a decimal year, a Julian date, and a day count
-    relative to a stated reference.  The magnitude decides which, because the
-    descriptor's wording is not reliable enough to key on.
+    Delegates to the ported preprocessing module, which routes every encoding
+    through TudatPy's ``DateTime`` so the pipeline's notion of an instant is
+    Tudat's rather than a reimplementation of it.
     """
-    values = pd.to_numeric(series, errors="coerce").astype(float)
-    finite = values.dropna()
-    if finite.empty:
-        return values
-    typical = float(finite.iloc[0])
-    if 1.0e6 < typical < 1.0e7:
-        return (values - _JD_J2000) * 86400.0
-    if abs(typical) < 1.0e5 and "2455197" in description:
-        return (values - (_JD_GAIA_REFERENCE - _JD_J2000)) * 86400.0
-    return (values - 2000.0) * 365.25 * 86400.0
+    layout = _epoch_layout(data, columns)
+    frame = time_formatting.to_seconds_since_j2000(data, layout)
+    return frame[time_formatting.EPOCH_COLUMN]
 
 
-def _epoch_from_calendar(data: pd.DataFrame, columns) -> pd.Series | None:
-    """Compose year, month and day-of-month into TDB seconds since J2000.
+def _epoch_layout(data: pd.DataFrame, columns):
+    """How this dataset encodes its epoch.
 
-    Returns ``None`` when the three columns are not all present, so the caller can
-    fall back to a single decimal-year column.
+    The descriptor's own column descriptions are the authority, because the data
+    file has no header for the layout detector to read.
     """
     year = _component(columns, "year")
     month = _component(columns, "month")
     day = _component(columns, "day")
-    if year is None or month is None or day is None:
-        return None
-    # The day carries the time of day as a fraction, so it must not be truncated.
-    day_of_month = pd.to_numeric(data[day], errors="coerce")
-    stamps = pd.to_datetime(
-        {
-            "year": pd.to_numeric(data[year], errors="coerce").astype("Int64"),
-            "month": pd.to_numeric(data[month], errors="coerce").astype("Int64"),
-            "day": 1,
-        },
-        errors="coerce",
-    )
-    # J2000 is noon, not midnight: using midnight here offsets every epoch by
-    # half a day, which shows up as a diurnal signal in the residuals.
-    seconds = (
-        stamps - pd.Timestamp("2000-01-01T12:00:00")
-    ).dt.total_seconds() + (day_of_month - 1) * 86400.0
-    return seconds + _time_of_day(data, columns)
-
-
-def _time_of_day(data: pd.DataFrame, columns) -> pd.Series:
-    """Seconds into the day from separate hour, minute and second columns.
-
-    Many descriptors give the time of day as three columns rather than as a
-    fraction of the day.  Ignoring them puts every observation of a night at
-    midnight, which shows up as a diurnal signal in the residuals.
-    """
-    # Descriptors write "hour" and "hours", "minute" and "min" interchangeably.
-    hour = _component(columns, ("hour", "hours"))
-    minute = _component(columns, ("minute", "min"))
-    second = _component(columns, ("second", "sec"))
-    if hour is None:
-        return pd.Series(0.0, index=data.index)
-    # A decimal hour with no minute column is the whole time of day.
-    if minute is None:
-        return pd.to_numeric(data[hour], errors="coerce").fillna(0.0) * 3600.0
-    # The seconds are often folded into a decimal minute instead of being a
-    # column of their own, so they are optional.
-    seconds = (
-        pd.to_numeric(data[second], errors="coerce").fillna(0.0)
-        if second is not None
-        else 0.0
-    )
-    return (
-        pd.to_numeric(data[hour], errors="coerce").fillna(0.0) * 3600.0
-        + pd.to_numeric(data[minute], errors="coerce").fillna(0.0) * 60.0
-        + seconds
-    )
+    if year is not None and month is not None and day is not None:
+        return time_formatting.EpochLayout(
+            "calendar",
+            {
+                "year": year,
+                "month": month,
+                "day": day,
+                "hour": _component(columns, ("hour", "hours"), exclude=_COORDINATE_WORDS),
+                "minute": _component(
+                    columns, ("minute", "minutes"), exclude=_COORDINATE_WORDS
+                ),
+                "second": _component(
+                    columns, ("second", "seconds"), exclude=_COORDINATE_WORDS
+                ),
+            },
+        )
+    epoch_column = _find(columns, _EPOCH)
+    if epoch_column is None:
+        raise NSDBFormatError("no epoch column found.")
+    # The descriptor names the encoding, so pick the role from its wording
+    # rather than letting the detector guess from a renamed column.
+    text = _normalise(epoch_column)
+    if "mjd" in text or "modified" in text:
+        kind = "mjd"
+    elif "julian" in text or "jd" in text:
+        kind = "jd"
+    elif "iso" in text:
+        kind = "iso"
+    else:
+        kind = "jd"
+    return time_formatting.EpochLayout(kind, {kind: epoch_column})
 
 
 def _find_xy(columns, axis: str) -> str | None:
@@ -238,12 +222,14 @@ def _find_xy(columns, axis: str) -> str | None:
     return None
 
 
-def _component(columns, marker) -> str | None:
+def _component(columns, marker, exclude=()) -> str | None:
     """The column whose description carries ``marker``, or any of several."""
     markers = (marker,) if isinstance(marker, str) else marker
     for column in columns:
         text = _normalise(column)
-        if any(candidate in text for candidate in markers):
+        if any(candidate in text for candidate in markers) and not any(
+            bad in text for bad in exclude
+        ):
             return column
     return None
 
@@ -311,18 +297,11 @@ def format_frame(
     frame = pd.DataFrame(index=data.index)
 
     if override is not None and override.epoch_column:
-        frame["epoch_tdb"] = _epoch_seconds(data[override.epoch_column])
+        frame["epoch_tdb"] = _epoch_seconds(
+            data.rename(columns={override.epoch_column: "JD"}), ["JD"]
+        )
     else:
-        calendar = _epoch_from_calendar(data, columns)
-        if calendar is not None:
-            frame["epoch_tdb"] = calendar
-        else:
-            epoch_column = _find(columns, _EPOCH)
-            if epoch_column is None:
-                raise NSDBFormatError(f"{record.identifier}: no epoch column found.")
-            frame["epoch_tdb"] = _epoch_seconds(
-                data[epoch_column], str(epoch_column)
-            )
+        frame["epoch_tdb"] = _epoch_seconds(data, columns)
 
     if kind is CoordinateKind.RA_DEC:
         pair = _ra_dec(data, columns)
@@ -368,6 +347,9 @@ def format_frame(
     frame["first_unit"] = "rad"
     frame["second_unit"] = "rad"
 
+    scale = aliases.time_scale(parameters.get("time_scale", ""))
+    frame["epoch_tdb"] = _to_tdb(frame["epoch_tdb"], scale, record)
+
     satellite = next(iter(record.satellites), "")
     return StandardFrame(
         data=frame,
@@ -375,10 +357,29 @@ def format_frame(
         coordinate_kind=kind,
         frame_center=aliases.frame_center(parameters.get("center_of_frame", "")),
         reference_frame=aliases.reference_frame(parameters.get("reference_frame", "")),
-        time_scale=aliases.time_scale(parameters.get("time_scale", "")),
+        time_scale=scale,
         satellite=satellite,
         reference_body=record.planet["name"] if record.planet else "",
     )
+
+
+def _to_tdb(epochs: pd.Series, scale: str, record: DatasetRecord) -> pd.Series:
+    """Carry epochs from the source's timescale to TDB.
+
+    The epochs leaving :func:`_epoch_seconds` are on whatever scale the
+    descriptor declared, so this is where UTC, UT1, TAI and the local mean times
+    are actually applied.  A scale the ported resolver cannot place is left
+    alone rather than guessed at.
+    """
+    try:
+        converted = time_scales.to_tdb_seconds_since_j2000(
+            epochs.to_numpy(dtype=float),
+            scale,
+            observatory_code=record.primary_observatory_code,
+        )
+    except (ValueError, KeyError):
+        return epochs
+    return pd.Series(converted, index=epochs.index)
 
 
 def _column_for(record: DatasetRecord, name: str):
