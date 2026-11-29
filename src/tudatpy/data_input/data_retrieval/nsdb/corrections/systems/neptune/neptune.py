@@ -7,13 +7,14 @@ from ...overrides.overrides import DatasetOverride, SentinelFix
 OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
         "nm0021",
-        note="P sentinel declared 999, file writes 999.99.",
-        sentinel=SentinelFix(declared=999.0, observed=999.99),
+        note="P sentinel declared 999, file writes 999.9 (not 999.99 as in the "
+        "other datasets of this form).",
+        sentinel=SentinelFix(declared=999.0, observed=999.9, column="position angle"),
     ),
     DatasetOverride(
         "nm0027",
         note="P sentinel declared 999, file writes 999.99.",
-        sentinel=SentinelFix(declared=999.0, observed=999.99),
+        sentinel=SentinelFix(declared=999.0, observed=999.99, column="position angle"),
     ),
     DatasetOverride(
         "nm0051",
@@ -24,22 +25,22 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
         "nm0071",
         note="P sentinel declared 999, file writes 999.99.",
-        sentinel=SentinelFix(declared=999.0, observed=999.99),
+        sentinel=SentinelFix(declared=999.0, observed=999.99, column="position angle"),
     ),
     DatasetOverride(
         "nm0073",
         note="P sentinel declared 999, file writes 999.99.",
-        sentinel=SentinelFix(declared=999.0, observed=999.99),
+        sentinel=SentinelFix(declared=999.0, observed=999.99, column="position angle"),
     ),
     DatasetOverride(
         "nm0075",
         note="P sentinel declared 999, file writes 999.99.",
-        sentinel=SentinelFix(declared=999.0, observed=999.99),
+        sentinel=SentinelFix(declared=999.0, observed=999.99, column="position angle"),
     ),
     DatasetOverride(
         "nm0076",
         note="P sentinel declared 999, file writes 999.99; 147 values affected.",
-        sentinel=SentinelFix(declared=999.0, observed=999.99),
+        sentinel=SentinelFix(declared=999.0, observed=999.99, column="position angle"),
     ),
     DatasetOverride(
         "nm0001",

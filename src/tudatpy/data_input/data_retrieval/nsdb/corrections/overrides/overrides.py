@@ -24,6 +24,10 @@ class SentinelFix:
 
     declared: float
     observed: float
+    #: Restrict the fix to the column whose description contains this text.
+    #: Without it the fix applies to every column, which silently replaces the
+    #: sentinel of a *different* column that happens to be declared correctly.
+    column: str | None = None
 
 
 @dataclass(frozen=True)

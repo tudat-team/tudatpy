@@ -95,12 +95,36 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
     # them as text since nothing declares their type.
     declared = len(names)
     if frame.shape[1] > declared:
-        frame.columns = names + [f"_extra_{i}" for i in range(frame.shape[1] - declared)]
+        # The undeclared field is not necessarily trailing: nm0059 omits the
+        # seconds of the time of day from its Format section, so the extra field
+        # sits in the middle and every later column would shift by one.  Insert
+        # it where the time-of-day triple is incomplete.
+        frame.columns = _insert_extra(names, frame.shape[1] - declared) + [
+            f"_extra_{i}" for i in range(max(0, frame.shape[1] - declared - 1))
+        ]
     else:
         frame.columns = names[: frame.shape[1]]
     for column in frame.columns[:declared]:
         frame[column] = _to_numeric(frame[column])
     return frame
+
+
+def _insert_extra(names: list[str], count: int) -> list[str]:
+    """Place an undeclared column where the declared layout is evidently short.
+
+    Only the time-of-day triple is known to be under-declared in practice, so the
+    extra field is inserted after the minute column when there is no second
+    column.  Otherwise it is appended.
+    """
+    if count != 1:
+        return names
+    for index, name in enumerate(names):
+        text = _normalise(name)
+        if "minute" in text and "right ascension" not in text and "declination" not in text:
+            if index + 1 < len(names) and "second" in _normalise(names[index + 1]):
+                return names
+            return names[: index + 1] + ["_extra_seconds"] + names[index + 1 :]
+    return names
 
 
 def _to_numeric(series: pd.Series) -> pd.Series:
@@ -140,7 +164,9 @@ def _sentinel_mask(series: pd.Series, column, override: DatasetOverride | None) 
     """Rows holding the "not given" marker for this column."""
     declared = column.sentinel
     if override is not None and override.sentinel is not None:
-        declared = override.sentinel.observed
+        fix = override.sentinel
+        if fix.column is None or fix.column in _normalise(column.description):
+            declared = fix.observed
     if declared is None:
         return pd.Series(False, index=series.index)
     return np.isclose(series.astype(float), declared, rtol=0.0, atol=1e-6)
@@ -323,6 +349,11 @@ def format_frame(
         if kind is CoordinateKind.POSITION_ANGLE_SEPARATION:
             first = _find(columns, _POSITION_ANGLE, exclude=_SEPARATION)
             second = _find(columns, _SEPARATION)
+            # Some descriptors split the position angle into degrees and minutes,
+            # each with its own sentinel, so the pair has to be composed.
+            minutes = _find(columns, ("minutes of p",), exclude=_SEPARATION)
+            if first is not None and minutes is not None:
+                first = _compose_position_angle(data, first, minutes, record, override)
         else:
             first = _find_xy(columns, "x")
             second = _find_xy(columns, "y")
@@ -380,6 +411,25 @@ def _to_tdb(epochs: pd.Series, scale: str, record: DatasetRecord) -> pd.Series:
     except (ValueError, KeyError):
         return epochs
     return pd.Series(converted, index=epochs.index)
+
+
+def _compose_position_angle(data, degrees, minutes, record, override):
+    """Fold a degrees/minutes position angle into one column, in degrees.
+
+    Only the degrees carry the "not given" marker.  A sentinel in the minutes
+    means the angle has no fractional part, not that it is absent: ``264 99`` is
+    264 degrees exactly.
+    """
+    deg = data[degrees].astype(float)
+    mins = data[minutes].astype(float)
+    deg_sentinel = _sentinel_mask(deg, _column_for(record, degrees), override)
+    min_sentinel = _sentinel_mask(mins, _column_for(record, minutes), override)
+    composed = deg + mins.where(~min_sentinel, 0.0) / 60.0
+    composed[deg_sentinel] = NOT_GIVEN
+    # The name carries the unit, which is what _scaled reads it from.
+    name = "_composed_position_angle, deg"
+    data[name] = composed
+    return name
 
 
 def _column_for(record: DatasetRecord, name: str):
