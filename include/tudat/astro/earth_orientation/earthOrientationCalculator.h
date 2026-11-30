@@ -359,7 +359,7 @@ private:
     std::shared_ptr< TerrestrialTimeScaleConverter > terrestrialTimeScaleConverter_;
 
     //! Number of recently computed values that are stored for reuse by getRotationAnglesFromItrsToGcrs
-    static constexpr int numberOfRecentAngles = 64;
+    static constexpr int numberOfRecentAngles = 32;
 
     //! Recently computed values of getRotationAnglesFromItrsToGcrs (ring buffer)
     template< typename TimeType >
