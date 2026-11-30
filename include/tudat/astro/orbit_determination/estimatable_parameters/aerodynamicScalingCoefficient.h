@@ -13,6 +13,8 @@
 
 #include "tudat/astro/aerodynamics/aerodynamicAcceleration.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/estimatableParameter.h"
+#include "tudat/math/interpolators/lookupScheme.h"
+#include "tudat/math/interpolators/piecewiseConstantInterpolator.h"
 
 namespace tudat
 {
