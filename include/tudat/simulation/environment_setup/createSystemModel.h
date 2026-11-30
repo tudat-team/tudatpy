@@ -126,10 +126,11 @@ public:
     double area_;
     double panelTemperature_;
 
-    Eigen::Vector3d vertexA_;
-    Eigen::Vector3d vertexB_;
-    Eigen::Vector3d vertexC_;
-    Eigen::Vector3d frameOrigin_;
+    // Zero (not uninitialized) when no 3D geometry is given, since they are always used to create the panel
+    Eigen::Vector3d vertexA_ = Eigen::Vector3d::Zero( );
+    Eigen::Vector3d vertexB_ = Eigen::Vector3d::Zero( );
+    Eigen::Vector3d vertexC_ = Eigen::Vector3d::Zero( );
+    Eigen::Vector3d frameOrigin_ = Eigen::Vector3d::Zero( );
     bool geometry3dLoaded_;
 };
 
