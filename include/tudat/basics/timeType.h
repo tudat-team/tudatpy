@@ -989,6 +989,27 @@ public:
         return fullPeriods_;
     }
 
+    //! Function to get the difference w.r.t. another Time object in seconds
+    /*!
+     *  Function to get the difference w.r.t. another Time object in seconds, giving the same result as
+     *  static_cast< long double >( *this - otherTime ) without creating the intermediate (normalized) Time object. Since both
+     *  objects are normalized, the difference of their seconds into the full period is in the range
+     *  (-TIME_NORMALIZATION_TERM, TIME_NORMALIZATION_TERM), so that normalizeMembers shifts it by at most one period.
+     *  \param otherTime Time that is subtracted from this Time
+     *  \return Difference between this Time and otherTime, in seconds.
+     */
+    long double getSecondsSince( const Time& otherTime ) const
+    {
+        int fullPeriodDifference = fullPeriods_ - otherTime.fullPeriods_;
+        long double secondsDifference = secondsIntoFullPeriod_ - otherTime.secondsIntoFullPeriod_;
+        if( secondsDifference < 0.0L )
+        {
+            secondsDifference += TIME_NORMALIZATION_TERM;
+            fullPeriodDifference -= 1;
+        }
+        return static_cast< long double >( fullPeriodDifference ) * TIME_NORMALIZATION_TERM + secondsDifference;
+    }
+
     //! Function to get the number of seconds into current hour
     /*!
      * \brief Function to get the number of seconds into current hour
@@ -1045,8 +1066,23 @@ protected:
     {
         if( secondsIntoFullPeriod_ < 0.0L || secondsIntoFullPeriod_ >= TIME_NORMALIZATION_TERM )
         {
-            basic_mathematics::computeModuloAndRemainder< long double >(
-                    secondsIntoFullPeriod_, TIME_NORMALIZATION_TERM, secondsIntoFullPeriod_, daysToAdd );
+            // A shift by one period is the most common case (e.g. after adding or subtracting two Time objects). In these two
+            // ranges, computeModuloAndRemainder yields exactly this shift, so the (slow) long double division is skipped
+            if( secondsIntoFullPeriod_ < 0.0L && secondsIntoFullPeriod_ >= -TIME_NORMALIZATION_TERM )
+            {
+                daysToAdd = -1;
+                secondsIntoFullPeriod_ += TIME_NORMALIZATION_TERM;
+            }
+            else if( secondsIntoFullPeriod_ >= TIME_NORMALIZATION_TERM && secondsIntoFullPeriod_ < 1.5L * TIME_NORMALIZATION_TERM )
+            {
+                daysToAdd = 1;
+                secondsIntoFullPeriod_ -= TIME_NORMALIZATION_TERM;
+            }
+            else
+            {
+                basic_mathematics::computeModuloAndRemainder< long double >(
+                        secondsIntoFullPeriod_, TIME_NORMALIZATION_TERM, secondsIntoFullPeriod_, daysToAdd );
+            }
             fullPeriods_ += daysToAdd;
         }
     }

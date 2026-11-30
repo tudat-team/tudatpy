@@ -19,6 +19,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <type_traits>
 
 #include "tudat/math/basic/mathematicalConstants.h"
 
@@ -306,6 +307,27 @@ public:
 
 protected:
 private:
+    //! Function to compute the difference between two independent variable values, cast to ScalarType
+    /*!
+     *  Function to compute the difference between two independent variable values, cast to ScalarType. For Time, the difference
+     *  is computed without creating an intermediate Time object (with identical result), which is considerably faster.
+     *  \param firstValue Independent variable value from which secondValue is subtracted
+     *  \param secondValue Independent variable value that is subtracted
+     *  \return Difference between the two values.
+     */
+    static ScalarType getIndependentVariableDifference( const IndependentVariableType& firstValue,
+                                                        const IndependentVariableType& secondValue )
+    {
+        if constexpr( std::is_same_v< IndependentVariableType, Time > )
+        {
+            return static_cast< ScalarType >( firstValue.getSecondsSince( secondValue ) );
+        }
+        else
+        {
+            return static_cast< ScalarType >( firstValue - secondValue );
+        }
+    }
+
     //! Function to compute the interpolated value, or its derivative w.r.t. the independent variable.
     /*!
      *  Function to compute the interpolated value (see interpolate), or its derivative w.r.t. the independent variable. For the
@@ -386,40 +408,51 @@ private:
                 numeratorSumDerivative = zeroEntry_;
                 for( int j = referenceEntry + 1; j < lowerEntry - offsetEntries_ + numberOfStages_; j++ )
                 {
-                    if( std::abs( static_cast< ScalarType >( targetIndependentVariableValue - independentValues_[ j ] ) ) <
-                        std::abs( static_cast< ScalarType >( targetIndependentVariableValue - independentValues_[ referenceEntry ] ) ) )
+                    if( std::abs( getIndependentVariableDifference( targetIndependentVariableValue, independentValues_[ j ] ) ) <
+                        std::abs(
+                                getIndependentVariableDifference( targetIndependentVariableValue, independentValues_[ referenceEntry ] ) ) )
                     {
                         referenceEntry = j;
                     }
                 }
             }
 
+            // Tolerance (10 ULP) for target to coincide with a node. Since the absolute value of a node is at most the absolute value of
+            // the target plus the absolute difference between the two, a match is only possible if this difference is below matchBound
+            const ScalarType targetValue = static_cast< ScalarType >( targetIndependentVariableValue );
+            const ScalarType toleranceFactor =
+                    std::numeric_limits< ScalarType >::epsilon( ) * mathematical_constants::getFloatingInteger< ScalarType >( 10 );
+            const ScalarType matchBound = mathematical_constants::getFloatingInteger< ScalarType >( 10 ) * toleranceFactor *
+                    ( std::abs( targetValue ) + mathematical_constants::getFloatingInteger< ScalarType >( 1 ) );
+
             for( int i = 0; i < numberOfStages_; i++ )
             {
                 int j = i + lowerEntry - offsetEntries_;
-                ScalarType diff = static_cast< ScalarType >( targetIndependentVariableValue - independentValues_[ j ] );
+                ScalarType diff = getIndependentVariableDifference( targetIndependentVariableValue, independentValues_[ j ] );
 
                 // Check for exact match to avoid division by zero in barycentric formula.
                 // Using 10 ULP tolerance to catch:
                 // - Bitwise identical values
                 // - Values differing due to float/double/long double conversions
                 // - Values with small differences due to cross-platform rounding (Mac Silicon vs x86)
-                ScalarType gridValue = static_cast< ScalarType >( independentValues_[ j ] );
-                ScalarType targetValue = static_cast< ScalarType >( targetIndependentVariableValue );
+                // The tolerance is only computed if the match is possible at all (see matchBound)
+                bool isMatch = false;
+                if( std::abs( diff ) <= matchBound )
+                {
+                    ScalarType gridValue = static_cast< ScalarType >( independentValues_[ j ] );
 
-                // Compute relative tolerance based on the larger magnitude (symmetric comparison)
-                ScalarType largest = std::max( std::abs( gridValue ), std::abs( targetValue ) );
-                ScalarType relativeTolerance = largest * std::numeric_limits< ScalarType >::epsilon( ) *
-                        mathematical_constants::getFloatingInteger< ScalarType >( 10 );
+                    // Compute relative tolerance based on the larger magnitude (symmetric comparison)
+                    ScalarType largest = std::max( std::abs( gridValue ), std::abs( targetValue ) );
+                    ScalarType relativeTolerance = largest * std::numeric_limits< ScalarType >::epsilon( ) *
+                            mathematical_constants::getFloatingInteger< ScalarType >( 10 );
 
-                // Provide minimum absolute tolerance for near-zero grid points
-                // This handles cases where both gridValue and targetValue are close to zero
-                ScalarType absoluteTolerance =
-                        std::numeric_limits< ScalarType >::epsilon( ) * mathematical_constants::getFloatingInteger< ScalarType >( 10 );
+                    // Provide minimum absolute tolerance for near-zero grid points
+                    // This handles cases where both gridValue and targetValue are close to zero
+                    ScalarType tolerance = std::max( relativeTolerance, toleranceFactor );
+                    isMatch = ( std::abs( diff ) <= tolerance );
+                }
 
-                ScalarType tolerance = std::max( relativeTolerance, absoluteTolerance );
-
-                if( std::abs( diff ) <= tolerance )
+                if( isMatch )
                 {
                     // Target coincides with grid point within tolerance: return exact tabulated value
                     // This avoids division by zero and potential numerical issues in barycentric formula
@@ -439,7 +472,8 @@ private:
                                     ( dependentValues_[ otherEntry ] - dependentValues_[ j ] ) *
                                             ( denominators[ lowerEntry ][ i ] /
                                               ( denominators[ lowerEntry ][ k ] *
-                                                static_cast< ScalarType >( independentValues_[ j ] - independentValues_[ otherEntry ] ) ) );
+                                                getIndependentVariableDifference( independentValues_[ j ],
+                                                                                  independentValues_[ otherEntry ] ) ) );
                         }
                     }
                     return nodeDerivative;
