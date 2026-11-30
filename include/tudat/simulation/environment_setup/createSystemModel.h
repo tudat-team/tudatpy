@@ -97,8 +97,8 @@ public:
     FrameFixedBodyPanelGeometrySettings( const Eigen::Vector3d& surfaceNormal,
                                          const double area,
                                          const std::string& frameOrientation = "" ):
-        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal.normalized( ) ), area_( area ),
-        geometry3dLoaded_( false )
+        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal.normalized( ) ),
+        positionVector_( Eigen::Vector3d::Constant( TUDAT_NAN ) ), area_( area ), panelTemperature_( 273.0 ), geometry3dLoaded_( false )
     {}
 
     // added constructor for triangle
@@ -451,12 +451,12 @@ inline std::shared_ptr< FullPanelledBodySettings > bodyWingPanelledGeometry( con
 {
     std::vector< std::shared_ptr< BodyPanelGeometrySettings > > panelGeometrySettingsList =
             std::vector< std::shared_ptr< BodyPanelGeometrySettings > >(
-                    { frameFixedPanelGeometry( Eigen::Vector3d::UnitX( ), Eigen::Vector3d::UnitX( ) * height / 2, width * height ),
-                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitX( ), -Eigen::Vector3d::UnitX( ) * height / 2, width * height ),
+                    { frameFixedPanelGeometry( Eigen::Vector3d::UnitX( ), Eigen::Vector3d::UnitX( ) * length / 2, width * height ),
+                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitX( ), -Eigen::Vector3d::UnitX( ) * length / 2, width * height ),
                       frameFixedPanelGeometry( Eigen::Vector3d::UnitY( ), Eigen::Vector3d::UnitY( ) * width / 2, length * height ),
                       frameFixedPanelGeometry( -Eigen::Vector3d::UnitY( ), -Eigen::Vector3d::UnitY( ) * width / 2, length * height ),
-                      frameFixedPanelGeometry( Eigen::Vector3d::UnitZ( ), Eigen::Vector3d::UnitZ( ) * length / 2, length * width ),
-                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitZ( ), Eigen::Vector3d::UnitZ( ) * length / 2, length * width ),
+                      frameFixedPanelGeometry( Eigen::Vector3d::UnitZ( ), Eigen::Vector3d::UnitZ( ) * height / 2, length * width ),
+                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitZ( ), -Eigen::Vector3d::UnitZ( ) * height / 2, length * width ),
                       bodyTrackingPanelGeometry(
                               "Sun", true, [ = ]( ) { return -Eigen::Vector3d::UnitY( ) * width / 2; }, totalSolarArrayArea ),
                       bodyTrackingPanelGeometry(
