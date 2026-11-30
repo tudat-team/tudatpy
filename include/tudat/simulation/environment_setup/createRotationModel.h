@@ -245,8 +245,6 @@ private:
     double rotationRate_;
 };
 
-// #ifdef TUDAT_BUILD_WITH_SOFA_INTERFACE
-
 // Struct that holds settings for EOP short-period variation
 struct EopCorrectionSettings {
     // Constructor
@@ -442,7 +440,6 @@ private:
 
     std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings_;
 };
-// #endif
 
 // RotationModelSettings derived class for defining settings of a synchronous rotational ephemeris (body-fixed x-axis always
 // pointing to central body; z-axis along r x v (with r and v the position and velocity w.r.t. central body)
@@ -1202,6 +1199,32 @@ inline std::shared_ptr< IauRotationModelSettings > iauRotationModelSettings(
                                                          referenceEpochJ2000,
                                                          anglesBaseFrame );
 }
+
+// Original function - uses default values for all parameters
+std::shared_ptr< RotationModelSettings > getHighAccuracyMarsRotationModel( const std::string& baseFrameOrientation = "J2000",
+                                                                           const std::string& targetFrameOrientation = "Mars_Fixed" );
+
+// New overload - allows customizing the basic angles
+std::shared_ptr< RotationModelSettings > getHighAccuracyMarsRotationModel( const std::string& baseFrameOrientation,
+                                                                           const std::string& targetFrameOrientation,
+                                                                           const double angleN,
+                                                                           const double angleJ,
+                                                                           const double anglePsiAtEpoch,
+                                                                           const double anglePsiRateAtEpoch );
+
+// New fully customizable overload - allows customizing all parameters
+std::shared_ptr< RotationModelSettings > getHighAccuracyMarsRotationModel(
+        const std::string& baseFrameOrientation,
+        const std::string& targetFrameOrientation,
+        const double angleN,
+        const double angleJ,
+        const double anglePsiAtEpoch,
+        const double anglePsiRateAtEpoch,
+        const std::map< double, std::pair< double, double > >& nutationCorrectionSettings,
+        const std::vector< std::map< double, std::pair< double, double > > >& meanMotionTimeDependentPhaseNutationCorrections,
+        const std::map< double, std::pair< double, double > >& rotationRateCorrections,
+        const std::map< double, std::pair< double, double > >& xPolarMotionCoefficients,
+        const std::map< double, std::pair< double, double > >& yPolarMotionCoefficients );
 
 }  // namespace simulation_setup
 
