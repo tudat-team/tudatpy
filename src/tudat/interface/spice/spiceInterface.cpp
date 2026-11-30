@@ -846,6 +846,11 @@ void ensureSpiceErrorHandling( )
     }( );
 }
 
+void disableSpiceTraceback( )
+{
+    trcoff_c( );
+}
+
 void handleSpiceException( )
 {
     // error message lengths are defined in cspice/SpiceErr.h

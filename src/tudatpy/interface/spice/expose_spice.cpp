@@ -818,6 +818,27 @@ void expose_spice( py::module& m )
 
      )doc" );
 
+    m.def( "disable_traceback",
+           &tudat::spice_interface::disableSpiceTraceback,
+           R"doc(
+
+ Disable the Spice traceback for the remainder of the process.
+
+ Every Spice routine registers its name on entry and exit, so that the chain of calls can be reported when an error
+ occurs. Disabling this reduces the cost of each Spice call (e.g. ephemeris and rotation evaluations during a
+ propagation), without changing any results. Spice error messages are still provided, but the errors raised by
+ TudatPy no longer contain the Spice call chain. Spice does not allow the traceback to be enabled again within the
+ same process, so this function is best called once at the start of a script. Wrapper for the `trcoff_c`_ function.
+
+ .. _`trcoff_c`: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/trcoff_c.html
+
+ Returns
+ -------
+ None
+     None
+
+     )doc" );
+
     m.def( "continue_after_errors",
            &tudat::spice_interface::toggleErrorReturn,
            R"doc(
