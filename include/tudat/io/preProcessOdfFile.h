@@ -665,6 +665,13 @@ private:
     void registerMissingRampTable( std::shared_ptr< input_output::OdfDataBlock > rawDataBlock,
                                    const std::pair< std::string, std::string >& rampTableId )
     {
+        if( rampTableId.second == "Ku-band" && !kuBandWarningPrinted_ )
+        {
+            kuBandWarningPrinted_ = true;
+            std::cerr << "Warning: ODF observations with a Ku-band uplink found. Ku-band uplink ramps are not supported, "
+                      << "ignoring all observations with a Ku-band uplink." << std::endl;
+        }
+
         bool stationHasRampTables = false;
         for( auto const& [ existingRampTableId, rampTable ] : rampTables_ )
         {
@@ -947,9 +954,12 @@ private:
      * Extracts and merges the ramp data from the provided ODF files, creating one frequency
      * interpolator object per ground station and uplink frequency band. Since the ODF ramp blocks do not
      * provide the uplink band, it is determined from the (sky-level) ramp frequency. Ramps with a frequency
-     * outside the DSN uplink allocations are ignored. Gaps in the ramps of a band (e.g. between files, or while the
-     * station transmits in another band) are not filled here: they are detected by the frequency interpolator that is
-     * created from the ramp table.
+     * outside the DSN uplink allocations are ignored (this includes Ku-band ramps, which are not supported).
+     * Gaps in the ramps of a band are handled differently depending on where they occur:
+     *  - Gaps between consecutive files (per band) are filled with a connection ramp with NaN start frequency and ramp
+     *    rate, so the transmitted frequency evaluates to NaN in such a gap, without a warning.
+     *  - Gaps within a file (e.g. while the station transmits in another band) are not filled here: they are detected by
+     *    the frequency interpolator that is created from the ramp table, according to its gap handling.
      *
      * @param rawOdfDataVector Vector of raw ODF data objects.
      */
@@ -1089,6 +1099,9 @@ private:
 
     // Ramp frequencies outside the DSN uplink allocations, per ground station
     std::map< std::string, std::vector< double > > unrecognizedRampFrequencies_;
+
+    // Whether the warning that Ku-band uplinks are not supported has been printed
+    bool kuBandWarningPrinted_ = false;
 
     // Ignored data: either because processing of the data type has not been implemented or because
     // the required data to simulate the corresponding observable is not available in the ODF files

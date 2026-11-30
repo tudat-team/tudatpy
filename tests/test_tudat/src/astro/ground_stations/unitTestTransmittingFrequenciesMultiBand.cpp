@@ -65,7 +65,7 @@ const double mergedXBandFrequencyInSecondTable =
 
 const double frequencyTolerance = 1.0E-14;
 
-BOOST_AUTO_TEST_CASE( testLegacySingleFrequencyInterpolator )
+BOOST_AUTO_TEST_CASE( testBandIndependentFrequencyInterpolator )
 {
     using namespace tudat::basic_astrodynamics;
     std::shared_ptr< PiecewiseLinearFrequencyInterpolator > xBandInterpolator = createRampTable( 0.0, xBandStartFrequency, xBandRampRate );

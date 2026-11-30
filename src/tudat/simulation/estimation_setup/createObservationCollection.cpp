@@ -615,8 +615,13 @@ void setFrequencySupplementaryDataInBodies(
         {
             continue;
         }
+        if( referencePointName != "" && bodies.at( bodyName )->getGroundStationMap( ).count( referencePointName ) == 0 )
+        {
+            throw std::runtime_error( "Error when setting ramped frequency supplementary data in body " + bodyName + ", ground station " +
+                                      referencePointName + " was not found." );
+        }
 
-        // Group frequency data per frequency band (entries without band are band-independent)
+        // Group frequency data per frequency band
         std::map< std::string, std::vector< std::shared_ptr< data::FrequencySupplementaryData > > > frequencyDataPerBand;
         for( const auto& frequencyDataEntry : frequencyDataVector )
         {
@@ -628,11 +633,29 @@ void setFrequencySupplementaryDataInBodies(
             frequencyDataPerBand[ frequencyDataEntry->getFrequencyBand( ) ].push_back( frequencyDataEntry );
         }
 
-        for( auto const& [ frequencyBandName, frequencyDataEntries ] : frequencyDataPerBand )
+        // Band-specific and band-independent frequency data cannot be combined for a single transmitter
+        const bool hasBandIndependentData = frequencyDataPerBand.count( "" ) > 0;
+        if( hasBandIndependentData && frequencyDataPerBand.size( ) > 1 )
         {
-            std::optional< basic_astrodynamics::FrequencyBands > frequencyBand;
-            if( frequencyBandName != "" )
+            throw std::runtime_error( "Error when setting frequency supplementary data in body " + bodyName + ", reference point " +
+                                      referencePointName + ": frequency data with and without frequency band cannot be combined." );
+        }
+
+        // Create the full frequency calculator for this transmitter before modifying any body, so that the existing calculator
+        // is unchanged if an exception is thrown.
+        std::shared_ptr< ground_stations::StationFrequencyInterpolator > frequencyCalculatorToAdd;
+        if( hasBandIndependentData )
+        {
+            frequencyCalculatorToAdd = createFrequencyInterpolatorFromSupplementaryData(
+                    frequencyDataPerBand.at( "" ), bodyName, referencePointName, ground_stations::extrapolate_at_gaps );
+        }
+        else
+        {
+            std::map< basic_astrodynamics::FrequencyBands, std::shared_ptr< ground_stations::StationFrequencyInterpolator > >
+                    bandFrequencyInterpolators;
+            for( auto const& [ frequencyBandName, frequencyDataEntries ] : frequencyDataPerBand )
             {
+                basic_astrodynamics::FrequencyBands frequencyBand;
                 try
                 {
                     frequencyBand = basic_astrodynamics::getFrequencyBandFromString( frequencyBandName );
@@ -642,50 +665,49 @@ void setFrequencySupplementaryDataInBodies(
                     throw std::runtime_error( "Error when setting frequency supplementary data in body " + bodyName + ", reference point " +
                                               referencePointName + ": " + std::string( caughtException.what( ) ) );
                 }
-            }
 
-            // Band-specific frequency tables have gaps wherever the transmitter is not transmitting in that band (e.g. when
-            // it transmits in another band). Frequencies in such gaps are extrapolated from the previous ramp, and a warning is
-            // printed (once per frequency table) when a gap is encountered, since this indicates an observation without
-            // transmitted frequency in its band. An extrapolated frequency that is far off results in an outlier.
-            const ground_stations::FrequencyGapHandling gapHandling =
-                    frequencyBand.has_value( ) ? ground_stations::print_error_once_at_gaps : ground_stations::extrapolate_at_gaps;
-            std::shared_ptr< ground_stations::PiecewiseLinearFrequencyInterpolator > frequencyInterpolator =
-                    createFrequencyInterpolatorFromSupplementaryData( frequencyDataEntries, bodyName, referencePointName, gapHandling );
-            if( frequencyInterpolator == nullptr )
-            {
-                continue;
-            }
-
-            if( referencePointName != "" && bodies.at( bodyName )->getGroundStationMap( ).count( referencePointName ) == 0 )
-            {
-                throw std::runtime_error( "Error when setting ramped frequency supplementary data in body " + bodyName +
-                                          ", ground station " + referencePointName + " was not found." );
-            }
-
-            try
-            {
-                if( referencePointName != "" )
+                std::shared_ptr< ground_stations::PiecewiseLinearFrequencyInterpolator > frequencyInterpolator =
+                        createFrequencyInterpolatorFromSupplementaryData(
+                                frequencyDataEntries, bodyName, referencePointName, ground_stations::print_error_once_at_gaps );
+                if( frequencyInterpolator != nullptr )
                 {
-                    bodies.at( bodyName )
-                            ->getGroundStation( referencePointName )
-                            ->addTransmittingFrequencyCalculator( frequencyInterpolator, frequencyBand );
-                }
-                else
-                {
-                    if( bodies.at( bodyName )->getVehicleSystems( ) == nullptr )
-                    {
-                        bodies.at( bodyName )->setVehicleSystems( std::make_shared< system_models::VehicleSystems >( ) );
-                    }
-
-                    bodies.at( bodyName )->getVehicleSystems( )->addTransmittedFrequencyCalculator( frequencyInterpolator, frequencyBand );
+                    bandFrequencyInterpolators[ frequencyBand ] = frequencyInterpolator;
                 }
             }
-            catch( const std::runtime_error& caughtException )
+
+            if( !bandFrequencyInterpolators.empty( ) )
             {
-                throw std::runtime_error( "Error when setting frequency supplementary data in body " + bodyName + ", reference point " +
-                                          referencePointName + ": " + std::string( caughtException.what( ) ) );
+                frequencyCalculatorToAdd =
+                        std::make_shared< ground_stations::MultiBandFrequencyInterpolator >( bandFrequencyInterpolators );
             }
+        }
+
+        if( frequencyCalculatorToAdd == nullptr )
+        {
+            continue;
+        }
+
+        try
+        {
+            if( referencePointName != "" )
+            {
+                bodies.at( bodyName )
+                        ->getGroundStation( referencePointName )
+                        ->addTransmittingFrequencyCalculator( frequencyCalculatorToAdd );
+            }
+            else
+            {
+                if( bodies.at( bodyName )->getVehicleSystems( ) == nullptr )
+                {
+                    bodies.at( bodyName )->setVehicleSystems( std::make_shared< system_models::VehicleSystems >( ) );
+                }
+                bodies.at( bodyName )->getVehicleSystems( )->addTransmittedFrequencyCalculator( frequencyCalculatorToAdd );
+            }
+        }
+        catch( const std::runtime_error& caughtException )
+        {
+            throw std::runtime_error( "Error when setting frequency supplementary data in body " + bodyName + ", reference point " +
+                                      referencePointName + ": " + std::string( caughtException.what( ) ) );
         }
     }
 }

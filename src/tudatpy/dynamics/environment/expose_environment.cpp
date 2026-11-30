@@ -1769,7 +1769,7 @@ bool
                     to determine the frequency transmitted by an onboard station or system.
                     Parameters
                     ----------
-                    transmitted_frequency_calculator : StationFrequencyInterpolator
+                    transmitted_frequency_calculator : TransmittingFrequencyCalculator
                         The frequency calculator object to be associated with the vehicle.
                     )doc" )
             .def( "add_transmitted_frequency_calculator",
@@ -1791,7 +1791,7 @@ bool
 
                     Parameters
                     ----------
-                    transmitted_frequency_calculator : StationFrequencyInterpolator
+                    transmitted_frequency_calculator : TransmittingFrequencyCalculator
                         The frequency calculator to add.
                     frequency_band : FrequencyBands, optional
                         Frequency band in which the calculator applies.
