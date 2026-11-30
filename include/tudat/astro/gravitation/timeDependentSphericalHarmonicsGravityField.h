@@ -110,6 +110,20 @@ public:
      */
     ~TimeDependentSphericalHarmonicsGravityField( ) {}
 
+    //! Function to reset the current cosine coefficients (overwritten by the nominal values and corrections at the next update)
+    void setCosineCoefficients( const Eigen::MatrixXd& cosineCoefficients ) override
+    {
+        SphericalHarmonicsGravityField::setCosineCoefficients( cosineCoefficients );
+        resetAllCoefficients_ = true;
+    }
+
+    //! Function to reset the current sine coefficients (overwritten by the nominal values and corrections at the next update)
+    void setSineCoefficients( const Eigen::MatrixXd& sineCoefficients ) override
+    {
+        SphericalHarmonicsGravityField::setSineCoefficients( sineCoefficients );
+        resetAllCoefficients_ = true;
+    }
+
     //! Update gravity field to current time.
     /*!
      *  Update gravity field coefficient corrections to current time. All correction functions are
@@ -134,6 +148,18 @@ public:
         {
             // Reset correction functions.
             correctionFunctions_ = gravityFieldVariationsSet_->getVariationFunctions( );
+
+            // Set block of coefficients that the corrections change (see update)
+            numberOfVariedDegrees_ = 0;
+            numberOfVariedOrders_ = 0;
+            for( auto variationObject : gravityFieldVariationsSet_->getVariationObjects( ) )
+            {
+                numberOfVariedDegrees_ =
+                        std::max( numberOfVariedDegrees_, variationObject->getMinimumDegree( ) + variationObject->getNumberOfDegrees( ) );
+                numberOfVariedOrders_ =
+                        std::max( numberOfVariedOrders_, variationObject->getMinimumOrder( ) + variationObject->getNumberOfOrders( ) );
+            }
+            resetAllCoefficients_ = true;
         }
     }
 
@@ -239,6 +265,7 @@ public:
     void setNominalCosineCoefficients( const Eigen::MatrixXd& nominalCosineCoefficients )
     {
         nominalCosineCoefficients_ = nominalCosineCoefficients;
+        resetAllCoefficients_ = true;
     }
 
     //! Set nominal (i.e. with zero variations) cosine coefficient of given degree and order.
@@ -253,6 +280,7 @@ public:
         if( degree >= 0 && degree < nominalCosineCoefficients_.rows( ) && order >= 0 && order < nominalCosineCoefficients_.cols( ) )
         {
             nominalCosineCoefficients_( degree, order ) = coefficient;
+            resetAllCoefficients_ = true;
         }
         else
         {
@@ -278,6 +306,7 @@ public:
     void setNominalSineCoefficients( const Eigen::MatrixXd& nominalSineCoefficients )
     {
         nominalSineCoefficients_ = nominalSineCoefficients;
+        resetAllCoefficients_ = true;
     }
 
     //! Set nominal (i.e. with zero variations) sine coefficient of given degree and order.
@@ -292,6 +321,7 @@ public:
         if( degree >= 0 && degree < nominalSineCoefficients_.rows( ) && order >= 0 && order < nominalSineCoefficients_.cols( ) )
         {
             nominalSineCoefficients_( degree, order ) = coefficient;
+            resetAllCoefficients_ = true;
         }
         else
         {
@@ -338,6 +368,19 @@ private:
      *  GravityFieldVariations object directly.
      */
     std::vector< std::function< void( const double, Eigen::MatrixXd&, Eigen::MatrixXd& ) > > correctionFunctions_;
+
+    //! Number of degrees (starting at 0) of the block of coefficients that is changed by the correctionFunctions_
+    int numberOfVariedDegrees_ = 0;
+
+    //! Number of orders (starting at 0) of the block of coefficients that is changed by the correctionFunctions_
+    int numberOfVariedOrders_ = 0;
+
+    //! Boolean denoting whether all current coefficients are to be reset to their nominal values at the next update
+    /*!
+     *  Boolean denoting whether all current coefficients are to be reset to their nominal values at the next update. If false,
+     *  only the block that is changed by the correctionFunctions_ is reset (all other coefficients are equal to the nominal ones).
+     */
+    bool resetAllCoefficients_ = true;
 
     //! Object containing all GravityFieldVariations objects and update settings.
     /*!
