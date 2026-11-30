@@ -143,6 +143,46 @@ Eigen::Vector6d getBodyCartesianStateAtEpoch( const std::string& targetBodyName,
     return unit_conversions::convertKilometersToMeters< Eigen::Vector6d >( cartesianStateVector );
 }
 
+//! Get Cartesian state of a body, as observed from another body, with both bodies identified by their NAIF ids
+Eigen::Vector6d getBodyCartesianStateFromNaifIdsAtEpoch( const int targetBodyId,
+                                                         const int observerBodyId,
+                                                         const std::string& referenceFrameName,
+                                                         const std::string& aberrationCorrections,
+                                                         const double ephemerisTime )
+{
+    ensureSpiceErrorHandling( );
+
+    if( !( ephemerisTime == ephemerisTime ) )
+    {
+        throw std::invalid_argument( "Error when retrieving Cartesian state from Spice, input time is " + std::to_string( ephemerisTime ) );
+    }
+    double stateAtEpoch[ 6 ];
+    double lightTime;
+    spkez_c( targetBodyId,
+             ephemerisTime,
+             referenceFrameName.c_str( ),
+             aberrationCorrections.c_str( ),
+             observerBodyId,
+             stateAtEpoch,
+             &lightTime );
+
+    Eigen::Vector6d cartesianStateVector;
+    if( !failed_c( ) )
+    {
+        for( unsigned int i = 0; i < 6; i++ )
+        {
+            cartesianStateVector( i ) = stateAtEpoch[ i ];
+        }
+    }
+    else
+    {
+        handleSpiceException( );
+    }
+
+    // Convert from km(/s) to m(/s).
+    return unit_conversions::convertKilometersToMeters< Eigen::Vector6d >( cartesianStateVector );
+}
+
 //! Get Cartesian position of a body, as observed from another body.
 Eigen::Vector3d getBodyCartesianPositionAtEpoch( const std::string& targetBodyName,
                                                  const std::string& observerBodyName,

@@ -65,6 +65,20 @@ SpiceEphemeris::SpiceEphemeris( const std::string& targetBodyName,
     {
         aberrationCorrections_.append( " +S" );
     }
+
+    // Retrieve NAIF ids (with the same name conversion as in spice_interface::getBodyCartesianStateAtEpoch)
+    spice_interface::ensureSpiceErrorHandling( );
+    SpiceInt targetBodyNaifId, observerBodyNaifId;
+    SpiceBoolean isTargetIdFound, isObserverIdFound;
+    bods2c_c( spice_interface::getCorrectedTargetBodyName( targetBodyName_ ).c_str( ), &targetBodyNaifId, &isTargetIdFound );
+    bods2c_c( spice_interface::getCorrectedTargetBodyName( referenceFrameOrigin_ ).c_str( ), &observerBodyNaifId, &isObserverIdFound );
+    if( failed_c( ) )
+    {
+        spice_interface::handleSpiceException( );
+    }
+    useNaifIds_ = isTargetIdFound && isObserverIdFound;
+    targetBodyNaifId_ = static_cast< int >( targetBodyNaifId );
+    observerBodyNaifId_ = static_cast< int >( observerBodyNaifId );
 }
 
 //! Get Cartesian state from ephemeris.
@@ -79,13 +93,22 @@ Eigen::Vector6d SpiceEphemeris::getCartesianState( const double secondsSinceEpoc
     const double ephemerisTime = secondsSinceEpoch;
 
     // Retrieve Cartesian state from spice.
-    const Eigen::Vector6d cartesianStateAtEpoch = spice_interface::getBodyCartesianStateAtEpoch( targetBodyName_,
-                                                                                                 referenceFrameOrigin_,
-                                                                                                 referenceFrameOrientation_,
-                                                                                                 aberrationCorrections_,
-                                                                                                 ephemerisTime + referenceDayOffSet_ );
-
-    return cartesianStateAtEpoch;
+    if( useNaifIds_ )
+    {
+        return spice_interface::getBodyCartesianStateFromNaifIdsAtEpoch( targetBodyNaifId_,
+                                                                         observerBodyNaifId_,
+                                                                         referenceFrameOrientation_,
+                                                                         aberrationCorrections_,
+                                                                         ephemerisTime + referenceDayOffSet_ );
+    }
+    else
+    {
+        return spice_interface::getBodyCartesianStateAtEpoch( targetBodyName_,
+                                                              referenceFrameOrigin_,
+                                                              referenceFrameOrientation_,
+                                                              aberrationCorrections_,
+                                                              ephemerisTime + referenceDayOffSet_ );
+    }
 }
 
 }  // namespace ephemerides
