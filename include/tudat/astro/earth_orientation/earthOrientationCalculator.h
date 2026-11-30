@@ -12,6 +12,9 @@
 #ifndef TUDAT_EARTHORIENTATIONCALCULATOR_H
 #define TUDAT_EARTHORIENTATIONCALCULATOR_H
 
+#include <array>
+#include <type_traits>
+
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
@@ -235,6 +238,37 @@ public:
             const TimeType timeValue,
             basic_astrodynamics::TimeScales timeScale = basic_astrodynamics::tt_scale )
     {
+        // The angles depend on the input time only, and the same times are typically requested repeatedly (e.g. for the rotation
+        // matrix and its numerical derivative, and for coinciding integrator stages), so recently computed values are reused.
+        if constexpr( std::is_same_v< TimeType, double > || std::is_same_v< TimeType, Time > )
+        {
+            RecentAngles< TimeType >& recentAngles = getRecentAngles< TimeType >( );
+            for( int i = 0; i < recentAngles.numberOfEntries; i++ )
+            {
+                if( recentAngles.times[ i ] == timeValue && recentAngles.timeScales[ i ] == timeScale )
+                {
+                    return recentAngles.anglesAndUt1[ i ];
+                }
+            }
+            const int entry = recentAngles.nextEntry;
+            recentAngles.times[ entry ] = timeValue;
+            recentAngles.timeScales[ entry ] = timeScale;
+            recentAngles.anglesAndUt1[ entry ] = computeRotationAnglesFromItrsToGcrs( timeValue, timeScale );
+            recentAngles.nextEntry = ( entry + 1 ) % numberOfRecentAngles;
+            recentAngles.numberOfEntries = std::min( recentAngles.numberOfEntries + 1, numberOfRecentAngles );
+            return recentAngles.anglesAndUt1[ entry ];
+        }
+        else
+        {
+            return computeRotationAnglesFromItrsToGcrs( timeValue, timeScale );
+        }
+    }
+
+    //! Calculate rotation angles from ITRS to GCRS at given time value, without reusing recent values
+    template< typename TimeType >
+    std::pair< Eigen::Vector5d, TimeType > computeRotationAnglesFromItrsToGcrs( const TimeType timeValue,
+                                                                                basic_astrodynamics::TimeScales timeScale )
+    {
         // Compute required time values
         TimeType terrestrialTime = terrestrialTimeScaleConverter_->getCurrentTime< TimeType >(
                 timeScale, basic_astrodynamics::tt_scale, timeValue, Eigen::Vector3d::Zero( ) );
@@ -323,6 +357,39 @@ private:
      *  Pointer to object to convert between different time scales.
      */
     std::shared_ptr< TerrestrialTimeScaleConverter > terrestrialTimeScaleConverter_;
+
+    //! Number of recently computed values that are stored for reuse by getRotationAnglesFromItrsToGcrs
+    static constexpr int numberOfRecentAngles = 64;
+
+    //! Recently computed values of getRotationAnglesFromItrsToGcrs (ring buffer)
+    template< typename TimeType >
+    struct RecentAngles {
+        std::array< TimeType, numberOfRecentAngles > times;
+        std::array< basic_astrodynamics::TimeScales, numberOfRecentAngles > timeScales;
+        std::array< std::pair< Eigen::Vector5d, TimeType >, numberOfRecentAngles > anglesAndUt1;
+        int numberOfEntries = 0;
+        int nextEntry = 0;
+    };
+
+    //! Function to retrieve the recently computed values for the given time type
+    template< typename TimeType >
+    RecentAngles< TimeType >& getRecentAngles( )
+    {
+        if constexpr( std::is_same_v< TimeType, double > )
+        {
+            return recentAnglesDouble_;
+        }
+        else
+        {
+            return recentAnglesTime_;
+        }
+    }
+
+    //! Recently computed values, with double time input
+    RecentAngles< double > recentAnglesDouble_;
+
+    //! Recently computed values, with Time input
+    RecentAngles< Time > recentAnglesTime_;
 };
 
 //! Function to create an EarthOrientationAnglesCalculator object, with default settings
