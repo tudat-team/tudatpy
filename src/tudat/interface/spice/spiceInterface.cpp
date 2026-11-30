@@ -158,13 +158,21 @@ Eigen::Vector6d getBodyCartesianStateFromNaifIdsAtEpoch( const int targetBodyId,
     }
     double stateAtEpoch[ 6 ];
     double lightTime;
-    spkez_c( targetBodyId,
-             ephemerisTime,
-             referenceFrameName.c_str( ),
-             aberrationCorrections.c_str( ),
-             observerBodyId,
-             stateAtEpoch,
-             &lightTime );
+    if( aberrationCorrections == "NONE" )
+    {
+        // Geometric state, as computed by spkez_c for this case, without parsing the aberration corrections
+        spkgeo_c( targetBodyId, ephemerisTime, referenceFrameName.c_str( ), observerBodyId, stateAtEpoch, &lightTime );
+    }
+    else
+    {
+        spkez_c( targetBodyId,
+                 ephemerisTime,
+                 referenceFrameName.c_str( ),
+                 aberrationCorrections.c_str( ),
+                 observerBodyId,
+                 stateAtEpoch,
+                 &lightTime );
+    }
 
     Eigen::Vector6d cartesianStateVector;
     if( !failed_c( ) )
