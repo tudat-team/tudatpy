@@ -107,40 +107,28 @@ Eigen::Vector6d getBodyCartesianStateAtEpoch( const std::string& targetBodyName,
 {
     ensureSpiceErrorHandling( );
 
-    if( !( ephemerisTime == ephemerisTime ) )
-    {
-        throw std::invalid_argument( "Error when retrieving Cartesian state from Spice, input time is " + std::to_string( ephemerisTime ) );
-    }
-    // Declare variables for cartesian state and light-time to be determined by Spice.
-    double stateAtEpoch[ 6 ];
-    double lightTime;
-
-    // Call Spice function to calculate state and light-time.
-    spkezr_c( getCorrectedTargetBodyName( targetBodyName ).c_str( ),
-              ephemerisTime,
-              referenceFrameName.c_str( ),
-              aberrationCorrections.c_str( ),
-              getCorrectedTargetBodyName( observerBodyName ).c_str( ),
-              stateAtEpoch,
-              &lightTime );
-
-    // Put result in Eigen Vector.
-    Eigen::Vector6d cartesianStateVector;
-    if( !failed_c( ) )
-    {
-        for( unsigned int i = 0; i < 6; i++ )
-        {
-            cartesianStateVector( i ) = stateAtEpoch[ i ];
-        }
-    }
-    else
+    // Convert the body names to NAIF ids (as done by spkezr_c), and compute the state from these
+    SpiceInt targetBodyId, observerBodyId;
+    SpiceBoolean isTargetIdFound, isObserverIdFound;
+    bods2c_c( getCorrectedTargetBodyName( targetBodyName ).c_str( ), &targetBodyId, &isTargetIdFound );
+    bods2c_c( getCorrectedTargetBodyName( observerBodyName ).c_str( ), &observerBodyId, &isObserverIdFound );
+    if( failed_c( ) )
     {
         handleSpiceException( );
-        // cartesianStateVector.setConstant( 1.0E12 );
     }
-
-    // Convert from km(/s) to m(/s).
-    return unit_conversions::convertKilometersToMeters< Eigen::Vector6d >( cartesianStateVector );
+    if( !isTargetIdFound || !isObserverIdFound )
+    {
+        const std::string bodyName = isTargetIdFound ? observerBodyName : targetBodyName;
+        exceptions::throwSpiceException( "SPICE(IDCODENOTFOUND)",
+                                         "An ID code could not be found for the given body name.",
+                                         "The body name '" + bodyName + "' could not be translated to a NAIF ID code.",
+                                         "" );
+    }
+    return getBodyCartesianStateFromNaifIdsAtEpoch( static_cast< int >( targetBodyId ),
+                                                    static_cast< int >( observerBodyId ),
+                                                    referenceFrameName,
+                                                    aberrationCorrections,
+                                                    ephemerisTime );
 }
 
 //! Get Cartesian state of a body, as observed from another body, with both bodies identified by their NAIF ids
