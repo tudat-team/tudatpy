@@ -102,7 +102,9 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createGcrsToItrsRotationMode
         derivativeEarthOrientationCalculator = std::make_shared< earth_orientation::EarthOrientationAnglesCalculator >(
                 polarMotionCalculator,
                 std::make_shared< earth_orientation::PrecessionNutationCalculator >(
-                        gcrsToItrsRotationSettings->getNutationTheoryForRotationDerivative( ), cipInGcrsCorrectionInterpolator ),
+                        gcrsToItrsRotationSettings->getNutationTheoryForRotationDerivative( ),
+                        cipInGcrsCorrectionInterpolator,
+                        gcrsToItrsRotationSettings->getCioInterpolatorSettings( ) ),
                 terrestrialTimeScaleConverter );
     }
     return std::make_shared< ephemerides::GcrsToItrsRotationModel >( earthOrientationCalculator,
