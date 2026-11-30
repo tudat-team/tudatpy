@@ -250,10 +250,12 @@ public:
                     return recentAngles.anglesAndUt1[ i ];
                 }
             }
+            // Compute before storing, so that an exception leaves the stored values consistent
+            const std::pair< Eigen::Vector5d, TimeType > anglesAndUt1 = computeRotationAnglesFromItrsToGcrs( timeValue, timeScale );
             const int entry = recentAngles.nextEntry;
             recentAngles.times[ entry ] = timeValue;
             recentAngles.timeScales[ entry ] = timeScale;
-            recentAngles.anglesAndUt1[ entry ] = computeRotationAnglesFromItrsToGcrs( timeValue, timeScale );
+            recentAngles.anglesAndUt1[ entry ] = anglesAndUt1;
             recentAngles.nextEntry = ( entry + 1 ) % numberOfRecentAngles;
             recentAngles.numberOfEntries = std::min( recentAngles.numberOfEntries + 1, numberOfRecentAngles );
             return recentAngles.anglesAndUt1[ entry ];
