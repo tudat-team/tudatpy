@@ -68,10 +68,11 @@ public:
      *  precession-nutation, polar motion and UT1 rates in getDerivativeOfRotationToBaseFrameFromExtendedTime are computed (nullptr:
      *  anglesCalculator is used). Using a different precession-nutation theory here makes the derivative inconsistent with the rotation.
      */
-    GcrsToItrsRotationModel( const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > anglesCalculator,
-                             const basic_astrodynamics::TimeScales inputTimeScale = basic_astrodynamics::tdb_scale,
-                             const std::string& baseFrame = "GCRS",
-                             const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > derivativeAnglesCalculator = nullptr ):
+    GcrsToItrsRotationModel(
+            const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > anglesCalculator,
+            const basic_astrodynamics::TimeScales inputTimeScale = basic_astrodynamics::tdb_scale,
+            const std::string& baseFrame = "GCRS",
+            const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > derivativeAnglesCalculator = nullptr ):
         RotationalEphemeris( baseFrame, "ITRS" ), anglesCalculator_( anglesCalculator ),
         derivativeAnglesCalculator_( derivativeAnglesCalculator != nullptr ? derivativeAnglesCalculator : anglesCalculator ),
         inputTimeScale_( inputTimeScale ), frameBias_( Eigen::Matrix3d::Identity( ) )
@@ -173,10 +174,10 @@ public:
         // Compute angles and UT1 at, before and after current time
         std::pair< Eigen::Vector5d, Time > currentAngles =
                 anglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >( ephemerisTime, inputTimeScale_ );
-        std::pair< Eigen::Vector5d, Time > previousAngles =
-                derivativeAnglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >( ephemerisTime - derivativeTimeStep_, inputTimeScale_ );
-        std::pair< Eigen::Vector5d, Time > nextAngles =
-                derivativeAnglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >( ephemerisTime + derivativeTimeStep_, inputTimeScale_ );
+        std::pair< Eigen::Vector5d, Time > previousAngles = derivativeAnglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >(
+                ephemerisTime - derivativeTimeStep_, inputTimeScale_ );
+        std::pair< Eigen::Vector5d, Time > nextAngles = derivativeAnglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >(
+                ephemerisTime + derivativeTimeStep_, inputTimeScale_ );
 
         auto getRotationFromCirsToGcrs = []( const Eigen::Vector5d& angles ) {
             return calculateRotationFromCirsToGcrs( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).toRotationMatrix( );

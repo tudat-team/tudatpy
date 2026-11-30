@@ -363,8 +363,8 @@ BOOST_AUTO_TEST_CASE( test_ItrsToGcrsRotationDerivativeWithOverriddenPrecessionN
 {
     std::shared_ptr< RotationalEphemeris > defaultRotationModel =
             createRotationModel( gcrsToItrsRotationModelSettings( iau_2006, "GCRS" ), "Earth" );
-    std::shared_ptr< RotationalEphemeris > overriddenRotationModel = createRotationModel(
-            gcrsToItrsRotationModelSettings( iau_2006, "GCRS", nullptr, nullptr, nullptr, iau_2000_b ), "Earth" );
+    std::shared_ptr< RotationalEphemeris > overriddenRotationModel =
+            createRotationModel( gcrsToItrsRotationModelSettings( iau_2006, "GCRS", nullptr, nullptr, nullptr, iau_2000_b ), "Earth" );
 
     double maximumDerivativeDifference = 0.0, maximumVelocityDifference = 0.0;
     for( double initialTime : { 0.0, 1.0E7, 1.0E8, 4.0E8, 7.0E8 } )

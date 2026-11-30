@@ -443,9 +443,7 @@ void expose_rotation_model_setup( py::module& m )
            py::arg_v( "short_term_eop_interpolation_settings",
                       std::shared_ptr< tudat::interpolators::InterpolatorGenerationSettings< double > >( ),
                       "None" ),
-           py::arg_v( "precession_nutation_theory_override_for_rotation_derivative",
-                      std::optional< tba::IAUConventions >( ),
-                      "None" ),
+           py::arg_v( "precession_nutation_theory_override_for_rotation_derivative", std::optional< tba::IAUConventions >( ), "None" ),
            R"doc(
 
  Function for creating high-accuracy Earth rotation model settings.
