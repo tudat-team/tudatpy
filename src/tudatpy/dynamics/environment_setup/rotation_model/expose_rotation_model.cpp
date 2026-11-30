@@ -536,13 +536,10 @@ void expose_rotation_model_setup( py::module& m )
      :math:`\Delta\left(UT1 - UTC\right)_{\text{IERS}}`. The same settings are used for both. If ``None``, these are computed
      directly at each epoch.
  precession_nutation_theory_override_for_rotation_derivative : IAUConventions, default = None
-     Precession-nutation theory used only for the precession-nutation rates in the time derivative of the rotation matrix (which
-     uses a central difference of the angles at :math:`t\pm 30` s; the Earth rotation angle rate, polar motion and UT1 rates are
-     not affected). If ``None``, ``precession_nutation_theory`` is used. Setting ``iau_2000_b`` (with ``iau_2006`` as
-     ``precession_nutation_theory``) makes the derivative (e.g. the velocity of ground stations and of the co-rotating atmosphere)
-     considerably cheaper to compute, but inconsistent with the rotation itself by design: for epochs between 2000 and 2022, the
-     derivative then differs by up to 1.2E-14 /s per element, i.e. up to 8E-8 m/s in the velocity of a ground station (about
-     0.005 mHz in two-way X-band Doppler).
+     Precession-nutation theory used only for the precession-nutation rates, which are used to compute the time derivative of the rotation matrix (which
+     uses a central difference of the angles at :math:`t\pm 30` s). If ``None``, ``precession_nutation_theory`` is used. The setting is provided
+     since the high-fidelity ``iau_2006`` option is computationally expensive and, although necessary for the precession-nutation angles,
+     using a lower-fidelity model (such as ``iau_2000_b``) for precession-nutation angle rates is acceptable for most applications (inducing a station velocity error of up to only about 5e-7 m/s in our tests).
 
  Returns
  -------
