@@ -8,5 +8,6 @@ from __future__ import annotations
 
 from .base import Category, NSDBReader
 from .neptune import NeptuneNSDB
+from .uranus import UranusNSDB
 
-__all__ = ["Category", "NSDBReader", "NeptuneNSDB"]
+__all__ = ["Category", "NSDBReader", "NeptuneNSDB", "UranusNSDB"]

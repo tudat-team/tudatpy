@@ -54,6 +54,16 @@ COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     (re.compile(r"right ascension.*declination"), CoordinateKind.RA_DEC),
     (re.compile(r"^differential\b"), CoordinateKind.RA_DEC),
     (re.compile(r"delta\s*\(\s*alpha"), CoordinateKind.RA_DEC),
+    # "differences in rigth ascension and declination" (sic), and
+    # "Delta(R.A.), Delta(Declination)".
+    (re.compile(r"difference.*ascension"), CoordinateKind.RA_DEC),
+    (re.compile(r"delta\s*\(\s*r\.?\s*a\.?"), CoordinateKind.RA_DEC),
+    # "Pos. angle, distance".
+    (re.compile(r"^pos\.?\s*angle.*(distance|separation)"), CoordinateKind.POSITION_ANGLE_SEPARATION),
+    # "X, Y (pos angle, separation)".
+    (re.compile(r"^x\s*,\s*y.*pos"), CoordinateKind.POSITION_ANGLE_SEPARATION),
+    # "D(R.A.), D(Decl.)".
+    (re.compile(r"^d\s*\(\s*r\.?\s*a\.?"), CoordinateKind.RA_DEC),
     (re.compile(r"^x\s*,\s*y\b"), CoordinateKind.CARTESIAN_XY),
     (
         re.compile(r"(separation|distance).*position angle"),
@@ -81,6 +91,9 @@ REFERENCE_FRAMES: tuple[tuple[re.Pattern[str], ReferenceFrame], ...] = (
     (re.compile(r"astrometric"), ReferenceFrame.ASTROMETRIC),
     (re.compile(r"apparent"), ReferenceFrame.APPARENT),
     (re.compile(r"bcrs|barycentric"), ReferenceFrame.BCRS),
+    # "FK4" names the precession system, not the kind of direction: an FK4
+    # position is still an astrometric one, and the equinox carries the system.
+    (re.compile(r"fk4|fk5|icrs|icrf"), ReferenceFrame.ASTROMETRIC),
 )
 
 #: Receptor pattern to type.
@@ -179,11 +192,25 @@ def receptor(value: object) -> ReceptorType:
 
 
 def angular_unit(phrase: str) -> float:
-    """Radians per unit for an angular unit phrase."""
+    """Radians per unit for an angular unit phrase.
+
+    A right-ascension column is in hours of time unless it says otherwise, and a
+    declination column in degrees: the descriptors write "Hour of right
+    ascension", "Right ascension (alpha), hours" and "Degrees of declination"
+    without ever naming a unit in a form the table below carries.
+    """
     text = re.sub(r"\s+", " ", phrase.strip().lower())
     for name, scale in ANGULAR_UNITS:
         if name in text:
             return scale
+    # "delta of right ascension (s)" is a difference in seconds of time, not an
+    # absolute right ascension in hours.
+    if re.search(r"\(\s*s\s*\)", text):
+        return SECONDS_OF_TIME_TO_RADIANS
+    if "right ascension" in text or "alpha" in text:
+        return SECONDS_OF_TIME_TO_RADIANS * 3600.0
+    if "declination" in text or "delta" in text:
+        return np.pi / 180.0
     raise ValueError(f"Unrecognised angular unit {phrase!r}.")
 
 
@@ -214,6 +241,11 @@ def time_scale(phrase: object) -> str:
         return "ut1"
     # Local mean times named after a place, e.g. "T.m.de Nice", "M.Z.Strasb".
     if text.startswith(("t m", "m z", "tm", "mz")):
+        return "ut1"
+    # Sidereal time, including the corpus's "sideral" and "sideric" spellings.
+    # The ported resolver treats it as local mean solar time, which is far below
+    # the historical measurement noise.
+    if "sider" in text:
         return "ut1"
     raise ValueError(f"Unrecognised time scale {phrase!r}.")
 

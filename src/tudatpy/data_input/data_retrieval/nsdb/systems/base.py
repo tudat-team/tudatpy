@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..cache import CacheMode, CachePolicy, NSDBCache
+from ..corrections.preprocessing import observatories as _observatories
 from ..dataset import NSDBCollection, NSDBDataset
 from ..downloader import NSDBDownloader
 from ..summary import DatasetSummary, capabilities
@@ -37,6 +38,9 @@ class NSDBReader:
         cache_dir: Override the OS cache location.
         mode: Cache freshness policy.
         base_url: Override the IMCCE catalogue root.
+        observatory_catalogue: Path to the MPC observatory catalogue, needed by
+            the datasets whose time scale is a local meridian.  Without it those
+            datasets keep the scale the descriptor names.
     """
 
     planet: str = ""
@@ -47,9 +51,12 @@ class NSDBReader:
         cache_dir=None,
         mode: CacheMode = CacheMode.PREFER_CACHE,
         base_url: str | None = None,
+        observatory_catalogue: str | None = None,
     ) -> None:
         self._cache = NSDBCache(cache_dir, CachePolicy(mode=mode))
         self._downloader = NSDBDownloader(base_url or self._catalogue_root(), self._cache)
+        if observatory_catalogue is not None:
+            _observatories.set_observatories_path(observatory_catalogue)
 
     def _catalogue_root(self) -> str:
         raise NotImplementedError

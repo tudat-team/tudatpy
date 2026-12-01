@@ -63,8 +63,8 @@ EPOCH_COLUMN = "epoch_j2000"
 #: TCB relative to 2455197.5``.  Such a column stores days since that reference,
 #: not an absolute Julian Date.
 _EPOCH_REFERENCE_PATTERN = re.compile(
-    r"(?:with\s+respect\s+to|relative\s+to|since|from|after)\s+(?:JD\s*)?"
-    r"(?P<reference>\d{5,}(?:\.\d+)?)",
+    r"(?:with\s+respect\s+to|relative\s+to|since|from|after|minus|[-\u2212])\s*"
+    r"(?:JD\s*)?(?P<reference>\d{5,}(?:\.\d+)?)",
     re.IGNORECASE,
 )
 

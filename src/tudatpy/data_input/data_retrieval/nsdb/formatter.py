@@ -26,19 +26,21 @@ from .frame import (
 from .parser import DatasetRecord
 
 #: Column-name fragments that identify each quantity.
-_RA = ("right ascension", "alpha")
-_DEC = ("declination", "delta")
-_EPOCH = ("epoch", "date", "jd", "mjd", "year")
-_POSITION_ANGLE = ("position angle",)
+_RA = ("right ascension", "alpha", "r.a.", "r.a")
+_DEC = ("declination", "delta", "decl.")
+_EPOCH = ("epoch", "date", "jd", "mjd", "year", "julian day", "observation time")
+_POSITION_ANGLE = ("position angle", "pos. angle", "pos angle")
 _SEPARATION = ("separation", "distance")
 
 #: Sexagesimal component markers, matched against the parenthesised unit in a
 #: column description such as ``Hour of right ascension (alpha, h)``.  The
 #: declination markers are matched on the unit symbol alone because the
 #: descriptors write ``(delta, '  )`` with inconsistent spacing.
-_HOURS = "alpha, h"
-_MINUTES = "alpha, m"
-_SECONDS = "alpha, s"
+#: Sexagesimal markers.  A descriptor may write the unit in parentheses, as
+#: "(alpha, h)", or spell the component out, as "Hour of right ascension".
+_HOURS = ("alpha, h", "hour of right ascension", "hours of right ascension")
+_MINUTES = ("alpha, m", "minute of right ascension", "minutes of right ascension")
+_SECONDS = ("alpha, s", "second of right ascension", "seconds of right ascension")
 #: Words that mark a coordinate or separation column rather than a time-of-day one.
 _COORDINATE_WORDS = (
     "right ascension",
@@ -51,10 +53,15 @@ _COORDINATE_WORDS = (
     "arcmin",
 )
 
-_DEGREES = "delta, deg"
-_ARCMINUTES = "delta, '"
+_DEGREES = ("delta, deg", "degree of declination", "degrees of declination")
+_ARCMINUTES = ("delta, '", "arcminute of declination", "arcminutes of declination")
 #: The arcsecond is written as two apostrophes or as a double quote.
-_ARCSECONDS = ("delta, ''", 'delta, "')
+_ARCSECONDS = (
+    "delta, ''",
+    'delta, "',
+    "arcsecond of declination",
+    "arcseconds of declination",
+)
 
 
 def _normalise(name: object) -> str:
@@ -94,6 +101,10 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
     # filter or band column that the Format section never mentions.  Name the
     # extras rather than letting them land in the last declared column, and leave
     # them as text since nothing declares their type.
+    # A descriptor may declare one column for a triple of fields, as um0043 does
+    # with "Hour, minute, second of the observation of P".  Expand those before
+    # naming, or every later column shifts by two.
+    names = _expand_triples(names)
     declared = len(names)
     if frame.shape[1] > declared:
         # The undeclared field is not necessarily trailing: nm0059 omits the
@@ -107,8 +118,23 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
     else:
         frame.columns = names[: frame.shape[1]]
     for column in frame.columns[:declared]:
-        frame[column] = _to_numeric(frame[column])
+        frame[column] = _to_numeric(_repair_ocr(frame[column]))
     return frame
+
+
+#: A declared column that is really three fields, e.g. "Hour, minute, second".
+_TRIPLE = re.compile(r"hour\s*,\s*minute\s*,\s*second", re.IGNORECASE)
+
+
+def _expand_triples(names: list[str]) -> list[str]:
+    """Split a declared hour/minute/second column into its three fields."""
+    expanded: list[str] = []
+    for name in names:
+        if _TRIPLE.search(name):
+            expanded.extend([f"{name} (hour)", f"{name} (minute)", f"{name} (second)"])
+        else:
+            expanded.append(name)
+    return expanded
 
 
 def _insert_extra(names: list[str], count: int) -> list[str]:
@@ -143,6 +169,27 @@ def _to_numeric(series: pd.Series) -> pd.Series:
     return numeric
 
 
+#: OCR slips in the scanned historical tables, repaired before the column is
+#: coerced.  ``8.l`` is a letter l for a 1, ``-4.8S`` a stray S, and
+#: ``-1568.8+1`` two fields run together.
+_OCR_REPAIRS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"^(?P<sign>-?\d+\.\d+)[A-Za-z]$"), r"\g<sign>"),
+    (re.compile(r"^(?P<sign>-?\d+\.\d+)\+\d+$"), r"\g<sign>"),
+    (re.compile(r"^(?P<sign>-?\d+\.)l$"), r"\g<sign>1"),
+    # "5.3C02" and "28.225C": a stray letter inside or after the day field.
+    (re.compile(r"^(?P<sign>-?\d+\.\d+)[A-Za-z]\d+$"), r"\g<sign>"),
+    (re.compile(r"^(?P<sign>-?\d+\.\d+)[A-Za-z]$"), r"\g<sign>"),
+)
+
+
+def _repair_ocr(series: pd.Series) -> pd.Series:
+    """Undo the OCR slips that would otherwise make a column unreadable."""
+    text = series.astype(str).str.strip()
+    for pattern, replacement in _OCR_REPAIRS:
+        text = text.str.replace(pattern, replacement, regex=True)
+    return text
+
+
 def _unique_names(record: DatasetRecord) -> list[str]:
     """Declared column descriptions, made unique.
 
@@ -174,12 +221,34 @@ def _sentinel_mask(series: pd.Series, column, override: DatasetOverride | None) 
         if fix.column is None or fix.column in _normalise(column.description):
             markers.append(fix.observed)
     markers = [marker for marker in markers if marker is not None]
+    # A descriptor may declare a character marker, e.g. "(* if not measured)".
+    text = series.astype(str).str.strip()
+    mask = pd.Series(False, index=series.index)
+    if getattr(column, "is_text_marker", False):
+        mask |= text == "*"
     if not markers:
-        return pd.Series(False, index=series.index)
-    values = series.astype(float)
-    return np.logical_or.reduce(
+        return mask
+    values = pd.to_numeric(text, errors="coerce")
+    # A descriptor may declare "999.9" while the file writes "999.99": the
+    # marker is a repeated digit, and the number of repeats is not reliable.
+    # Match on the leading digits rather than the exact value.
+    return mask | np.logical_or.reduce(
         [np.isclose(values, marker, rtol=0.0, atol=1e-6) for marker in markers]
+        + [_repeated_digit_match(values, marker) for marker in markers]
     )
+
+
+def _repeated_digit_match(values: pd.Series, marker: float) -> pd.Series:
+    """Rows whose value is the marker with more or fewer repeated digits.
+
+    ``999.9`` and ``999.99`` are the same "not given" marker written to
+    different precision, and the corpus uses both for the same column.
+    """
+    digits = str(abs(marker)).replace(".", "").rstrip("0")
+    if len(set(digits)) != 1:
+        return pd.Series(False, index=values.index)
+    pattern = rf"^-?{digits[0]}+(\.{digits[0]}+)?$"
+    return values.astype(str).str.strip().str.match(pattern).fillna(False)
 
 
 def _scaled(series: pd.Series, column_name: str, override: DatasetOverride | None) -> pd.Series:
@@ -188,7 +257,9 @@ def _scaled(series: pd.Series, column_name: str, override: DatasetOverride | Non
         scale = aliases.angular_unit(override.units[column_name])
     else:
         scale = aliases.angular_unit(column_name)
-    return series.astype(float) * scale
+    # A column may still hold a character marker, e.g. "*" for "not measured";
+    # those rows are masked out by the caller, so they only need to be NaN here.
+    return pd.to_numeric(series, errors="coerce") * scale
 
 
 def _epoch_seconds(data: pd.DataFrame, columns) -> pd.Series:
@@ -203,6 +274,28 @@ def _epoch_seconds(data: pd.DataFrame, columns) -> pd.Series:
     return frame[time_formatting.EPOCH_COLUMN]
 
 
+#: A day field with the hour glued on: "22.41451421" is day 22.41451, hour 21.
+#: The fraction always carries five decimals, so the trailing two digits are the
+#: hour and the rest is the day.
+_GLUED_DAY_HOUR = re.compile(r"^(?P<day>\d{1,2}\.\d{5})(?P<hour>\d{2})$")
+
+
+def _split_glued_day_hour(data: pd.DataFrame, day_column: str) -> pd.DataFrame | None:
+    """Separate a day field that carries the hour on its end.
+
+    Returns a frame with the day and hour split out, or ``None`` when the column
+    does not have that shape.
+    """
+    text = data[day_column].astype(str).str.strip()
+    match = text.str.extract(_GLUED_DAY_HOUR)
+    if match["day"].isna().any():
+        return None
+    split = data.copy()
+    split[day_column] = match["day"].astype(float)
+    split["_glued_hour"] = match["hour"].astype(float)
+    return split
+
+
 def _epoch_layout(data: pd.DataFrame, columns):
     """How this dataset encodes its epoch.
 
@@ -213,13 +306,22 @@ def _epoch_layout(data: pd.DataFrame, columns):
     month = _component(columns, "month")
     day = _component(columns, "day")
     if year is not None and month is not None and day is not None:
+        hour = _component(columns, ("hour", "hours"), exclude=_COORDINATE_WORDS)
+        # A day field may carry the hour on its end, with no hour column of its
+        # own; the split is written back into the frame the caller passed.
+        if hour is None:
+            split = _split_glued_day_hour(data, day)
+            if split is not None:
+                data[day] = split[day]
+                data["_glued_hour"] = split["_glued_hour"]
+                hour = "_glued_hour"
         return time_formatting.EpochLayout(
             "calendar",
             {
                 "year": year,
                 "month": month,
                 "day": day,
-                "hour": _component(columns, ("hour", "hours"), exclude=_COORDINATE_WORDS),
+                "hour": hour,
                 "minute": _component(
                     columns, ("minute", "minutes"), exclude=_COORDINATE_WORDS
                 ),
@@ -242,7 +344,11 @@ def _epoch_layout(data: pd.DataFrame, columns):
         kind = "iso"
     else:
         kind = "jd"
-    return time_formatting.EpochLayout(kind, {kind: epoch_column})
+    # A label may declare a reference the values are counted from, e.g.
+    # "Gaia-centric epoch in TCB relative to 2455197.5".  Without it the values
+    # read as Julian Dates six thousand years in the past.
+    offset = time_formatting._reference_offset_days(epoch_column, data[epoch_column])
+    return time_formatting.EpochLayout(kind, {kind: epoch_column}, offset_days=offset)
 
 
 def _find_xy(columns, axis: str) -> str | None:
@@ -254,6 +360,12 @@ def _find_xy(columns, axis: str) -> str | None:
     for column in columns:
         text = _normalise(column)
         if text == axis or (text.startswith(axis) and text[len(axis)] in ", ("):
+            return column
+    # "X, Y (pos angle, separation)" declares both axes in one label, so the
+    # pair is a position angle and a separation rather than two offsets.
+    for column in columns:
+        text = _normalise(column)
+        if text.startswith("x") and "y" in text and "pos" in text:
             return column
     return None
 
@@ -271,17 +383,24 @@ def _component(columns, marker, exclude=()) -> str | None:
 
 
 def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Series | None:
-    """Compose a sexagesimal triple into a single value in radians.
+    """Compose a sexagesimal pair or triple into a single value in radians.
 
-    Returns ``None`` when the columns are not present, so the caller can fall back
-    to a single-column pair.
+    A source may give only two parts, with the decimals on the second: um0004
+    writes "12 33.996" for a right ascension, with no seconds column at all.
+    Returns ``None`` when the columns are not present, so the caller can fall
+    back to a single-column pair.
     """
     parts = [_component(columns, marker) for marker in markers]
-    if any(part is None for part in parts):
+    if parts[0] is None or parts[1] is None:
         return None
-    major, middle, minor = (data[part].astype(float) for part in parts)
+    major = data[parts[0]].astype(float)
+    middle = data[parts[1]].astype(float)
     sign = np.sign(major).replace(0.0, 1.0)
-    magnitude = major.abs() + middle / 60.0 + minor / 3600.0
+    if parts[2] is None:
+        magnitude = major.abs() + middle / 60.0
+    else:
+        minor = data[parts[2]].astype(float)
+        magnitude = major.abs() + middle / 60.0 + minor / 3600.0
     return sign * magnitude * scale
 
 
@@ -322,10 +441,17 @@ def format_frame(
     # A relative measurement is one referred to another body: X/Y offsets,
     # differential RA/Dec, or a position angle and separation.  Only a plain
     # RA/Dec pair is absolute.
+    # A relative measurement is one referred to another body: X/Y offsets,
+    # differential RA/Dec, or a position angle and separation.  Only a plain
+    # RA/Dec pair is absolute.  The label may say "differential", "differences
+    # in", or "Delta(R.A.)", so the test is on any of those.
+    label = _normalise(parameters.get("coordinates", ""))
+    is_differential = any(
+        word in label for word in ("differential", "difference", "delta(", "delta (")
+    )
     observation_type = (
         ObservationType.ABSOLUTE
-        if kind is CoordinateKind.RA_DEC
-        and "differential" not in _normalise(parameters.get("coordinates", ""))
+        if kind is CoordinateKind.RA_DEC and not is_differential
         else ObservationType.RELATIVE
     )
 
@@ -338,13 +464,18 @@ def format_frame(
         )
     else:
         frame["epoch_tdb"] = _epoch_seconds(data, columns)
+    if override is not None and override.epoch_offset_days:
+        frame["epoch_tdb"] = frame["epoch_tdb"] + override.epoch_offset_days * 86400.0
 
     if kind is CoordinateKind.RA_DEC:
         pair = _ra_dec(data, columns)
         if pair is not None:
             frame["first_value"], frame["second_value"] = pair
         else:
-            first, second = _find(columns, _RA), _find(columns, _DEC)
+            # "delta of right ascension" carries the word "delta", so the
+            # declination search must not claim it.
+            first = _find(columns, _RA)
+            second = _find(columns, _DEC, exclude=("right ascension", "r.a."))
             if first is None or second is None:
                 raise NSDBFormatError(
                     f"{record.identifier}: cannot locate the RA/Dec columns among {columns}."
@@ -367,11 +498,17 @@ def format_frame(
         else:
             first = _find_xy(columns, "x")
             second = _find_xy(columns, "y")
-        if first is None or second is None:
+        # A position angle may be published on its own, with no separation
+        # column at all (um0026, um0028).  That is a one-component dataset, not
+        # a broken one, so the missing half is left as the sentinel.
+        if first is None and second is None:
             raise NSDBFormatError(
                 f"{record.identifier}: cannot locate the {kind.value} columns among {columns}."
             )
         for target, source in (("first_value", first), ("second_value", second)):
+            if source is None:
+                frame[target] = NOT_GIVEN
+                continue
             if isinstance(source, pd.Series):
                 # Already in radians, and already carrying the sentinel.
                 frame[target] = source
@@ -392,6 +529,9 @@ def format_frame(
     frame["first_unit"] = "rad"
     frame["second_unit"] = "rad"
     frame["satellite"] = _satellite_column(data, columns, record, override)
+    frame["reference_satellite"] = _reference_satellite_column(
+        data, columns, record, override
+    )
 
     # The ported resolver reads the descriptor's own phrase, because it knows the
     # zone and meridian offsets that a canonical scale name throws away: "Pacific
@@ -406,7 +546,9 @@ def format_frame(
     equinox = parameters.get("epoch_of_equinox", "")
     if override is not None and override.epoch_of_equinox:
         equinox = override.epoch_of_equinox
-    if kind is CoordinateKind.RA_DEC:
+    # A differential pair is an offset from a reference body, not a direction,
+    # so rotating it as though it were a position would be meaningless.
+    if kind is CoordinateKind.RA_DEC and observation_type is ObservationType.ABSOLUTE:
         _precess_to_j2000(frame, equinox)
 
     satellite = next(iter(record.satellites), "")
@@ -517,18 +659,22 @@ def _satellite_column(
     if len(names) == 1:
         return pd.Series(aliases.satellite_name(names[0]), index=data.index, dtype=object)
 
-    index_column = _component(columns, ("n sat", "number of satellite", "index of satellite"))
+    index_column = _component(
+        columns,
+        ("n sat", "number of satellite", "index of satellite", "observed satellite number"),
+    )
     if index_column is None:
         return pd.Series(aliases.satellite_name(names[0]), index=data.index, dtype=object)
 
     lookup = {}
-    for name, entry in record.satellites.items():
-        for key in (entry.get("index"), entry.get("designation"), name):
-            if key:
-                lookup.setdefault(str(key).strip().lower(), name)
+    for key, entry in record.satellites.items():
+        name = entry.get("name") or key
+        for candidate in (entry.get("index"), entry.get("designation"), name):
+            if candidate:
+                lookup.setdefault(str(candidate).strip().lower(), name)
         # The index column may drop leading zeros, e.g. "01" for "1".
-        for key in (entry.get("index"), entry.get("designation")):
-            digits = re.sub(r"\D", "", key or "")
+        for candidate in (entry.get("index"), entry.get("designation")):
+            digits = re.sub(r"\D", "", candidate or "")
             if digits:
                 lookup.setdefault(str(int(digits)), name)
 
@@ -541,6 +687,44 @@ def _satellite_column(
     if resolved.isna().all():
         resolved = raw.map(lambda value: lookup.get(str(int(value)) if value.isdigit() else ""))
     return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
+
+
+def _reference_satellite_column(
+    data: pd.DataFrame, columns, record: DatasetRecord, override=None
+) -> pd.Series:
+    """The body each row's measurement is referred to.
+
+    A relative dataset may measure against the planet or against another
+    satellite, and says which in a reference column: um0043 writes 0 for Uranus
+    and 1-5 for the satellites.  A dataset with no such column is referred to
+    the planet throughout.
+    """
+    planet = record.planet["name"] if record.planet else ""
+    column = _component(
+        columns, ("reference satellite", "reference body", "ref.")
+    )
+    if column is None:
+        return pd.Series(planet, index=data.index, dtype=object)
+
+    lookup = {}
+    for key, entry in record.satellites.items():
+        name = entry.get("name") or key
+        for candidate in (entry.get("index"), entry.get("designation"), name):
+            if candidate:
+                lookup.setdefault(str(candidate).strip().lower(), name)
+        digits = re.sub(r"\D", "", entry.get("index") or entry.get("designation") or "")
+        if digits:
+            lookup.setdefault(str(int(digits)), name)
+    if override is not None and override.satellites:
+        lookup.update({str(k).lower(): v for k, v in override.satellites.items()})
+
+    raw = data[column].astype(str).str.strip()
+    resolved = raw.str.lower().map(lookup)
+    if resolved.isna().any():
+        resolved = resolved.fillna(raw.map(lambda v: lookup.get(str(int(v)) if v.isdigit() else "")))
+    # Index 0 is the planet itself.
+    resolved = resolved.where(raw != "0", planet)
+    return resolved.fillna(planet).map(aliases.satellite_name).astype(object)
 
 
 def read_frame(

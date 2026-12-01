@@ -44,6 +44,8 @@ class DatasetOverride:
             descriptor's acronyms cannot be resolved by prefix.
         columns: Explicit column names by 1-based position.
         epoch_column: Column holding the epoch, when it cannot be inferred.
+        epoch_offset_days: Days to add to the epoch column, when the file counts
+            from a reference its label does not name.
         time_scale: Time scale, when the descriptor is wrong.
         units: Per-column angular unit, when the label is ambiguous.
         epoch_of_equinox: Equinox to precess from, when the label is misleading.
@@ -61,6 +63,7 @@ class DatasetOverride:
     telescope_index: dict[str, str] = field(default_factory=dict)
     columns: dict[int, str] = field(default_factory=dict)
     epoch_column: str | None = None
+    epoch_offset_days: float = 0.0
     time_scale: str | None = None
     units: dict[str, str] = field(default_factory=dict)
     epoch_of_equinox: str | None = None

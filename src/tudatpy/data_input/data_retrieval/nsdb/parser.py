@@ -9,7 +9,7 @@ reading the file it is given.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .corrections import aliases
@@ -48,7 +48,12 @@ _FORMAT_SPAN = re.compile(r"^\s*(\d+)\.\s*Column\s+(\d+)\s*-\s*(\d+)\.\s*(.+)$",
 _FORMAT_PLAIN = re.compile(r"^\s*(\d+)\.\s*(.+)$")
 
 #: ``(999 if not given)``.
-_SENTINEL = re.compile(r"\(\s*(-?\d+(?:\.\d+)?)\s+if\s+(?:P|S|not given)", re.IGNORECASE)
+#: ``(999.99 if not given)``, and the bare ``(* if not measured)`` marker.
+_SENTINEL = re.compile(
+    r"\(\s*(-?\d+(?:\.\d+)?)\s+if\s+(?:P|S|not given)"
+    r"|\*\s*if\s+not\s+(?:given|measured)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -71,7 +76,15 @@ class FormatColumn:
     def sentinel(self) -> float | None:
         """The sentinel the description declares, if any."""
         match = _SENTINEL.search(self.description)
-        return float(match.group(1)) if match else None
+        if match is None:
+            return None
+        return float(match.group(1)) if match.group(1) else None
+
+    @property
+    def is_text_marker(self) -> bool:
+        """Whether the "not given" marker is a character rather than a number."""
+        match = _SENTINEL.search(self.description)
+        return match is not None and match.group(1) is None
 
 
 @dataclass(frozen=True)
@@ -168,7 +181,13 @@ def _parse_fields(block: str) -> dict[str, str]:
 
 
 def _parse_format(block: str) -> tuple[FormatColumn, ...]:
-    """Parse the ``Format`` section into declared columns."""
+    """Parse the ``Format`` section into declared columns.
+
+    A description may wrap onto the next line, as um0007's does: "as a Julian
+    day" continues "and the fraction minus 2440000".  The continuation carries
+    the reference the values are counted from, so it is appended rather than
+    dropped.
+    """
     columns: list[FormatColumn] = []
     for line in block.split("\n"):
         if _SEPARATOR.match(line.strip()):
@@ -182,6 +201,12 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
         if plain is not None:
             index, description = plain.groups()
             columns.append(FormatColumn(int(index), description.strip()))
+            continue
+        if columns and line.strip() and not _FORMAT_PLAIN.match(line):
+            previous = columns[-1]
+            columns[-1] = replace(
+                previous, description=f"{previous.description} {line.strip()}"
+            )
     return tuple(columns)
 
 
@@ -223,7 +248,11 @@ def _parse_satellites(block: str) -> dict[str, dict]:
     8``, ``1 - S/2002 N 1 : 17`` and ``200205 - S/2002 N05 : 26`` all occur.
     """
     satellites: dict[str, dict] = {}
-    for entry in block.replace("\n", " ").split(","):
+    # Entries are separated by a comma or, in the Uranian descriptors, by
+    # nothing at all: "U1-Ariel : 42 U2-Umbriel : 47".  Split before each
+    # designation, which is a letter-digit pair at the start of an entry.
+    text = re.sub(r"\s+(?=[A-Za-z]\d+\s*-)", ",", block.replace("\n", " "))
+    for entry in text.split(","):
         entry = entry.strip()
         if not entry:
             continue
@@ -247,9 +276,20 @@ def _parse_satellites(block: str) -> dict[str, dict]:
             name, designation = designation, ""
         if not name:
             continue
-        satellites[name] = {
+        # "U1-Ariel/U4" is Ariel measured against Oberon, so the entry names a
+        # pair rather than a single body.
+        relative_to = ""
+        if "/" in name:
+            name, _, relative_to = name.partition("/")
+            name, relative_to = name.strip(), relative_to.strip()
+        # A pair is its own entry: "Ariel" and "Ariel/U4" are different
+        # measurements, and collapsing them would lose one.
+        key = f"{name}/{relative_to}" if relative_to else name
+        satellites[key] = {
             "designation": designation or "",
             "index": index,
+            "name": name,
+            "relative_to": relative_to,
             "count": int(count) if count.strip().isdigit() else None,
         }
     return satellites
