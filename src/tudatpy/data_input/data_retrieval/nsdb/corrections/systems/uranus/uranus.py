@@ -10,6 +10,13 @@ from ...overrides.overrides import DatasetOverride
 
 OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
+        "um0053",
+        note="Declares 'Mt. Hamilton Sideral Time', but the recorded times are "
+        "already UT: applying the meridian offset puts every position angle "
+        "10-14 degrees out, and removing it brings them to 0.07.",
+        time_scale="UTC",
+    ),
+    DatasetOverride(
         "um0013",
         note="The satellite list omits U4-Oberon, which the data file uses as the "
         "reference body for most rows.",
