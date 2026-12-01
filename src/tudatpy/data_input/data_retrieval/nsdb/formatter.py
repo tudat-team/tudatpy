@@ -774,7 +774,7 @@ def format_frame(
         reference_frame=aliases.reference_frame(parameters.get("reference_frame", "")),
         time_scale=scale,
         satellite=satellite,
-        reference_body=record.planet["name"] if record.planet else "",
+        reference_body=_reference_body(parameters.get("relative_to", ""), record),
     )
 
 
@@ -903,6 +903,29 @@ def _satellite_column(
     return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
 
 
+#: "U4 - Oberon : 2598" or "Uranus: 113, Titania: 39" in the "relative to" field.
+_RELATIVE_TO = re.compile(r"([A-Z]\d+)\s*-\s*([A-Za-z][A-Za-z ]*?)\s*(?::|,|$)")
+
+
+def _reference_body(relative_to: str, record: DatasetRecord) -> str:
+    """The body a relative dataset is measured against.
+
+    The descriptor's "relative to" field names it: "U4 - Oberon" means every
+    measurement is against Oberon, while "Uranus: 113, Titania: 39" means the
+    reference varies and the data file's own column says which.  A dataset with
+    no such field is measured against the planet.
+    """
+    planet = record.planet["name"] if record.planet else ""
+    text = (relative_to or "").strip()
+    if not text:
+        return planet
+    matches = _RELATIVE_TO.findall(text)
+    if len(matches) == 1:
+        return matches[0][1].strip()
+    # Several references, or none recognised: the per-row column decides.
+    return planet
+
+
 def _reference_satellite_column(
     data: pd.DataFrame, columns, record: DatasetRecord, override=None
 ) -> pd.Series:
@@ -913,12 +936,14 @@ def _reference_satellite_column(
     and 1-5 for the satellites.  A dataset with no such column is referred to
     the planet throughout.
     """
-    planet = record.planet["name"] if record.planet else ""
+    # The descriptor's "relative to" field names the reference when it is the
+    # same for every row; the data file's own column overrides it when it varies.
+    default = _reference_body(record.informations.get("relative_to", ""), record)
     column = _component(
         columns, ("reference satellite", "reference body", "ref.")
     )
     if column is None:
-        return pd.Series(planet, index=data.index, dtype=object)
+        return pd.Series(default, index=data.index, dtype=object)
 
     lookup = {}
     for key, entry in record.satellites.items():
@@ -937,8 +962,8 @@ def _reference_satellite_column(
     if resolved.isna().any():
         resolved = resolved.fillna(raw.map(lambda v: lookup.get(str(int(v)) if v.isdigit() else "")))
     # Index 0 is the planet itself.
-    resolved = resolved.where(raw != "0", planet)
-    return resolved.fillna(planet).map(aliases.satellite_name).astype(object)
+    resolved = resolved.where(raw != "0", default)
+    return resolved.fillna(default).map(aliases.satellite_name).astype(object)
 
 
 def read_frame(

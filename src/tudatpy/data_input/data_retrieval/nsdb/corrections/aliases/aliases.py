@@ -42,6 +42,7 @@ INFORMATION_KEYS: dict[str, str] = {
     "time scale": "time_scale",
     "reduction": "reduction",
     "coordinates": "coordinates",
+    "relative to": "relative_to",
     "diff. refraction": "diff_refraction",
     "receptor": "receptor",
     "observers": "observers",
