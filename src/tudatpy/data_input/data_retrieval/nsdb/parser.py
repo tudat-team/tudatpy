@@ -50,7 +50,7 @@ _FORMAT_PLAIN = re.compile(r"^\s*(\d+)\.\s*(.+)$")
 #: ``(999 if not given)``.
 #: ``(999.99 if not given)``, and the bare ``(* if not measured)`` marker.
 _SENTINEL = re.compile(
-    r"\(\s*(-?\d+(?:\.\d+)?)\s+if\s+(?:P|S|not given)"
+    r"\(\s*(-?\d+(?:\.\d+)?)\s+(?:if\s+(?:P|S|not given)|-\s*the\s+data\s+are\s+absent)"
     r"|\*\s*if\s+not\s+(?:given|measured)",
     re.IGNORECASE,
 )

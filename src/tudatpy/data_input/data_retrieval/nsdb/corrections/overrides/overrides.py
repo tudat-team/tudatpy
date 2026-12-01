@@ -54,6 +54,8 @@ class DatasetOverride:
             the recorded direction as it stands.
         satellites: Satellite name by the index the data file uses, when the
             descriptor's own list is wrong or incomplete.
+        sexagesimal: Explicit hour/minute/second column names, when the file's
+            fields do not sit where the descriptor says they do.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -69,6 +71,7 @@ class DatasetOverride:
     epoch_of_equinox: str | None = None
     aberration: bool | None = None
     satellites: dict[str, str] = field(default_factory=dict)
+    sexagesimal: dict[str, str] = field(default_factory=dict)
     unsupported: str | None = None
 
     @property

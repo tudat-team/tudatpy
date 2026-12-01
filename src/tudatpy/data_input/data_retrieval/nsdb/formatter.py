@@ -166,6 +166,13 @@ def _to_numeric(series: pd.Series) -> pd.Series:
     numeric = pd.to_numeric(text, errors="coerce")
     if numeric.isna().sum() > text.isna().sum():
         return text
+    # "-00" is a negative zero: the sign is the whole point of the field, and
+    # pd.to_numeric turns it into a plain 0.  Keep it as -0.0 so a declination
+    # between -1 and 0 degrees keeps its sign.
+    negative_zero = text.str.match(r"^-0+(\.0*)?$").fillna(False)
+    if negative_zero.any():
+        numeric = numeric.astype(float)
+        numeric[negative_zero] = -0.0
     return numeric
 
 
@@ -351,6 +358,60 @@ def _epoch_layout(data: pd.DataFrame, columns):
     return time_formatting.EpochLayout(kind, {kind: epoch_column}, offset_days=offset)
 
 
+#: An X or Y column that names the satellite it belongs to, as um0001 does:
+#: "X, arcsec, for U5-Miranda (999.99 - the data are absent)".
+_WIDE_XY = re.compile(r"^\s*([XY])\s*,.*?for\s+([A-Z]\d+)\s*-\s*([^()]+)", re.IGNORECASE)
+
+
+def _wide_xy_pairs(columns) -> dict[str, tuple[str, str]]:
+    """The X/Y column pair per satellite, for a dataset that holds several.
+
+    A wide dataset puts one row per exposure and one X/Y pair per satellite in
+    that row.  Returns ``{designation: (x_column, y_column)}``, empty when the
+    dataset is not of that shape.
+    """
+    pairs: dict[str, dict[str, str]] = {}
+    for column in columns:
+        match = _WIDE_XY.match(column)
+        if match is None:
+            continue
+        axis, designation, _ = match.groups()
+        pairs.setdefault(designation.strip(), {})[axis.upper()] = column
+    return {
+        designation: (axes["X"], axes["Y"])
+        for designation, axes in pairs.items()
+        if "X" in axes and "Y" in axes
+    }
+
+
+def _melt_wide_xy(data: pd.DataFrame, columns, record: DatasetRecord) -> pd.DataFrame | None:
+    """One row per satellite, from a dataset that holds several per row.
+
+    The epoch and the other shared columns are repeated; the X/Y pair is the
+    one belonging to that satellite.  Returns ``None`` when the dataset is not
+    of that shape.
+    """
+    pairs = _wide_xy_pairs(columns)
+    if len(pairs) < 2:
+        return None
+    by_designation = {
+        (entry.get("designation") or "").strip(): entry.get("name") or key
+        for key, entry in record.satellites.items()
+    }
+    shared = [column for column in columns if column not in {c for pair in pairs.values() for c in pair}]
+    rows = []
+    for designation, (x_column, y_column) in pairs.items():
+        name = by_designation.get(designation, designation)
+        block = data[shared].copy()
+        block["first_value"] = data[x_column]
+        block["second_value"] = data[y_column]
+        block["_x_column"] = x_column
+        block["_y_column"] = y_column
+        block["satellite"] = name
+        rows.append(block)
+    return pd.concat(rows, ignore_index=True)
+
+
 def _find_xy(columns, axis: str) -> str | None:
     """The column whose description starts with ``X`` or ``Y`` as a word.
 
@@ -390,12 +451,17 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
     Returns ``None`` when the columns are not present, so the caller can fall
     back to a single-column pair.
     """
-    parts = [_component(columns, marker) for marker in markers]
+    parts = [_component(columns, marker) if marker else None for marker in markers]
     if parts[0] is None or parts[1] is None:
         return None
     major = data[parts[0]].astype(float)
     middle = data[parts[1]].astype(float)
+    # A declination between -1 and 0 degrees is written "-00 49 55.7", so the
+    # sign lives in the text of the degree field rather than in its value:
+    # np.sign(-0.0) is 0.0, and the sign would be lost.
+    text = data[parts[0]].astype(str).str.strip()
     sign = np.sign(major).replace(0.0, 1.0)
+    sign = sign.where(~text.str.startswith("-"), -1.0)
     if parts[2] is None:
         magnitude = major.abs() + middle / 60.0
     else:
@@ -404,10 +470,45 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
     return sign * magnitude * scale
 
 
-def _ra_dec(data: pd.DataFrame, columns) -> tuple[pd.Series, pd.Series] | None:
+def _ra_dec(data: pd.DataFrame, columns, override=None) -> tuple[pd.Series, pd.Series] | None:
     """Right ascension and declination, from either a triple or a single column."""
     # One hour of right ascension is 15 degrees; the triple is in hours.
     hour_scale = np.pi / 12.0
+    # A dataset may declare its own layout, for the files whose fields do not
+    # sit where the descriptor says they do.  A fixed hour covers the files that
+    # write the seconds in the minute column and a wrong hour beside them.  It
+    # wins over the default markers, which would otherwise match and be wrong.
+    if override is not None and override.sexagesimal:
+        layout = override.sexagesimal
+        ra = _sexagesimal(
+            data,
+            columns,
+            (layout["hour"], layout["minute"], layout.get("second")),
+            scale=hour_scale,
+        )
+        if ra is not None and ("fixed_hour" in layout or "fixed_minute" in layout):
+            # The file's own hour and minute are wrong, so they are replaced
+            # rather than added to: the field that is right is the one holding
+            # the seconds, which the descriptor calls the minute.
+            hour_column = _component(columns, layout["hour"])
+            minute_column = _component(columns, layout["minute"])
+            if hour_column is not None:
+                ra = ra - data[hour_column].astype(float) * hour_scale
+            if minute_column is not None:
+                # The field the descriptor calls the minute holds the seconds,
+                # so it is moved to the second place rather than dropped.
+                ra = ra - data[minute_column].astype(float) * hour_scale / 60.0
+                ra = ra + data[minute_column].astype(float) * hour_scale / 3600.0
+            ra = ra + float(layout.get("fixed_hour", 0)) * hour_scale
+            ra = ra + float(layout.get("fixed_minute", 0)) * hour_scale / 60.0
+        dec = _sexagesimal(
+            data,
+            columns,
+            (layout["degrees"], layout["arcminutes"], layout.get("arcseconds")),
+            scale=np.pi / 180.0,
+        )
+        if ra is not None and dec is not None:
+            return ra, dec
     ra = _sexagesimal(data, columns, (_HOURS, _MINUTES, _SECONDS), scale=hour_scale)
     dec = _sexagesimal(data, columns, (_DEGREES, _ARCMINUTES, _ARCSECONDS), scale=np.pi / 180.0)
     if ra is not None and dec is not None:
@@ -456,6 +557,12 @@ def format_frame(
     )
 
     columns = list(data.columns)
+    # A wide dataset holds one X/Y pair per satellite in each row; it is melted
+    # to one row per satellite before anything else reads the columns.
+    melted = _melt_wide_xy(data, columns, record)
+    if melted is not None:
+        data = melted
+        columns = list(data.columns)
     frame = pd.DataFrame(index=data.index)
 
     if override is not None and override.epoch_column:
@@ -468,7 +575,7 @@ def format_frame(
         frame["epoch_tdb"] = frame["epoch_tdb"] + override.epoch_offset_days * 86400.0
 
     if kind is CoordinateKind.RA_DEC:
-        pair = _ra_dec(data, columns)
+        pair = _ra_dec(data, columns, override)
         if pair is not None:
             frame["first_value"], frame["second_value"] = pair
         else:
@@ -486,6 +593,21 @@ def format_frame(
                 values = _scaled(series, source, override)
                 values[mask] = NOT_GIVEN
                 frame[target] = values
+    elif "first_value" in data.columns and "second_value" in data.columns:
+        # Already melted from a wide dataset: the pair is in place, but each
+        # satellite's columns carry their own sentinel, so it is applied here.
+        for target, source, origin in (
+            ("first_value", "first_value", "_x_column"),
+            ("second_value", "second_value", "_y_column"),
+        ):
+            series = data[source]
+            # Each satellite's pair carries its own declared sentinel, so the
+            # column the value came from is what names it.
+            declared = data[origin].iloc[0] if origin in data.columns else source
+            mask = _sentinel_mask(series, _column_for(record, declared), override)
+            values = _scaled(series, declared, override)
+            values[mask] = NOT_GIVEN
+            frame[target] = values
     else:
         if kind is CoordinateKind.POSITION_ANGLE_SEPARATION:
             first = _find(columns, _POSITION_ANGLE, exclude=_SEPARATION)
@@ -528,7 +650,11 @@ def format_frame(
     frame["original_reduction"] = parameters.get("reduction", "")
     frame["first_unit"] = "rad"
     frame["second_unit"] = "rad"
-    frame["satellite"] = _satellite_column(data, columns, record, override)
+    # A melted wide dataset already carries the satellite per row.
+    if "satellite" in data.columns:
+        frame["satellite"] = data["satellite"].to_numpy()
+    else:
+        frame["satellite"] = _satellite_column(data, columns, record, override)
     frame["reference_satellite"] = _reference_satellite_column(
         data, columns, record, override
     )
