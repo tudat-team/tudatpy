@@ -10,6 +10,12 @@ from ...overrides.overrides import DatasetOverride
 
 OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
+        "um0013",
+        note="The satellite list omits U4-Oberon, which the data file uses as the "
+        "reference body for most rows.",
+        satellites={"4": "Oberon"},
+    ),
+    DatasetOverride(
         "um0004",
         note="The right ascension is written '12 33.996' where the ephemeris "
         "puts the satellite at 21h12m34s: the hour is wrong and the seconds sit "

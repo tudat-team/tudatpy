@@ -134,6 +134,8 @@ class MeridianTime(StrEnum):
     MOUNT_HAMILTON = "mount_hamilton"
     LEANDER_MCCORMICK = "leander_mccormick"
     GREENWICH = "greenwich"
+    CHICAGO = "chicago"
+    TASHKENT = "tashkent"
 
 
 #: Longitude of each named meridian, in degrees east of Greenwich.
@@ -146,6 +148,8 @@ MERIDIAN_LONGITUDES: dict[MeridianTime, float] = {
     MeridianTime.MOUNT_HAMILTON: -121.6425,  # Lick Observatory
     MeridianTime.LEANDER_MCCORMICK: -78.4894,  # McCormick Observatory
     MeridianTime.GREENWICH: 0.0,
+    MeridianTime.CHICAGO: -87.6298,  # Chicago, the meridian the USNO used
+    MeridianTime.TASHKENT: 69.2401,  # Tashkent Observatory
 }
 
 #: Named meridians, keyed by the local mean time they define.
@@ -232,6 +236,11 @@ _MERIDIAN_LABELS: dict[str, MeridianTime] = {
     "hamilton": MeridianTime.MOUNT_HAMILTON,
     "mccormick": MeridianTime.LEANDER_MCCORMICK,
     "greenwich": MeridianTime.GREENWICH,
+    "chicago": MeridianTime.CHICAGO,
+    "tashkent": MeridianTime.TASHKENT,
+    # The corpus misspells both: "Wasington Mean Time" and "Grinwich Mean Time".
+    "wasington": MeridianTime.WASHINGTON,
+    "grinwich": MeridianTime.GREENWICH,
 }
 
 #: Standard zone times: a fixed offset from UT1, in hours.

@@ -384,6 +384,88 @@ def _wide_xy_pairs(columns) -> dict[str, tuple[str, str]]:
     }
 
 
+#: A wide dataset that names the satellite in its own column before each pair,
+#: as um0013 does: "Number of first satellite measured", then X and Y.
+_WIDE_INDEXED = re.compile(
+    r"number of (?:first|second|third|fourth|fifth)\s+satellite", re.IGNORECASE
+)
+
+
+def _melt_indexed_xy(
+    data: pd.DataFrame, columns, record: DatasetRecord, override=None
+) -> pd.DataFrame | None:
+    """One row per satellite, from a dataset that indexes its pairs by column.
+
+    um0013 writes the satellite number in a column of its own, then the X/Y pair
+    measured against a shared reference satellite.  Returns ``None`` when the
+    dataset is not of that shape.
+    """
+    index_columns = [column for column in columns if _WIDE_INDEXED.search(column)]
+    if len(index_columns) < 2:
+        return None
+    pairs = []
+    for index_column in index_columns:
+        position = columns.index(index_column)
+        following = columns[position + 1 : position + 3]
+        if len(following) < 2:
+            continue
+        x_column, y_column = following
+        if not (_normalise(x_column).startswith("x") and _normalise(y_column).startswith("y")):
+            continue
+        pairs.append((index_column, x_column, y_column))
+    if len(pairs) < 2:
+        return None
+
+    reference_column = _component(columns, ("reference satellite", "reference body"))
+    by_index = {}
+    for key, entry in record.satellites.items():
+        name = entry.get("name") or key
+        for candidate in (entry.get("index"), entry.get("designation"), name):
+            if candidate:
+                by_index.setdefault(str(candidate).strip().lower(), name)
+        digits = re.sub(r"\D", "", entry.get("index") or entry.get("designation") or "")
+        if digits:
+            by_index.setdefault(str(int(digits)), name)
+
+    # An override may name a satellite the descriptor's list omits.
+    if override is not None and override.satellites:
+        by_index.update({str(k).lower(): v for k, v in override.satellites.items()})
+
+    def resolve(value):
+        # The index column reads as a float once pandas has coerced it, so "3.0"
+        # has to be tried as "3" as well as literally.
+        text = str(value).strip()
+        if text.endswith(".0"):
+            text = text[:-2]
+        return by_index.get(text.lower()) or by_index.get(
+            str(int(text)) if text.isdigit() else "", text
+        )
+
+    shared = [
+        column
+        for column in columns
+        if column not in {c for triple in pairs for c in triple}
+        and column != reference_column
+    ]
+    rows = []
+    for index_column, x_column, y_column in pairs:
+        block = data[shared].copy()
+        block["first_value"] = data[x_column]
+        block["second_value"] = data[y_column]
+        block["_x_column"] = x_column
+        block["_y_column"] = y_column
+        block["satellite"] = data[index_column].map(resolve)
+        if reference_column is not None:
+            block["reference_satellite"] = data[reference_column].map(
+                lambda value: resolve(value) if pd.notna(value) else None
+            )
+        rows.append(block)
+    melted = pd.concat(rows, ignore_index=True)
+    # A pair the file leaves empty is not an observation.
+    melted = melted[melted["satellite"].notna()]
+    return melted.reset_index(drop=True)
+
+
 def _melt_wide_xy(data: pd.DataFrame, columns, record: DatasetRecord) -> pd.DataFrame | None:
     """One row per satellite, from a dataset that holds several per row.
 
@@ -559,7 +641,9 @@ def format_frame(
     columns = list(data.columns)
     # A wide dataset holds one X/Y pair per satellite in each row; it is melted
     # to one row per satellite before anything else reads the columns.
-    melted = _melt_wide_xy(data, columns, record)
+    melted = _melt_indexed_xy(data, columns, record, override)
+    if melted is None:
+        melted = _melt_wide_xy(data, columns, record)
     if melted is not None:
         data = melted
         columns = list(data.columns)
@@ -655,9 +739,13 @@ def format_frame(
         frame["satellite"] = data["satellite"].to_numpy()
     else:
         frame["satellite"] = _satellite_column(data, columns, record, override)
-    frame["reference_satellite"] = _reference_satellite_column(
-        data, columns, record, override
-    )
+    # A melted wide dataset already carries the reference body per row.
+    if "reference_satellite" in data.columns:
+        frame["reference_satellite"] = data["reference_satellite"].to_numpy()
+    else:
+        frame["reference_satellite"] = _reference_satellite_column(
+            data, columns, record, override
+        )
 
     # The ported resolver reads the descriptor's own phrase, because it knows the
     # zone and meridian offsets that a canonical scale name throws away: "Pacific
