@@ -698,7 +698,12 @@ def format_frame(
             second = _find(columns, _SEPARATION)
             # Some descriptors split the position angle into degrees and minutes,
             # each with its own sentinel, so the pair has to be composed.
-            minutes = _find(columns, ("minutes of p",), exclude=_SEPARATION)
+            # "Minutes of P", "P (position angle) arcmin", "P, arcmin".
+            minutes = _find(
+                columns,
+                ("minutes of p", "position angle) arcmin", "position angle, arcmin"),
+                exclude=_SEPARATION,
+            )
             if first is not None and minutes is not None:
                 first = _compose_position_angle(data, first, minutes, record, override)
         else:

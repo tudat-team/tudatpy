@@ -10,6 +10,12 @@ from ...overrides.overrides import DatasetOverride
 
 OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
+        "um0064",
+        note="Declares 'Paris Mean Time' but was observed at USNO Washington "
+        "(786); the descriptor names the wrong clock, a 5.29 h error.",
+        time_scale="Washington Mean Time",
+    ),
+    DatasetOverride(
         "um0053",
         note="Declares 'Mt. Hamilton Sideral Time', but the recorded times are "
         "already UT: applying the meridian offset puts every position angle "
