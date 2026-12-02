@@ -1,0 +1,65 @@
+# MPC asteroid estimation (from `estimation_with_mpc`)
+
+Initial-state estimation of asteroid 303 (Josephina) from MPC astrometry of
+2018-01-01 to 2023-07-01, with the settings of the `estimation_with_mpc` example
+(Eros): point masses of the Sun, planets and Moon, Schwarzschild term of the Sun,
+RKF7(8) with a 72000 s step, propagation from the first observation minus 31 days
+to the last observation plus 31 days, VFCC17 weights, star-catalog corrections,
+initial guess = SPICE state plus the example's random offset (seed 1), 6 iterations.
+
+## Asteroid choice
+`np.random.default_rng(seed=905).choice(candidates)`, with `candidates` the 299
+numbered asteroids of `codes_300ast_20100725.bsp` other than 433 (Eros), gives 303.
+The selection is the first block of `preprocess.py`; the static JSON files use the
+body name `"303"`, the SPICE ID for the comparison is 2000303.
+
+## Manual steps
+1. `python preprocess.py` (internet; astroquery caches the MPC query). It writes
+   `mpc_303_observations.txt` (the 2245 MPC 80-column records of the period),
+   and `variables.json` (target, propagation epochs and initial-state guess, used as `${name}` in the
+   JSON files). The observation models are created at run time for each observatory in the loaded data
+   (step `create_observation_models` with `observations` and `observable_type`).
+2. `run_setup("setup.json")`; the estimation output goes to `output/`.
+
+Pre-download rather than online retrieval: `read_mpc_data` has no epoch filter, so
+the online reader would use the full 1891-2025 record (5294 Earth-based
+observations instead of 2245), not the example's period. The propagation epochs and
+initial guess have to be computed from the data beforehand anyway, so
+`preprocess.py` is needed in both cases; the file also fixes the data set.
+
+## Deviations from the original example
+- The observations are read with `read_80_column_data` from the raw MPC records of
+  the same astroquery query, with the same Note 2 filter and period as `BatchMPC`.
+  Observations and weights are identical; the epochs differ by up to 2.0e-5 s
+  (the astroquery table goes through a Julian date) and right ascension is in
+  [0, 2pi) rad instead of [-pi, pi) rad (residuals unchanged).
+- `runge_kutta_variable_step_size` (deprecated) is written as `runge_kutta_variable_step`
+  with the equivalent step-size control and validation settings.
+- The observation models are listed per observatory (generated), since no JSON
+  factory creates them from the observation collection.
+- SBDB lookup replaced by SPK ID = 2000000 + number. Plots, the covariance and
+  correlation analysis are post-processing and not reproduced.
+
+## Verification
+`estimation_with_mpc_original.py` is the original example with
+`target_mpc_code = 303` and its key numbers saved to `output/original_results.json`.
+
+| Quantity | Original | JSON | Difference |
+|---|---|---|---|
+| Initial / final epoch | 565409251.6479571 s / 740082427.0636929 s | same | 0.0 s |
+| Initial guess | SPICE state + offset | same | 0.0 m, 0.0 m/s |
+| Scalar observations | 4490 | 4490 | 0 |
+| Estimated position x, y, z | -3.5515696052e11 m, 2.6748469405e11 m, 1.4103457158e11 m | same to 0.2 m | 0.112 m, -0.059 m, 0.128 m |
+| Estimated velocity x, y, z | -11693.058802 m/s, -10351.859875 m/s, -6434.8291739 m/s | same to 5e-9 m/s | -4.3e-9 m/s, 1.6e-9 m/s, -9.3e-10 m/s |
+| Difference / formal error (max) | | | 2.4e-6 (no unit) |
+| Formal errors position | 104997 m, 55431 m, 54127 m | same | relative 4.3e-13 (max) |
+| Formal errors velocity | 3.533e-3 m/s, 1.725e-3 m/s, 1.775e-3 m/s | same | relative 4.3e-13 (max) |
+| Final residual rms | 9.4849037e-7 rad | 9.4849037e-7 rad | 5.0e-15 rad |
+
+Table: original example vs JSON setup (final iteration).
+
+Estimated minus SPICE (`codes_300ast_20100725.bsp`) initial state, JSON setup:
+-366806.4 m, -5710.1 m, -22238.1 m (norm 367524.2 m) and 1.816e-2 m/s,
+-9.431e-3 m/s, -7.926e-3 m/s (norm 2.195e-2 m/s); the original gives the same to
+0.2 m and 5e-9 m/s. Over the observation period the estimated orbit differs from
+SPICE by 325888 m rms and 568957 m at most.

@@ -1,0 +1,69 @@
+{
+  "variables": {
+    "bodies_to_propagate": ["Moon", "Earth", "Mars", "Venus", "Mercury", "Sun"],
+    "central_bodies_barycentric": ["SSB", "SSB", "SSB", "SSB", "SSB", "SSB"],
+    "central_bodies_hierarchical": ["Earth", "Sun", "Sun", "Sun", "Sun", "SSB"],
+    "initial_time": 9936000.0
+  },
+  "steps": [
+    "load_spice_kernels",
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
+      "get_initial_states": {
+        "output": "initial_states_barycentric",
+        "bodies": "bodies",
+        "bodies_to_propagate": "${bodies_to_propagate}",
+        "central_bodies": "${central_bodies_barycentric}",
+        "epoch": "${initial_time}"
+      }
+    },
+    {
+      "get_initial_states": {
+        "output": "initial_states_hierarchical",
+        "bodies": "bodies",
+        "bodies_to_propagate": "${bodies_to_propagate}",
+        "central_bodies": "${central_bodies_hierarchical}",
+        "epoch": "${initial_time}"
+      }
+    },
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings_barycentric",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings_barycentric.json"}
+      }
+    },
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings_hierarchical",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings_hierarchical.json"}
+      }
+    },
+    {
+      "propagate": {
+        "output": "results_barycentric",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings_barycentric"
+      }
+    },
+    {
+      "propagate": {
+        "output": "results_hierarchical",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings_hierarchical"
+      }
+    },
+    {
+      "save_results": {
+        "objects": ["results_barycentric", "results_hierarchical"],
+        "directory": "output"
+      }
+    }
+  ]
+}

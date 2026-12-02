@@ -1,0 +1,14 @@
+{
+  "body_settings": {
+    "body_name": "Saturn",
+    "use_default_settings": true,
+    "ephemeris_settings": {
+      "interpolated_spice": {
+        "initial_time": {"$ref": "../generated/ephemeris_start_time.json"},
+        "final_time": {"$ref": "../generated/ephemeris_end_time.json"},
+        "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000", "body_name_to_use": "Saturn_barycenter"
+      }
+    },
+    "gravity_field_settings": {"central_spice": {"body_name_to_use": "SATURN_BARYCENTER"}}
+  }
+}

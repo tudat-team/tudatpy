@@ -1,0 +1,34 @@
+{
+  "body_settings": {
+    "body_name": "Juno",
+    "use_default_settings": false,
+    "ephemeris_settings": {
+      "multi_arc_ephemeris": {
+        "single_arc_ephemeris_settings": {
+          "0.0": {"tabulated": {"body_state_history": {}, "frame_origin": "Jupiter", "frame_orientation": "J2000"}}
+        },
+        "frame_origin": "Jupiter",
+        "frame_orientation": "J2000"
+      }
+    },
+    "rotation_model_settings": {"spice": {"base_frame": "J2000", "target_frame": "JUNO_SPACECRAFT"}},
+    "gravity_field_settings": {
+      "spherical_harmonic": {
+        "gravitational_parameter": 1.58714854e-07,
+        "reference_radius": 1.0,
+        "normalized_cosine_coefficients": [[1.0]],
+        "normalized_sine_coefficients": [[0.0]],
+        "associated_reference_frame": "JUNO_SPACECRAFT"
+      }
+    },
+    "rigid_body_settings": {"constant_rigid_body_properties": {"mass": 2378.0}},
+    "transponder_turnaround_ratios": {"ka_band": {"ka_band": 0.9335926646290637}},
+    "radiation_pressure_target_settings": {
+      "cannonball_radiation_target": {
+        "reference_area": 60.0,
+        "radiation_pressure_coefficient": 1.2,
+        "per_source_occulting_bodies": {"Sun": ["Jupiter"]}
+      }
+    }
+  }
+}

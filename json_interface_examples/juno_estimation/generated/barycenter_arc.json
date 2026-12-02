@@ -1,0 +1,33 @@
+{
+ "translational_from_acceleration_settings": {
+  "central_bodies": [
+   "SSB"
+  ],
+  "acceleration_settings": {
+   "$ref": "../barycenter_accelerations.json"
+  },
+  "bodies_to_integrate": [
+   "Jupiter_barycenter"
+  ],
+  "initial_states": [
+   -805217255684.2618,
+   -124660637592.5427,
+   -33840701228.65536,
+   1896.8196059196796,
+   -11275.518617016189,
+   -4879.145650711371
+  ],
+  "initial_time": 534618288.848,
+  "integrator_settings": {
+   "runge_kutta_fixed_step": {
+    "time_step": 3600.0,
+    "coefficient_set": "rkf_78"
+   }
+  },
+  "termination_settings": {
+   "time_termination": {
+    "termination_time": 548555422.575
+   }
+  }
+ }
+}

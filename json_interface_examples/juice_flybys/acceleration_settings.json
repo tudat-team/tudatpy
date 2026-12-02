@@ -1,0 +1,10 @@
+{
+  "JUICE": {
+    "Europa": {"spherical_harmonic_gravity": {"maximum_degree": 2, "maximum_order": 2}},
+    "Ganymede": {"spherical_harmonic_gravity": {"maximum_degree": 2, "maximum_order": 2}},
+    "Callisto": {"spherical_harmonic_gravity": {"maximum_degree": 2, "maximum_order": 2}},
+    "Io": "point_mass_gravity",
+    "Jupiter": {"spherical_harmonic_gravity": {"maximum_degree": 8, "maximum_order": 0}},
+    "Sun": ["radiation_pressure", "point_mass_gravity"]
+  }
+}

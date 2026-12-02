@@ -1,0 +1,21 @@
+{
+  "target": "16",
+  "target_spice_id": "2000016",
+  "observation_start": -43200.0,
+  "observation_end": 836136000.0,
+  "initial_time": 426056170.73520106,
+  "initial_state": [
+    -255535381124.83884,
+    -381268203962.45685,
+    -137107607500.10992,
+    14147.471399577911,
+    -6497.580249969881,
+    -2866.882982237508
+  ],
+  "arc_start": 18058478.070371985,
+  "arc_end": 834053863.4000301,
+  "perturber_ephemeris_start": -13499121.929628015,
+  "perturber_ephemeris_end": 865611463.4000301,
+  "target_radius": 111000.0,
+  "earth_gravitational_parameter": 398600435597417.56
+}

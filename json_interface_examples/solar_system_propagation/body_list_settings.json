@@ -1,0 +1,14 @@
+{
+  "body_list_settings": {
+    "body_settings": {
+      "Moon": {"body_settings": {"body_name": "Moon", "use_default_settings": true}},
+      "Earth": {"body_settings": {"body_name": "Earth", "use_default_settings": true}},
+      "Mars": {"body_settings": {"body_name": "Mars", "use_default_settings": true}},
+      "Venus": {"body_settings": {"body_name": "Venus", "use_default_settings": true}},
+      "Mercury": {"body_settings": {"body_name": "Mercury", "use_default_settings": true}},
+      "Sun": {"body_settings": {"body_name": "Sun", "use_default_settings": true}}
+    },
+    "global_frame_origin": "SSB",
+    "global_frame_orientation": "ECLIPJ2000"
+  }
+}

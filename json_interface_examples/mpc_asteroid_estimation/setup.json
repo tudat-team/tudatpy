@@ -1,0 +1,72 @@
+{
+  "variables": {"$ref": "variables.json"},
+  "steps": [
+    "load_spice_kernels",
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
+      "load_observations": {
+        "output": "observations",
+        "bodies": "bodies",
+        "tracking_data": {
+          "read_80_column_data": {
+            "file_names": ["mpc_${target}_observations.txt"],
+            "add_star_catalog_corrections": true,
+            "weighing_scheme": "VFCC17"
+          }
+        },
+        "apply_corrections": true
+      }
+    },
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings",
+        "settings": "initial_states"
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "observation_models",
+        "settings": {"$ref": "observation_models.json"},
+        "observations": "observations",
+        "observable_type": "angular_position_type"
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator",
+        "bodies": "bodies",
+        "parameters": "parameters",
+        "propagator_settings": "propagator_settings",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "estimate": {
+        "output": "estimation_output",
+        "estimator": "estimator",
+        "observations": "observations",
+        "maximum_iterations": 6
+      }
+    },
+    {
+      "save_results": {
+        "objects": ["estimation_output"],
+        "directory": "output"
+      }
+    }
+  ]
+}

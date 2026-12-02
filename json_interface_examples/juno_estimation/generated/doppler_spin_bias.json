@@ -1,0 +1,17 @@
+{
+ "arcwise_absolute_bias": {
+  "arc_start_times": [
+   534697488.848,
+   548395316.13
+  ],
+  "bias_values": [
+   [
+    -0.0021890333890010162
+   ],
+   [
+    -0.0021923425632066032
+   ]
+  ],
+  "reference_link_end_type": "receiver"
+ }
+}

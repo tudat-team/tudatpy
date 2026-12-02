@@ -1,0 +1,84 @@
+{
+  "steps": [
+    "load_spice_kernels",
+    {"create_bodies": {"output": "bodies_simulation", "settings": {"$ref": "body_list_settings.json"}}},
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings_simulation",
+        "bodies": "bodies_simulation",
+        "settings": {"$ref": "propagator_settings_simulation.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters_simulation",
+        "bodies": "bodies_simulation",
+        "propagator_settings": "propagator_settings_simulation",
+        "settings": "initial_states"
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "observation_models",
+        "settings": {"$ref": "observation_models.json"}
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator_simulation",
+        "bodies": "bodies_simulation",
+        "parameters": "parameters_simulation",
+        "propagator_settings": "propagator_settings_simulation",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "simulate_observations": {
+        "output": "observations",
+        "bodies": "bodies_simulation",
+        "estimator": "estimator_simulation",
+        "settings": {"$ref": "observation_simulation_settings.json"},
+        "gaussian_noise": {"one_way_instantaneous_doppler_type": 1.0e-3, "one_way_range_type": 1.0}
+      }
+    },
+    {"create_bodies": {"output": "bodies_estimation", "settings": {"$ref": "body_list_settings.json"}}},
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings_estimation",
+        "bodies": "bodies_estimation",
+        "settings": {"$ref": "propagator_settings_estimation.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters_estimation",
+        "bodies": "bodies_estimation",
+        "propagator_settings": "propagator_settings_estimation",
+        "settings": ["initial_states", {"gravitational_parameter": {"body": "Mars"}}]
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator_estimation",
+        "bodies": "bodies_estimation",
+        "parameters": "parameters_estimation",
+        "propagator_settings": "propagator_settings_estimation",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "set_observation_weights": {
+        "observations": "observations",
+        "weights": {"one_way_instantaneous_doppler_type": 1.0e6, "one_way_range_type": 1.0}
+      }
+    },
+    {
+      "estimate": {
+        "output": "estimation_output",
+        "estimator": "estimator_estimation",
+        "observations": "observations"
+      }
+    },
+    {"save_results": {"objects": ["observations", "estimation_output"], "directory": "output"}}
+  ]
+}

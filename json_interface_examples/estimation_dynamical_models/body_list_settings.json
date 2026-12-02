@@ -1,0 +1,42 @@
+{
+  "body_list_settings": {
+    "body_settings": {
+      "Mars": {"body_settings": {"body_name": "Mars", "use_default_settings": true}},
+      "Phobos": {"body_settings": {"body_name": "Phobos", "use_default_settings": true}},
+      "Deimos": {"body_settings": {"body_name": "Deimos", "use_default_settings": true}},
+      "Sun": {"body_settings": {"body_name": "Sun", "use_default_settings": true}},
+      "Jupiter": {"body_settings": {"body_name": "Jupiter", "use_default_settings": true}},
+      "Earth": {
+        "body_settings": {
+          "body_name": "Earth",
+          "use_default_settings": true,
+          "ground_station_settings": [
+            {
+              "basic_station": {
+                "station_name": "NNO",
+                "station_nominal_position": [252.0, -0.5418933168177035, 2.0279155111847316],
+                "station_position_element_type": "geodetic_position_type"
+              }
+            }
+          ]
+        }
+      },
+      "MEX": {
+        "body_settings": {
+          "body_name": "MEX",
+          "use_default_settings": false,
+          "radiation_pressure_target_settings": {
+            "cannonball_radiation_target": {
+              "reference_area": 0.035,
+              "radiation_pressure_coefficient": 1.2,
+              "per_source_occulting_bodies": {"Sun": ["Mars"]}
+            }
+          },
+          "rigid_body_settings": {"constant_rigid_body_properties": {"mass": 1000.0}}
+        }
+      }
+    },
+    "global_frame_origin": "Mars",
+    "global_frame_orientation": "ECLIPJ2000"
+  }
+}

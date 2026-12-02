@@ -1,0 +1,5 @@
+[
+  "initial_states",
+  {"gravitational_parameter": {"body": "Earth"}},
+  {"constant_drag_coefficient": {"body": "Delfi-C3"}}
+]

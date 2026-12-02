@@ -1,0 +1,121 @@
+{
+  "variables": {"$ref": "variables.json"},
+  "steps": [
+    "load_spice_kernels",
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
+      "load_observations": {
+        "output": "observations",
+        "bodies": "bodies",
+        "tracking_data": [
+          {
+            "read_80_column_data": {
+              "file_names": ["mpc_${target}_observations.txt"],
+              "add_star_catalog_corrections": true,
+              "add_ancillary_data": true,
+              "weighing_scheme": "VFCC17"
+            }
+          },
+          {
+            "read_ades_data": {
+              "file_path": "mpc_${target}_occultations.xml",
+              "add_star_catalog_corrections": true,
+              "add_ancillary_data": true,
+              "ades_weights": true
+            }
+          },
+          {
+            "read_jpl_radar_data": {
+              "target": "${target}",
+              "target_body": "${target}",
+              "epoch_start": "${observation_start}",
+              "epoch_end": "${observation_end}",
+              "timeout": 60.0
+            }
+          },
+          {
+            "read_gaia_astrometry_data": {
+              "target": "${target}",
+              "parquet_path": "gaia_${target}_fpr.parquet",
+              "epoch_start": "${observation_start}",
+              "epoch_end": "${observation_end}"
+            }
+          }
+        ],
+        "apply_corrections": true
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "observation_models",
+        "settings": {"$ref": "observation_models.json"},
+        "observations": "observations",
+        "observable_type": "angular_position_type"
+      }
+    },
+    {
+      "reject_outliers": {
+        "observations": "observations",
+        "bodies": "bodies",
+        "observation_models": "observation_models",
+        "sigma_limit": 5.0,
+        "excluded_link_ends": {"receiver": {"body_origin_link_end_id": {"body_name": "Gaia"}}}
+      }
+    },
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings",
+        "settings": [
+          "initial_states",
+          {"yarkovsky_parameter": {"body_name": "${target}", "central_body_name": "Sun"}}
+        ]
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator",
+        "bodies": "bodies",
+        "parameters": "parameters",
+        "propagator_settings": "propagator_settings",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "estimate": {
+        "output": "estimation_output",
+        "estimator": "estimator",
+        "observations": "observations",
+        "maximum_iterations": 10,
+        "outlier_rejection_settings": {
+          "carpino_outlier_rejection_settings": {
+            "chi2_rejection_threshold": 9.0,
+            "chi2_recovery_threshold": 4.0,
+            "maximum_rejected_fraction": 1.0,
+            "first_iteration_with_rejection": 1
+          }
+        },
+        "reintegrate_variational_equations": false
+      }
+    },
+    {
+      "save_results": {
+        "objects": ["estimation_output", "observations"],
+        "directory": "output"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "body_settings": {
+    "body_name": "Earth",
+    "use_default_settings": true,
+    "ephemeris_settings": {
+      "interpolated_spice": {
+        "initial_time": {"$ref": "../generated/ephemeris_start_time.json"},
+        "final_time": {"$ref": "../generated/ephemeris_end_time.json"},
+        "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000"
+      }
+    },
+    "rotation_model_settings": {"gcrs_to_itrs": {"precession_nutation_theory": "iau_2006", "base_frame": "J2000"}},
+    "gravity_field_settings": "central_spice",
+    "shape_settings": "oblate_spherical_spice",
+    "ground_station_settings": "dsn_stations",
+    "shape_deformation_settings": ["iers_2010_solid_body_tidal", "pole_tidal"]
+  }
+}

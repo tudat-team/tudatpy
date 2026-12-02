@@ -1,0 +1,15 @@
+{
+  "Juno": {
+    "Jupiter": [
+      {"spherical_harmonic_gravity": {"maximum_degree": 24, "maximum_order": 2}},
+      {"relativistic_correction": {"use_schwarzschild": true}},
+      "radiation_pressure"
+    ],
+    "Sun": ["point_mass_gravity", "radiation_pressure"],
+    "Io": {"$ref": "moon_mutual_gravity.json"},
+    "Europa": {"$ref": "moon_mutual_gravity.json"},
+    "Ganymede": {"$ref": "moon_mutual_gravity.json"},
+    "Callisto": {"$ref": "moon_mutual_gravity.json"},
+    "Amalthea": "point_mass_gravity"
+  }
+}

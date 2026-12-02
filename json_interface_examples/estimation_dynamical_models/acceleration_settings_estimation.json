@@ -1,0 +1,8 @@
+{
+  "MEX": {
+    "Mars": {"spherical_harmonic_gravity": {"maximum_degree": 4, "maximum_order": 4}},
+    "Earth": "point_mass_gravity",
+    "Jupiter": "point_mass_gravity",
+    "Sun": ["point_mass_gravity", "radiation_pressure"]
+  }
+}

@@ -1,0 +1,300 @@
+{
+  "multi_arc": {
+    "single_arc_settings": [
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            -2757632.797930795,
+            -592719.7807994445,
+            1136670.982200929,
+            -36.10954497654116,
+            -6091.519144350776,
+            -1948.001105598686
+          ],
+          "initial_time": 1013598400.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1013602000.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1013594800.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      },
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            -2711413.184842896,
+            -729077.3724645866,
+            1421047.937499405,
+            825.1462498245685,
+            -5910.072586223304,
+            -2398.625151595906
+          ],
+          "initial_time": 1018541700.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1018545300.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1018538100.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      },
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            -7960135.580823554,
+            -2120622.3198108547,
+            705544.9162195605,
+            1417.2408994095224,
+            -5448.797515121351,
+            -2546.25564929631
+          ],
+          "initial_time": 1021012500.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1021016100.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1021008900.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      },
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            4879004.1961550815,
+            -364646.5280510841,
+            -1012314.4125927928,
+            -978.345371779533,
+            -5509.906943109612,
+            -2622.6008880874747
+          ],
+          "initial_time": 1023096700.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1023100300.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1023093100.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      },
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            2610995.171931178,
+            -2216486.354043862,
+            -713272.9989417638,
+            -2682.811056478592,
+            -2724.0554352022305,
+            -1270.1893798049382
+          ],
+          "initial_time": 1069957400.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1069961000.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1069953800.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      },
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            -5687424.005263419,
+            1142775.952250155,
+            152951.5297472272,
+            -729.0904497295475,
+            -3425.111049442968,
+            -1621.3776028433538
+          ],
+          "initial_time": 1074148800.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1074152400.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1074145200.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      },
+      {
+        "translational_from_acceleration_settings": {
+          "central_bodies": [
+            "Ganymede"
+          ],
+          "acceleration_settings": {
+            "$ref": "acceleration_settings.json"
+          },
+          "bodies_to_integrate": [
+            "JUICE"
+          ],
+          "initial_states": [
+            326906.1673497525,
+            4614062.3732112385,
+            3794604.097029214,
+            -2409.3639640306633,
+            206.07457827334835,
+            -4.286393752144546
+          ],
+          "initial_time": 1086461700.0,
+          "integrator_settings": {
+            "$ref": "integrator_settings.json"
+          },
+          "termination_settings": {
+            "non_sequential_termination": {
+              "forward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1086465300.0
+                }
+              },
+              "backward_termination_settings": {
+                "time_termination": {
+                  "termination_time": 1086458100.0
+                }
+              }
+            }
+          },
+          "output_variables": {
+            "$ref": "dependent_variable_settings.json"
+          }
+        }
+      }
+    ]
+  }
+}

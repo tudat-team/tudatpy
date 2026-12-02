@@ -1,0 +1,56 @@
+{
+  "steps": [
+    "load_spice_kernels",
+    {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings",
+        "settings": {"$ref": "parameter_settings.json"}
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "observation_models",
+        "settings": {"$ref": "observation_models.json"}
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator",
+        "bodies": "bodies",
+        "parameters": "parameters",
+        "propagator_settings": "propagator_settings",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "simulate_observations": {
+        "output": "observations",
+        "bodies": "bodies",
+        "estimator": "estimator",
+        "settings": {"$ref": "observation_simulation_settings.json"},
+        "gaussian_noise": {"one_way_instantaneous_doppler_type": 1.0e-3}
+      }
+    },
+    {"set_observation_weights": {"observations": "observations", "weights": {"one_way_instantaneous_doppler_type": 1.0e6}}},
+    {"perturb_parameters": {"parameters": "parameters", "offsets": [10.0, 10.0, 10.0, 0.01, 0.01, 0.01, 1.0e5, 0.01]}},
+    {
+      "estimate": {
+        "output": "estimation_output",
+        "estimator": "estimator",
+        "observations": "observations",
+        "maximum_iterations": 4
+      }
+    },
+    {"save_results": {"objects": ["observations", "estimation_output"], "directory": "output"}}
+  ]
+}

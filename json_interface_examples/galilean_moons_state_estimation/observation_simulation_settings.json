@@ -1,0 +1,56 @@
+{
+  "tabulated_simulation_settings_list": {
+    "link_ends_per_observable": {
+      "position_observable_type": [
+        {
+          "link_definition": {
+            "link_ends": {
+              "observed_body": {
+                "body_origin_link_end_id": {
+                  "body_name": "Io"
+                }
+              }
+            }
+          }
+        },
+        {
+          "link_definition": {
+            "link_ends": {
+              "observed_body": {
+                "body_origin_link_end_id": {
+                  "body_name": "Europa"
+                }
+              }
+            }
+          }
+        },
+        {
+          "link_definition": {
+            "link_ends": {
+              "observed_body": {
+                "body_origin_link_end_id": {
+                  "body_name": "Ganymede"
+                }
+              }
+            }
+          }
+        },
+        {
+          "link_definition": {
+            "link_ends": {
+              "observed_body": {
+                "body_origin_link_end_id": {
+                  "body_name": "Callisto"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "simulation_times": {
+      "$ref": "observation_times.json"
+    },
+    "reference_link_end_type": "observed_body"
+  }
+}

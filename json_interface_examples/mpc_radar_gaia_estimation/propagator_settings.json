@@ -1,0 +1,32 @@
+{
+  "translational_from_acceleration_settings": {
+    "central_bodies": [
+      "Sun"
+    ],
+    "acceleration_settings": {
+      "$ref": "acceleration_settings.json"
+    },
+    "bodies_to_integrate": [
+      "${target}"
+    ],
+    "initial_states": "${initial_state}",
+    "initial_time": "${initial_time}",
+    "integrator_settings": {
+      "$ref": "integrator_settings.json"
+    },
+    "termination_settings": {
+      "non_sequential_termination": {
+        "forward_termination_settings": {
+          "time_termination": {
+            "termination_time": "${arc_end}"
+          }
+        },
+        "backward_termination_settings": {
+          "time_termination": {
+            "termination_time": "${arc_start}"
+          }
+        }
+      }
+    }
+  }
+}

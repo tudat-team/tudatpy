@@ -1,0 +1,34 @@
+{
+  "body_list_settings": {
+    "body_settings": {
+      "Sun": {"$ref": "bodies/default.json", "variables": {"name": "Sun"}},
+      "Mercury": {"$ref": "bodies/default.json", "variables": {"name": "Mercury"}},
+      "Venus": {"$ref": "bodies/default.json", "variables": {"name": "Venus"}},
+      "Earth": {"body_settings": {"body_name": "Earth", "use_default_settings": true, "gravity_field_settings": {"central": {"gravitational_parameter": "${earth_gravitational_parameter}"}}, "shape_settings": {"oblate_spherical": {"equatorial_radius": 6378137.0, "flattening": 0.0033528106647474805}}, "rotation_model_settings": {"gcrs_to_itrs": {"precession_nutation_theory": "iau_2006", "base_frame": "J2000"}}, "ground_station_settings": "optical_telescope_stations"}},
+      "Moon": {"$ref": "bodies/default.json", "variables": {"name": "Moon"}},
+      "Mars": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Mars"}},
+      "Jupiter": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Jupiter"}},
+      "Saturn": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Saturn"}},
+      "Uranus": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Uranus"}},
+      "Neptune": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Neptune"}},
+      "${target}": {"body_settings": {"body_name": "${target}", "use_default_settings": false, "ephemeris_settings": {"jpl_horizons": {"horizons_query": "${target};", "horizons_location": "500@10", "frame_origin": "Sun", "frame_orientation": "J2000", "epoch_start": "${arc_start}", "epoch_end": "${arc_end}", "epoch_step": "24h", "extended_query": true}}, "gravity_field_settings": {"central_spice": {"body_name_to_use": "${target_spice_id}"}}, "shape_settings": {"spherical": {"radius": "${target_radius}"}}}},
+      "1": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "1", "spice_id": "2000001"}},
+      "4": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "4", "spice_id": "2000004"}},
+      "2": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "2", "spice_id": "2000002"}},
+      "10": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "10", "spice_id": "2000010"}},
+      "704": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "704", "spice_id": "2000704"}},
+      "15": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "15", "spice_id": "2000015"}},
+      "511": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "511", "spice_id": "2000511"}},
+      "3": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "3", "spice_id": "2000003"}},
+      "52": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "52", "spice_id": "2000052"}},
+      "65": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "65", "spice_id": "2000065"}},
+      "87": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "87", "spice_id": "2000087"}},
+      "31": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "31", "spice_id": "2000031"}},
+      "7": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "7", "spice_id": "2000007"}},
+      "29": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "29", "spice_id": "2000029"}},
+      "6": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "6", "spice_id": "2000006"}}
+    },
+    "global_frame_origin": "SSB",
+    "global_frame_orientation": "J2000"
+  }
+}

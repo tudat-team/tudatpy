@@ -1,0 +1,3 @@
+[
+  {"one_way_doppler_instantaneous": {"link_ends": {"$ref": "link_definition.json"}}}
+]

@@ -1,0 +1,258 @@
+{
+  "Io": {
+    "Jupiter": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 8,
+          "maximum_order_body_exerting": 0,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.3,
+          "time_lag": 1215.3511795963193,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": false
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.38,
+          "time_lag": 0.00021469164159504763,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": true
+        }
+      }
+    ],
+    "Europa": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Ganymede": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Callisto": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Sun": [
+      "point_mass_gravity"
+    ],
+    "Saturn": [
+      "point_mass_gravity"
+    ]
+  },
+  "Europa": {
+    "Jupiter": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 8,
+          "maximum_order_body_exerting": 0,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.3,
+          "time_lag": 2439.6943034039164,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": false
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.38,
+          "time_lag": 0.0002146587996268637,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": true
+        }
+      }
+    ],
+    "Io": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Ganymede": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Callisto": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Sun": [
+      "point_mass_gravity"
+    ],
+    "Saturn": [
+      "point_mass_gravity"
+    ]
+  },
+  "Ganymede": {
+    "Jupiter": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 8,
+          "maximum_order_body_exerting": 0,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.3,
+          "time_lag": 4914.781628299981,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": false
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.38,
+          "time_lag": 0.0002146423856254614,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": true
+        }
+      }
+    ],
+    "Io": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Europa": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Callisto": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Sun": [
+      "point_mass_gravity"
+    ],
+    "Saturn": [
+      "point_mass_gravity"
+    ]
+  },
+  "Callisto": {
+    "Jupiter": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 8,
+          "maximum_order_body_exerting": 0,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.3,
+          "time_lag": 11465.545272881549,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": false
+        }
+      },
+      {
+        "direct_tidal_dissipation_acceleration": {
+          "k2_love_number": 0.38,
+          "time_lag": 0.0002146331428020186,
+          "include_direct_radial_component": true,
+          "use_tide_raised_on_planet": true
+        }
+      }
+    ],
+    "Io": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Europa": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Ganymede": [
+      {
+        "mutual_spherical_harmonic_gravity": {
+          "maximum_degree_body_exerting": 2,
+          "maximum_order_body_exerting": 2,
+          "maximum_degree_body_undergoing": 2,
+          "maximum_order_body_undergoing": 2
+        }
+      }
+    ],
+    "Sun": [
+      "point_mass_gravity"
+    ],
+    "Saturn": [
+      "point_mass_gravity"
+    ]
+  }
+}

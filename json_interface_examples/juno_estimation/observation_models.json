@@ -1,0 +1,49 @@
+[
+  {
+    "dsn_n_way_doppler_averaged": {
+      "light_time_correction_settings": [
+        {
+          "first_order_relativistic_light_time_correction": {
+            "perturbing_bodies": [
+              "Sun",
+              "Earth",
+              "Jupiter"
+            ],
+            "compute_massive_body_at_closest_approach": true
+          }
+        },
+        {
+          "measured_tropospheric_light_time_correction": {
+            "zenith_delays_per_station": {
+              "$ref": "generated/awvr_zenith_delays.json"
+            },
+            "fallback_settings": {
+              "dsn_tabulated_tropospheric_light_time_correction": {
+                "file_names": [
+                  "data/tro/GRV_JUGR_2016336_2017001_V01.TRO",
+                  "data/tro/GRV_JUGR_2017121_2017152_V01.TRO"
+                ]
+              }
+            },
+            "maximum_interpolation_gap": 30.01,
+            "use_measured_dry_delay": false
+          }
+        },
+        {
+          "dsn_tabulated_ionospheric_light_time_correction": {
+            "file_names": [
+              "data/ion/GRV_JUGR_2016336_2017001_V01.ION",
+              "data/ion/GRV_JUGR_2017121_2017152_V01.ION"
+            ],
+            "spacecraft_name_per_id": {
+              "61": "Juno"
+            }
+          }
+        }
+      ],
+      "bias_settings": {
+        "$ref": "generated/doppler_spin_bias.json"
+      }
+    }
+  }
+]

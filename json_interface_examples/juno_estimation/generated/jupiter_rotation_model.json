@@ -1,0 +1,19 @@
+{
+  "iau_rotation_model": {
+    "base_frame": "J2000",
+    "target_frame": "IAU_JUPITER",
+    "nominal_meridian": 94357.97114455138,
+    "nominal_pole": [
+      4.678459147476586,
+      1.1256718174770528
+    ],
+    "rotation_rate": 0.00017585323445765458,
+    "pole_precession": [
+      -3.624946355069744e-14,
+      1.36965505483518e-14
+    ],
+    "merdian_periodic_terms": {},
+    "pole_periodic_terms": {},
+    "reference_epoch_j2000": 536544000.0
+  }
+}

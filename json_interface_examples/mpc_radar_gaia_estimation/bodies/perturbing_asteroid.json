@@ -1,0 +1,26 @@
+{
+  "body_settings": {
+    "body_name": "${number}",
+    "use_default_settings": false,
+    "ephemeris_settings": {
+      "interpolated_spice": {
+        "initial_time": "${perturber_ephemeris_start}",
+        "final_time": "${perturber_ephemeris_end}",
+        "time_step": 1209600.0,
+        "frame_origin": "SSB",
+        "frame_orientation": "J2000",
+        "interpolator_settings": {
+          "lagrange_interpolation": {
+            "number_of_points": 10
+          }
+        },
+        "body_name_to_use": "${spice_id}"
+      }
+    },
+    "gravity_field_settings": {
+      "central_spice": {
+        "body_name_to_use": "${spice_id}"
+      }
+    }
+  }
+}

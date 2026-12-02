@@ -1,0 +1,4 @@
+[
+  {"elevation_angle_viability": {"link_end_id": ["Earth", "NNO"], "elevation_angle": 0.2617993877991494}},
+  {"body_occultation_viability": {"link_end_id": ["NNO", "MEX"], "occulting_body": "Mars"}}
+]

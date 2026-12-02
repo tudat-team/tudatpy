@@ -1,0 +1,41 @@
+{
+  "${target}": {
+    "Sun": [
+      "point_mass_gravity",
+      {
+        "relativistic_correction": {
+          "use_schwarzschild": true
+        }
+      },
+      {
+        "yarkovsky": {
+          "yarkovsky_parameter": 0.0
+        }
+      }
+    ],
+    "Mercury": "point_mass_gravity",
+    "Venus": "point_mass_gravity",
+    "Earth": "point_mass_gravity",
+    "Moon": "point_mass_gravity",
+    "Mars": "point_mass_gravity",
+    "Jupiter": "point_mass_gravity",
+    "Saturn": "point_mass_gravity",
+    "Uranus": "point_mass_gravity",
+    "Neptune": "point_mass_gravity",
+    "1": "point_mass_gravity",
+    "4": "point_mass_gravity",
+    "2": "point_mass_gravity",
+    "10": "point_mass_gravity",
+    "704": "point_mass_gravity",
+    "15": "point_mass_gravity",
+    "511": "point_mass_gravity",
+    "3": "point_mass_gravity",
+    "52": "point_mass_gravity",
+    "65": "point_mass_gravity",
+    "87": "point_mass_gravity",
+    "31": "point_mass_gravity",
+    "7": "point_mass_gravity",
+    "29": "point_mass_gravity",
+    "6": "point_mass_gravity"
+  }
+}

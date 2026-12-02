@@ -1,0 +1,62 @@
+{
+  "steps": [
+    "load_spice_kernels",
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings.json"}
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "observation_models",
+        "settings": {"$ref": "observation_models.json"}
+      }
+    },
+    {
+      "simulate_observations": {
+        "output": "observations",
+        "bodies": "bodies",
+        "observation_models": "observation_models",
+        "settings": {"$ref": "observation_simulation_settings.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings",
+        "settings": ["initial_states"]
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator",
+        "bodies": "bodies",
+        "parameters": "parameters",
+        "propagator_settings": "propagator_settings",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "estimate": {
+        "output": "estimation_output",
+        "estimator": "estimator",
+        "observations": "observations"
+      }
+    },
+    {
+      "save_results": {
+        "objects": ["observations", "estimation_output"],
+        "directory": "output"
+      }
+    }
+  ]
+}

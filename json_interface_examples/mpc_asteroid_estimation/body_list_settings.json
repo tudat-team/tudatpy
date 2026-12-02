@@ -1,0 +1,25 @@
+{
+  "body_list_settings": {
+    "body_settings": {
+      "Sun": {"body_settings": {"body_name": "Sun", "use_default_settings": true}},
+      "Mercury": {"body_settings": {"body_name": "Mercury", "use_default_settings": true}},
+      "Venus": {"body_settings": {"body_name": "Venus", "use_default_settings": true}},
+      "Earth": {
+        "body_settings": {
+          "body_name": "Earth",
+          "use_default_settings": true,
+          "ground_station_settings": "optical_telescope_stations"
+        }
+      },
+      "Moon": {"body_settings": {"body_name": "Moon", "use_default_settings": true}},
+      "Mars": {"body_settings": {"body_name": "Mars", "use_default_settings": true}},
+      "Jupiter": {"body_settings": {"body_name": "Jupiter", "use_default_settings": true}},
+      "Saturn": {"body_settings": {"body_name": "Saturn", "use_default_settings": true}},
+      "Uranus": {"body_settings": {"body_name": "Uranus", "use_default_settings": true}},
+      "Neptune": {"body_settings": {"body_name": "Neptune", "use_default_settings": true}},
+      "${target}": {"body_settings": {"body_name": "${target}", "use_default_settings": false}}
+    },
+    "global_frame_origin": "SSB",
+    "global_frame_orientation": "J2000"
+  }
+}

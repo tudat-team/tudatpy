@@ -1,0 +1,35 @@
+{
+  "body_list_settings": {
+    "body_settings": {
+      "Europa": {"body_settings": {"body_name": "Europa", "use_default_settings": true}},
+      "Ganymede": {"body_settings": {"body_name": "Ganymede", "use_default_settings": true}},
+      "Callisto": {"body_settings": {"body_name": "Callisto", "use_default_settings": true}},
+      "Io": {"body_settings": {"body_name": "Io", "use_default_settings": true}},
+      "Jupiter": {"body_settings": {"body_name": "Jupiter", "use_default_settings": true}},
+      "Sun": {"body_settings": {"body_name": "Sun", "use_default_settings": true}},
+      "JUICE": {
+        "body_settings": {
+          "body_name": "JUICE",
+          "use_default_settings": false,
+          "ephemeris_settings": {
+            "tabulated": {
+              "body_state_history": {},
+              "frame_origin": "Jupiter",
+              "frame_orientation": "J2000"
+            }
+          },
+          "rigid_body_settings": {"constant_rigid_body_properties": {"mass": 5000.0}},
+          "radiation_pressure_target_settings": {
+            "cannonball_radiation_target": {
+              "reference_area": 100.0,
+              "radiation_pressure_coefficient": 1.2,
+              "per_source_occulting_bodies": {"Sun": ["Ganymede"]}
+            }
+          }
+        }
+      }
+    },
+    "global_frame_origin": "Jupiter",
+    "global_frame_orientation": "J2000"
+  }
+}

@@ -1,0 +1,19 @@
+[
+  {
+    "one_way_range": {
+      "link_ends": {"$ref": "link_definition.json"},
+      "light_time_correction_settings": [
+        {"first_order_relativistic_light_time_correction": {"perturbing_bodies": ["Sun"]}}
+      ],
+      "bias_settings": {"absolute_bias": {"bias_value": [0.01]}}
+    }
+  },
+  {
+    "one_way_doppler_instantaneous": {
+      "link_ends": {"$ref": "link_definition.json"},
+      "light_time_correction_settings": [
+        {"first_order_relativistic_light_time_correction": {"perturbing_bodies": ["Sun"]}}
+      ]
+    }
+  }
+]

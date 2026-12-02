@@ -1,0 +1,5 @@
+# Results written by the setups
+output/
+# Downloaded by the preprocessing scripts
+juice_flybys/kernels/
+juno_estimation/data/

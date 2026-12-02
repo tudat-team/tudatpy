@@ -1,0 +1,6 @@
+{
+  "hybrid_arc": {
+    "single_arc_settings": {"$ref": "generated/barycenter_arc.json"},
+    "multi_arc_settings": {"multi_arc": {"single_arc_settings": {"$ref": "generated/juno_arcs.json"}}}
+  }
+}

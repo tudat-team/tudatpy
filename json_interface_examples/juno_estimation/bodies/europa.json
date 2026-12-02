@@ -1,0 +1,13 @@
+{
+  "body_settings": {
+    "body_name": "Europa",
+    "use_default_settings": true,
+    "ephemeris_settings": {
+      "interpolated_spice": {
+        "initial_time": {"$ref": "../generated/ephemeris_start_time.json"},
+        "final_time": {"$ref": "../generated/ephemeris_end_time.json"},
+        "time_step": 300.0, "frame_origin": "Jupiter_barycenter", "frame_orientation": "J2000"
+      }
+    }
+  }
+}

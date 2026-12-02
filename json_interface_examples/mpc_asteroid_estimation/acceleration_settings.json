@@ -1,0 +1,14 @@
+{
+  "${target}": {
+    "Sun": ["point_mass_gravity", {"relativistic_correction": {"use_schwarzschild": true}}],
+    "Mercury": "point_mass_gravity",
+    "Venus": "point_mass_gravity",
+    "Earth": "point_mass_gravity",
+    "Moon": "point_mass_gravity",
+    "Mars": "point_mass_gravity",
+    "Jupiter": "point_mass_gravity",
+    "Saturn": "point_mass_gravity",
+    "Uranus": "point_mass_gravity",
+    "Neptune": "point_mass_gravity"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "link_definition": {
+    "link_ends": {
+      "transmitter": {"body_reference_point_link_end_id": {"body_name": "Earth", "reference_point_id": "NNO"}},
+      "receiver": {"body_origin_link_end_id": {"body_name": "MEX"}}
+    }
+  }
+}

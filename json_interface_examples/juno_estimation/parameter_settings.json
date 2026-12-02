@@ -1,0 +1,26 @@
+[
+  "initial_states",
+  {"gravitational_parameter": {"body": "Jupiter"}},
+  {
+    "spherical_harmonics_c_coefficients_block": {
+      "body": "Jupiter",
+      "block_indices": [
+        [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 0], [12, 0], [13, 0],
+        [14, 0], [15, 0], [16, 0], [17, 0], [18, 0], [19, 0], [20, 0], [21, 0], [22, 0], [23, 0], [24, 0],
+        [2, 1], [2, 2]
+      ]
+    }
+  },
+  {"spherical_harmonics_s_coefficients_block": {"body": "Jupiter", "block_indices": [[2, 1], [2, 2]]}},
+  {"iau_rotation_model_pole": {"body": "Jupiter"}},
+  {"iau_rotation_model_pole_rate": {"body": "Jupiter"}},
+  {
+    "order_varying_k_love_number": {
+      "deformed_body": "Jupiter",
+      "degree": 2,
+      "orders": [2],
+      "deforming_bodies": ["Io", "Europa", "Ganymede", "Callisto", "Sun"],
+      "use_complex_love_number": false
+    }
+  }
+]

@@ -1,0 +1,92 @@
+{
+  "steps": [
+    {
+      "load_spice_kernels": {
+        "standard_kernels": false,
+        "kernel_files": [
+          "data/kernels/pck/naif0012.tls",
+          "data/kernels/pck/pck00011.tpc",
+          "data/kernels/pck/inpop19a_TDB_m100_p100_spice.tpc",
+          "data/kernels/pck/NOE-5-2021.tpc",
+          "data/kernels/pck/gm_de440.tpc",
+          "data/kernels/spk/de440s.bsp",
+          "data/kernels/spk/jup380s.bsp",
+          "data/kernels/fk/juno_v12.tf",
+          "data/kernels/sclk/JNO_SCLKSCET.00212.tsc",
+          "data/kernels/ck/juno_sc_rec_161210_161211_v01.bc",
+          "data/kernels/ck/juno_sc_rec_161211_161217_v01.bc",
+          "data/kernels/ck/juno_sc_rec_161218_161224_v01.bc",
+          "data/kernels/ck/juno_sc_rec_161225_161231_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170101_170107_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170108_170114_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170115_170121_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170122_170128_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170129_170204_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170514_170520_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170518_170518_v01.bc",
+          "data/kernels/ck/juno_sc_rec_170518_170519_v02.bc"
+        ]
+      }
+    },
+    {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
+    {
+      "load_observations": {
+        "output": "observations",
+        "bodies": "bodies",
+        "tracking_data": {
+          "read_odf_data": {
+            "odf_file_names": [
+              "data/odf/GRV_JUGR_2016346_1050M25MC001V01_KA60.ODF",
+              "data/odf/GRV_JUGR_2017138_2346M25MC001V01_KA60.ODF"
+            ],
+            "spacecraft_name": "Juno",
+            "verbose_output": false
+          }
+        }
+      }
+    },
+    {"set_observation_weights": {"observations": "observations", "weights": {"dsn_n_way_averaged_doppler_type": 250000.0}}},
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings.json"}
+      }
+    },
+    {
+      "create_parameters": {
+        "output": "parameters",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings",
+        "settings": {"$ref": "parameter_settings.json"}
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "observation_models",
+        "settings": {"$ref": "observation_models.json"},
+        "observations": "observations",
+        "observable_type": "dsn_n_way_averaged_doppler_type"
+      }
+    },
+    {
+      "create_estimator": {
+        "output": "estimator",
+        "bodies": "bodies",
+        "parameters": "parameters",
+        "propagator_settings": "propagator_settings",
+        "observation_models": "observation_models"
+      }
+    },
+    {
+      "estimate": {
+        "output": "estimation_output",
+        "estimator": "estimator",
+        "observations": "observations",
+        "maximum_iterations": 5,
+        "apriori_sigmas": {"$ref": "generated/apriori_sigmas.json"}
+      }
+    },
+    {"save_results": {"objects": ["observations", "estimation_output"], "directory": "output"}}
+  ]
+}

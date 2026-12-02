@@ -1,0 +1,80 @@
+[
+ {
+  "translational_from_acceleration_settings": {
+   "central_bodies": [
+    "Jupiter"
+   ],
+   "acceleration_settings": {
+    "$ref": "../juno_accelerations.json"
+   },
+   "bodies_to_integrate": [
+    "Juno"
+   ],
+   "initial_states": [
+    859977.8650046365,
+    64690370.44562552,
+    39104405.672417924,
+    1139.6157808243795,
+    29891.27792693778,
+    -49474.22251664829
+   ],
+   "initial_time": 534747888.848,
+   "integrator_settings": {
+    "$ref": "../juno_integrator.json"
+   },
+   "termination_settings": {
+    "non_sequential_termination": {
+     "forward_termination_settings": {
+      "time_termination": {
+       "termination_time": 534778995.346
+      }
+     },
+     "backward_termination_settings": {
+      "time_termination": {
+       "termination_time": 534697488.848
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "translational_from_acceleration_settings": {
+   "central_bodies": [
+    "Jupiter"
+   ],
+   "acceleration_settings": {
+    "$ref": "../juno_accelerations.json"
+   },
+   "bodies_to_integrate": [
+    "Juno"
+   ],
+   "initial_states": [
+    596825.8140436779,
+    62081014.81705899,
+    41859708.983826,
+    2555.4047944186905,
+    32427.483949943187,
+    -48128.77656404744
+   ],
+   "initial_time": 548445716.13,
+   "integrator_settings": {
+    "$ref": "../juno_integrator.json"
+   },
+   "termination_settings": {
+    "non_sequential_termination": {
+     "forward_termination_settings": {
+      "time_termination": {
+       "termination_time": 548476222.575
+      }
+     },
+     "backward_termination_settings": {
+      "time_termination": {
+       "termination_time": 548395316.13
+      }
+     }
+    }
+   }
+  }
+ }
+]

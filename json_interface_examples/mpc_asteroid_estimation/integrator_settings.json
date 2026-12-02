@@ -1,0 +1,18 @@
+{
+  "runge_kutta_variable_step": {
+    "initial_time_step": 72000.0,
+    "coefficient_set": "rkf_78",
+    "step_size_control_settings": {
+      "step_size_control_elementwise_scalar_tolerance": {
+        "relative_error_tolerance": 1.0,
+        "absolute_error_tolerance": 1.0
+      }
+    },
+    "step_size_validation_settings": {
+      "step_size_validation": {
+        "minimum_step": 72000.0,
+        "maximum_step": 72000.0
+      }
+    }
+  }
+}

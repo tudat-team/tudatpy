@@ -1,0 +1,18 @@
+{
+  "body_settings": {
+    "body_name": "${name}",
+    "use_default_settings": true,
+    "ephemeris_settings": {
+      "direct_spice": {
+        "frame_origin": "SSB",
+        "frame_orientation": "J2000",
+        "body_name_to_use": "${name} Barycenter"
+      }
+    },
+    "gravity_field_settings": {
+      "central_spice": {
+        "body_name_to_use": "${name} Barycenter"
+      }
+    }
+  }
+}

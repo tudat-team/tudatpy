@@ -1,0 +1,11 @@
+{
+  "translational_from_acceleration_settings": {
+    "central_bodies": "${central_bodies_hierarchical}",
+    "acceleration_settings": {"$ref": "acceleration_settings.json"},
+    "bodies_to_integrate": "${bodies_to_propagate}",
+    "initial_states": "${initial_states_hierarchical}",
+    "initial_time": "${initial_time}",
+    "integrator_settings": {"$ref": "integrator_settings.json"},
+    "termination_settings": {"$ref": "termination_settings.json"}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "mutual_spherical_harmonic_gravity": {
+    "maximum_degree_body_exerting": 0,
+    "maximum_order_body_exerting": 0,
+    "maximum_degree_body_undergoing": 0,
+    "maximum_order_body_undergoing": 0,
+    "maximum_degree_central_body": 24,
+    "maximum_order_central_body": 2
+  }
+}

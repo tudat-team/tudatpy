@@ -1,0 +1,11 @@
+{
+  "Delfi-C3": {
+    "Sun": ["radiation_pressure", "point_mass_gravity"],
+    "Mars": "point_mass_gravity",
+    "Moon": "point_mass_gravity",
+    "Earth": [
+      {"spherical_harmonic_gravity": {"maximum_degree": 8, "maximum_order": 8}},
+      "aerodynamic"
+    ]
+  }
+}

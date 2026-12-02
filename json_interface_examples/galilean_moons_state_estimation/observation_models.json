@@ -1,0 +1,62 @@
+[
+  {
+    "cartesian_position": {
+      "link_ends": {
+        "link_definition": {
+          "link_ends": {
+            "observed_body": {
+              "body_origin_link_end_id": {
+                "body_name": "Io"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "cartesian_position": {
+      "link_ends": {
+        "link_definition": {
+          "link_ends": {
+            "observed_body": {
+              "body_origin_link_end_id": {
+                "body_name": "Europa"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "cartesian_position": {
+      "link_ends": {
+        "link_definition": {
+          "link_ends": {
+            "observed_body": {
+              "body_origin_link_end_id": {
+                "body_name": "Ganymede"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "cartesian_position": {
+      "link_ends": {
+        "link_definition": {
+          "link_ends": {
+            "observed_body": {
+              "body_origin_link_end_id": {
+                "body_name": "Callisto"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]

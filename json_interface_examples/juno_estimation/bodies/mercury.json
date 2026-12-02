@@ -1,0 +1,8 @@
+{
+  "get_default_single_body_settings_time_limited": {
+    "body_name": "Mercury",
+    "initial_time": {"$ref": "../generated/ephemeris_start_time.json"},
+    "final_time": {"$ref": "../generated/ephemeris_end_time.json"},
+    "base_frame_orientation": "J2000"
+  }
+}

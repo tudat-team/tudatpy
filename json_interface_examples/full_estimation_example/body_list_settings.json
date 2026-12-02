@@ -1,0 +1,47 @@
+{
+  "body_list_settings": {
+    "body_settings": {
+      "Sun": {"body_settings": {"body_name": "Sun", "use_default_settings": true}},
+      "Earth": {
+        "body_settings": {
+          "body_name": "Earth",
+          "use_default_settings": true,
+          "ground_station_settings": [
+            {
+              "basic_station": {
+                "station_name": "TrackingStation",
+                "station_nominal_position": [0.0, 0.9076876244981594, 0.07601886276816422],
+                "station_position_element_type": "geodetic_position_type"
+              }
+            }
+          ]
+        }
+      },
+      "Moon": {"body_settings": {"body_name": "Moon", "use_default_settings": true}},
+      "Mars": {"body_settings": {"body_name": "Mars", "use_default_settings": true}},
+      "Venus": {"body_settings": {"body_name": "Venus", "use_default_settings": true}},
+      "Delfi-C3": {
+        "body_settings": {
+          "body_name": "Delfi-C3",
+          "use_default_settings": false,
+          "aerodynamic_coefficient_settings": {
+            "constant": {
+              "reference_area": 0.035,
+              "constant_force_coefficient": [1.2, 0.0, 0.0]
+            }
+          },
+          "radiation_pressure_target_settings": {
+            "cannonball_radiation_target": {
+              "reference_area": 0.035,
+              "radiation_pressure_coefficient": 1.2,
+              "per_source_occulting_bodies": {"Sun": ["Earth"]}
+            }
+          },
+          "rigid_body_settings": {"constant_rigid_body_properties": {"mass": 2.2}}
+        }
+      }
+    },
+    "global_frame_origin": "Earth",
+    "global_frame_orientation": "J2000"
+  }
+}

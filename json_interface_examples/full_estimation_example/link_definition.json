@@ -1,0 +1,8 @@
+{
+  "link_definition": {
+    "link_ends": {
+      "receiver": {"body_reference_point_link_end_id": {"body_name": "Earth", "reference_point_id": "TrackingStation"}},
+      "transmitter": {"body_origin_link_end_id": {"body_name": "Delfi-C3"}}
+    }
+  }
+}
