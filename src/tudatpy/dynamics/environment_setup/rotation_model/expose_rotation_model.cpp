@@ -443,6 +443,7 @@ void expose_rotation_model_setup( py::module& m )
            py::arg_v( "short_term_eop_interpolation_settings",
                       std::shared_ptr< tudat::interpolators::InterpolatorGenerationSettings< double > >( ),
                       "None" ),
+           py::arg_v( "precession_nutation_theory_override_for_rotation_derivative", std::optional< tba::IAUConventions >( ), "None" ),
            R"doc(
 
  Function for creating high-accuracy Earth rotation model settings.
@@ -534,6 +535,11 @@ void expose_rotation_model_setup( py::module& m )
      Settings to interpolate the short-period corrections :math:`\left(\Delta x_{p}, \Delta y_{p}\right)_{\text{IERS}}` and
      :math:`\Delta\left(UT1 - UTC\right)_{\text{IERS}}`. The same settings are used for both. If ``None``, these are computed
      directly at each epoch.
+ precession_nutation_theory_override_for_rotation_derivative : IAUConventions, default = None
+     Precession-nutation theory used only for the precession-nutation rates, which are used to compute the time derivative of the rotation matrix (which
+     uses a central difference of the angles at :math:`t\pm 30` s). If ``None``, ``precession_nutation_theory`` is used. The setting is provided
+     since the high-fidelity ``iau_2006`` option is computationally expensive and, although necessary for the precession-nutation angles,
+     using a lower-fidelity model (such as ``iau_2000_b``) for precession-nutation angle rates is acceptable for most applications (inducing a station velocity error of up to only about 5e-7 m/s in our tests).
 
  Returns
  -------
