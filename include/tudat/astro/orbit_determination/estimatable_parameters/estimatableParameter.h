@@ -760,6 +760,13 @@ public:
             currentPartial_.block( 0, i, 3, 1 ) =
                     ( upperturbedAcceleration - downperturbedAcceleration ) / ( 2.0 * bodyStatePerturbations_( i ) );
         }
+
+        // Restore nominal state, environment and acceleration
+        accelerationModel->resetCurrentTime( );
+        bodyStateSetFunction_( nominalState );
+        environmentUpdateFunction_( currentTime );
+        accelerationModel->updateMembers( currentTime );
+
         return currentPartial_;
     }
 

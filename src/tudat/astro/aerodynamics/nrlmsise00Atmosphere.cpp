@@ -51,17 +51,15 @@ void NRLMSISE00Atmosphere::computeProperties( const double altitude,
                                               const double geodeticLatitude,
                                               const double time )
 {
-    // Compute the hash key
-    size_t hashKey = hashFunc( altitude, longitude, geodeticLatitude, time );
-
-    // If hash key is same do nothing
-    if( hashKey == hashKey_ )
+    // If the inputs are the same as for the last computation, do nothing
+    const std::array< double, 4 > inputs = { altitude, longitude, geodeticLatitude, time };
+    if( inputs == currentInputs_ )
     {
         return;
     }
     setInputStruct( altitude, longitude, geodeticLatitude, time );
     // Rejected Ap inputs must not be cached, even when the next call uses the same coordinates and epoch.
-    hashKey_ = hashKey;
+    currentInputs_ = inputs;
 
     // Call NRLMSISE00 accounting for the contributions from anomalous oxygen
     if( useAnomalousOxygen_ )

@@ -142,6 +142,9 @@ void loadSpiceKernelInTudat( const std::string& fileName );
 //! @get_docstring(get_total_count_of_kernels_loaded)
 int getTotalCountOfKernelsLoaded( );
 
+//! @get_docstring(get_loaded_kernels)
+std::vector< std::string > getLoadedSpiceKernels( );
+
 //! @get_docstring(clear_kernels)
 void clearSpiceKernels( );
 
@@ -347,6 +350,16 @@ void ensureSpiceErrorHandling( );
  *
  */
 void handleSpiceException( );
+
+/**
+ * @brief Disables the CSPICE traceback (call-chain bookkeeping) for the remainder of the process.
+ *
+ * Every CSPICE routine registers its name on entry and exit, so that the chain of calls can be reported when an error
+ * occurs. Disabling this (with `trcoff_c`) reduces the cost of each CSPICE call, without changing any results. The SPICE
+ * error messages are still provided, but the exceptions thrown by ``handleSpiceException`` no longer contain the
+ * call chain. CSPICE does not allow the traceback to be enabled again within the same process.
+ */
+void disableSpiceTraceback( );
 
 }  // namespace spice_interface
 }  // namespace tudat

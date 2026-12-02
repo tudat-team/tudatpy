@@ -40,6 +40,12 @@ enum PanelMaterialPropertyType {
     normal_velocity_ratio_property
 };
 
+//! Base class for models that compute aerodynamic coefficients by summing the pressure and shear force on each panel.
+/*!
+ * The panel force and the Storch, Sentman and Cook coefficients are based on ADBSat: Sinpetru et al., "ADBSat: Methodology
+ * of a novel panel method tool for aerodynamic analysis of satellites", Computer Physics Communications 275 (2022) 108326,
+ * and its code at https://github.com/nhcrisp/ADBSat (toolbox/calc/calc_coeff.m and toolbox/fmf_eq/).
+ */
 class GasSurfaceInteractionModel
 {
 public:
@@ -261,10 +267,14 @@ inline std::vector< AerodynamicCoefficientsIndependentVariables > createIndepend
             return { angle_of_attack_dependent, angle_of_sideslip_dependent };
         }
         case sentman: {
-            return { angle_of_attack_dependent, angle_of_sideslip_dependent, temperature_dependent, velocity_dependent };
+            return { angle_of_attack_dependent,
+                     angle_of_sideslip_dependent,
+                     temperature_dependent,
+                     velocity_dependent,
+                     specific_gas_constant_dependent };
         }
         case cook: {
-            return { angle_of_attack_dependent, angle_of_sideslip_dependent, temperature_dependent };
+            return { angle_of_attack_dependent, angle_of_sideslip_dependent, velocity_dependent, specific_gas_constant_dependent };
         }
         default:
             throw std::runtime_error( "Error, unknown gas surface interaction model " );
@@ -290,17 +300,17 @@ inline std::shared_ptr< GasSurfaceInteractionModel > createGasSurfaceInteraction
             // checking material properties
             for( auto panel : allPanels )
             {
-                if( panel->getNormalAccomodationCoefficient( ) == -1 )
+                if( panel->getNormalAccomodationCoefficient( ) == -1.0 )
                 {
                     throw std::runtime_error( "Error, normal accomodation coefficient for panel type " + panel->getPanelTypeId( ) +
                                               " not defined but is required for Storch model" );
                 }
-                if( panel->getTangentialAccomodationCoefficient( ) == -1 )
+                if( panel->getTangentialAccomodationCoefficient( ) == -1.0 )
                 {
                     throw std::runtime_error( "Error, tangential accomodation coefficient for panel type " + panel->getPanelTypeId( ) +
                                               " not defined but is required for Storch model" );
                 }
-                if( panel->getNormalVelocityAtWallRatio( ) == -1 )
+                if( panel->getNormalVelocityAtWallRatio( ) == -1.0 )
                 {
                     throw std::runtime_error( "Error, normal velocity ratio for panel type " + panel->getPanelTypeId( ) +
                                               " not defined but is required for Storch model" );
@@ -312,7 +322,7 @@ inline std::shared_ptr< GasSurfaceInteractionModel > createGasSurfaceInteraction
             // checking material properties
             for( auto panel : allPanels )
             {
-                if( panel->getEnergyAccomodationCoefficient( ) == -1 )
+                if( panel->getEnergyAccomodationCoefficient( ) == -1.0 )
                 {
                     throw std::runtime_error( "Error, energy accomodation coefficient for panel type " + panel->getPanelTypeId( ) +
                                               " not defined but is required for Sentman model" );
@@ -324,7 +334,7 @@ inline std::shared_ptr< GasSurfaceInteractionModel > createGasSurfaceInteraction
             // checking material properties
             for( auto panel : allPanels )
             {
-                if( panel->getEnergyAccomodationCoefficient( ) == -1 )
+                if( panel->getEnergyAccomodationCoefficient( ) == -1.0 )
                 {
                     throw std::runtime_error( "Error, energy accomodation coefficient for panel type " + panel->getPanelTypeId( ) +
                                               " not defined but is required for Cook model" );
