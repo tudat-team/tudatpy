@@ -58,4 +58,15 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
             "fixed_minute": "12",
         },
     ),
+    DatasetOverride(
+        "um0120",
+        note="Mutual occultations and eclipses from the 2007-2008 campaign.  The "
+        "position angle is measured along the apparent relative trajectory of "
+        "the satellite, not from the reference body's direction, and the "
+        "reference body varies per row through the phenomenon code ('1o2' is "
+        "Ariel occulting Umbriel).  Neither is a separation-vector position "
+        "angle, so the observable is not modelled.",
+        unsupported="position angle is along the apparent relative trajectory "
+        "of a mutual occultation or eclipse",
+    ),
 )
