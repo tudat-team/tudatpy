@@ -94,6 +94,15 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         satellites={"19": "Setebos", "21": "Trinculo"},
     ),
     DatasetOverride(
+        "uo0018",
+        note="Declares UTC, but the recorded times are 1.75 h ahead of it: with "
+        "the declared scale every position is about 950 arcsec out in "
+        "declination, and shifting the epochs by +1.75 h brings all 57 rows to "
+        "under an arcsecond.  The offset is constant across the dataset, so it "
+        "is a clock offset rather than a date error.",
+        epoch_offset_days=1.75 / 24.0,
+    ),
+    DatasetOverride(
         "uo0024",
         note="The descriptor counts 6 positions but the file carries 12: each "
         "epoch appears twice, about 0.02 s apart in right ascension.  Both rows "
