@@ -56,6 +56,8 @@ class DatasetOverride:
             descriptor's own list is wrong or incomplete.
         sexagesimal: Explicit hour/minute/second column names, when the file's
             fields do not sit where the descriptor says they do.
+        position_angle_reversed: Whether the position angle runs from the
+            observed body to the reference rather than the other way round.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -72,6 +74,7 @@ class DatasetOverride:
     aberration: bool | None = None
     satellites: dict[str, str] = field(default_factory=dict)
     sexagesimal: dict[str, str] = field(default_factory=dict)
+    position_angle_reversed: bool = False
     unsupported: str | None = None
 
     @property

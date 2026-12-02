@@ -78,6 +78,8 @@ class StandardFrame:
             dataset that mixes several keeps the first here; the ``satellite``
             column in ``data`` carries the one each row belongs to.
         reference_body: For a relative measurement, the body it is referred to.
+        position_angle_reversed: Whether the position angle runs from the
+            observed body to the reference rather than the other way round.
     """
 
     data: pd.DataFrame
@@ -88,6 +90,7 @@ class StandardFrame:
     time_scale: str
     satellite: str = ""
     reference_body: str = ""
+    position_angle_reversed: bool = False
 
     def __len__(self) -> int:
         return len(self.data)

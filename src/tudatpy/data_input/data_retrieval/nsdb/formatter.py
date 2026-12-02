@@ -255,7 +255,10 @@ def _repeated_digit_match(values: pd.Series, marker: float) -> pd.Series:
     if len(set(digits)) != 1:
         return pd.Series(False, index=values.index)
     pattern = rf"^-?{digits[0]}+(\.{digits[0]}+)?$"
-    return values.astype(str).str.strip().str.match(pattern).fillna(False)
+    # A float column renders 999 as "999.0", so the trailing ".0" is dropped
+    # before matching; an integer column renders it as "999" already.
+    text = values.astype(str).str.strip().str.replace(r"\.0+$", "", regex=True)
+    return text.str.match(pattern).fillna(False)
 
 
 def _scaled(series: pd.Series, column_name: str, override: DatasetOverride | None) -> pd.Series:
@@ -780,6 +783,9 @@ def format_frame(
         time_scale=scale,
         satellite=satellite,
         reference_body=_reference_body(parameters.get("relative_to", ""), record),
+        position_angle_reversed=bool(
+            override is not None and override.position_angle_reversed
+        ),
     )
 
 

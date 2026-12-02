@@ -12,8 +12,17 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
         "um0064",
         note="Declares 'Paris Mean Time' but was observed at USNO Washington "
-        "(786); the descriptor names the wrong clock, a 5.29 h error.",
+        "(786), a 5.29 h error; and its position angle runs from the reference "
+        "satellite to the observed one, the opposite of um0043 and the rest, so "
+        "every satellite-against-satellite pair is 180 degrees out.",
         time_scale="Washington Mean Time",
+        position_angle_reversed=True,
+    ),
+    DatasetOverride(
+        "um0083",
+        note="Declares 'Sideral Time, Paris Mean Time' but was observed at "
+        "Munich (532); the descriptor names the wrong meridian, a 0.5 h error.",
+        time_scale="Munich Mean Time",
     ),
     DatasetOverride(
         "um0053",
