@@ -576,13 +576,13 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
     # A declination between -1 and 0 degrees is written "-00 49 55.7", so the
     # sign lives in the text of the degree field rather than in its value:
     # np.sign(-0.0) is 0.0, and the sign would be lost.  Some files instead
-    # write "0 -51 21.7", putting the sign on the minute field, so both are
-    # consulted and a negative in either makes the whole value negative.
-    major_text = data[parts[0]].astype(str).str.strip()
-    middle_text = data[parts[1]].astype(str).str.strip()
+    # write "0 -51 21.7", putting the sign on the minute field, and uo0018
+    # writes "00  0 -44.3", putting it on the seconds.  All three are
+    # consulted, and a negative in any makes the whole value negative.
+    texts = [data[part].astype(str).str.strip() for part in parts if part is not None]
     sign = np.sign(major).replace(0.0, 1.0)
-    sign = sign.where(~major_text.str.startswith("-"), -1.0)
-    sign = sign.where(~middle_text.str.startswith("-"), -1.0)
+    for text in texts:
+        sign = sign.where(~text.str.startswith("-"), -1.0)
     if parts[2] is None:
         magnitude = major.abs() + middle.abs() / 60.0
     else:
