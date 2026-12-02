@@ -770,7 +770,7 @@ def format_frame(
 
     frame["data_source"] = "nsdb"
     frame["source_set_id"] = record.identifier
-    frame["observatory_code"] = record.primary_observatory_code or ""
+    frame["observatory_code"] = _observatory_column(data, columns, record)
     frame["reference"] = (record.reference or "").split("\n")[0]
     frame["original_equinox"] = parameters.get("epoch_of_equinox", "")
     frame["original_reference_frame"] = parameters.get("reference_frame", "")
@@ -947,6 +947,30 @@ def _satellite_column(
     if resolved.isna().all():
         resolved = raw.map(lambda value: lookup.get(str(int(value)) if value.isdigit() else ""))
     return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
+
+
+def _observatory_column(
+    data: pd.DataFrame, columns, record: DatasetRecord
+) -> pd.Series:
+    """The observatory code each row was measured from.
+
+    A dataset may be measured from more than one station, and says which in a
+    per-row code column: um0030 uses both 711 and 703, and nm1035 spans eleven
+    sites.  The descriptor's observatory list is only a legend, so the row's own
+    code wins; a dataset with no such column uses the first listed observatory.
+    """
+    default = record.primary_observatory_code or ""
+    column = _component(
+        columns,
+        ("n obs", "observatory code", "code of observatory", "number of observatory"),
+        # um0034's plate identifier names the observatory in its description but
+        # holds a plate label such as "P34", not a code.
+        exclude=("plate", "identificator", "identifier"),
+    )
+    if column is None:
+        return pd.Series(default, index=data.index, dtype=object)
+    raw = data[column].astype(str).str.strip()
+    return raw.where(raw.str.fullmatch(r"[A-Z]?\d+"), default).astype(object)
 
 
 #: "U4 - Oberon : 2598" or "Uranus: 113, Titania: 39" in the "relative to" field.
