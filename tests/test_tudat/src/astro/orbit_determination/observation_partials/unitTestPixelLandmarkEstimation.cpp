@@ -842,6 +842,7 @@ BOOST_AUTO_TEST_CASE( testObservedLandmarkParameterSettings )
     const std::shared_ptr< ObservationDataset< double, double > > dataset =
             createObservationDataset< double, double >( loaded.observationCollection_ );
     BOOST_CHECK_EQUAL( getObservedReferencePointPositionParameterSettings( dataset, "Target" ).size( ), 2 );
+    BOOST_CHECK( getObservedReferencePointPositionParameterSettings( dataset, "Spacecraft" ).empty( ) );
 
     // Reject the observations of L2. They stay in the dataset, but are no longer used.
     const double earlyTime = sumImageTdbTimeForTest( earlyImage );

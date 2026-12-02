@@ -4872,7 +4872,8 @@ tudatpy.estimation.observations.ObservationCollection
 
         Gives one ``ground_station_position`` parameter per reference point (for example a SUM/LMK landmark) on
         ``body_name`` that has observations in ``observation_dataset``, ordered by name. Reference points whose
-        observations were all rejected or removed get no parameter.
+        observations were all rejected or removed get no parameter. Camera receivers in pixel-coordinate observations
+        are excluded.
 
         Parameters
         ----------

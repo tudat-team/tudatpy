@@ -451,7 +451,7 @@ void setTrackingSupplementaryDataInBodies( simulation_setup::SystemOfBodies& bod
 //! Function to create position parameter settings for the reference points (e.g. landmarks) on a body that have observations.
 /*!
  *  Gives one ground_station_position parameter per reference point, ordered by name. Reference points whose observations
- *  were all rejected or removed get no parameter.
+ *  were all rejected or removed get no parameter. Camera receivers in pixel-coordinate observations are excluded.
  *  \param observationDataset Observations to be used in the estimation.
  *  \param bodyName Name of the body the reference points are fixed to.
  *  \return Position parameter settings, one per observed reference point.
@@ -474,9 +474,13 @@ std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameterSettin
     std::set< std::string > observedReferencePoints;
     for( const unsigned int setId : observedSetIds )
     {
-        const unsigned int linkDefinitionId = observationDataset->getObservationSetMetadata( setId ).linkDefinitionId_;
-        for( const auto& linkEnd : observationDataset->getLinkDefinition( linkDefinitionId ).linkEnds_ )
+        const auto& metadata = observationDataset->getObservationSetMetadata( setId );
+        for( const auto& linkEnd : observationDataset->getLinkDefinition( metadata.linkDefinitionId_ ).linkEnds_ )
         {
+            if( metadata.observableType_ == pixel_coordinates && linkEnd.first == receiver )
+            {
+                continue;
+            }
             if( linkEnd.second.bodyName_ == bodyName && !linkEnd.second.getReferencePointName( ).empty( ) )
             {
                 observedReferencePoints.insert( linkEnd.second.getReferencePointName( ) );
