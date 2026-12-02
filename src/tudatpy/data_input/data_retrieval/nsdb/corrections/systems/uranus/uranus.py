@@ -85,4 +85,12 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         unsupported="position angle is along the apparent relative trajectory "
         "of a mutual occultation or eclipse",
     ),
+    DatasetOverride(
+        "uo0009",
+        note="The satellite list labels index 19 'U19-Prospero', a duplicate of "
+        "index 18, and leaves index 21 blank.  The data file's own positions "
+        "identify 19 as Setebos and 21 as Trinculo: each matches its named body "
+        "to about 5 arcsec and no other body to better than 400.",
+        satellites={"19": "Setebos", "21": "Trinculo"},
+    ),
 )

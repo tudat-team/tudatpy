@@ -30,10 +30,11 @@ _PLANET = re.compile(r"^(?:(\d+)\s*-\s*)?(.+)$")
 #: ``N1 - Triton : 433``, ``N1-Triton:433``, ``02 - N2 Nereid : 91``, where the
 #: leading number is the satellite's own number rather than a designation, and
 #: ``S/2002 N 1``, a provisional designation with no permanent number yet.
-_SATELLITE = re.compile(r"^([A-Za-z]\d+|S/\d{4}\s*N\s*\d+)?\s*-?\s*(.*)$")
+_SATELLITE = re.compile(r"^([A-Za-z]\d+|S/\d{4}\s*[A-Z]\s*\d+)?\s*-?\s*(.*)$")
 
-#: A provisional designation on its own, e.g. ``S/2002 N05``.
-_PROVISIONAL = re.compile(r"^S/\d{4}\s*N\s*\d+$")
+#: A provisional designation on its own, e.g. ``S/2002 N05`` or ``S/2023 U1``.
+#: The planet letter is not always N: the Uranian descriptors write U.
+_PROVISIONAL = re.compile(r"^S/\d{4}\s*[A-Z]\s*\d+$")
 
 #: ``083 - Bordeaux``, ``H80 -``, ``999 Bordeaux-Floirac``, ``Cambridge``.
 _OBSERVATORY = re.compile(r"^(?:(\d+|[A-Z]\d{2})\s*-?\s*)?(.*)$")
@@ -250,8 +251,10 @@ def _parse_satellites(block: str) -> dict[str, dict]:
     satellites: dict[str, dict] = {}
     # Entries are separated by a comma or, in the Uranian descriptors, by
     # nothing at all: "U1-Ariel : 42 U2-Umbriel : 47".  Split before each
-    # designation, which is a letter-digit pair at the start of an entry.
-    text = re.sub(r"\s+(?=[A-Za-z]\d+\s*-)", ",", block.replace("\n", " "))
+    # designation, which is a letter-digit pair at the start of an entry.  A
+    # designation may follow the satellite's own index ("16 - U16-Caliban"),
+    # so the split must not fire between the two.
+    text = re.sub(r"(?<!\d\s-)\s+(?=[A-Za-z]\d+\s*-)", ",", block.replace("\n", " "))
     for entry in text.split(","):
         entry = entry.strip()
         if not entry:
@@ -260,7 +263,8 @@ def _parse_satellites(block: str) -> dict[str, dict]:
         if not head:
             head, count = entry, ""
         # A leading number is the satellite's own index, which the data file
-        # repeats in its "N sat" column.
+        # repeats in its "N sat" column.  It may be followed by a designation
+        # ("16 - U16-Caliban") or by the name alone ("9 - N9 Laomedeia").
         index = ""
         leading = re.match(r"^(\d+)\s*-\s*", head.strip())
         if leading is not None:
@@ -274,17 +278,28 @@ def _parse_satellites(block: str) -> dict[str, dict]:
         # A provisional designation is the name when no permanent one is given.
         if not name and designation and _PROVISIONAL.match(designation):
             name, designation = designation, ""
+        # An entry may carry only an index, as uo0009's "21 - U21-" does.  Keep
+        # it so the data file's own index still resolves, and let an override
+        # name the body.
         if not name:
-            continue
+            if not index:
+                continue
+            name = f"U{index}"
         # "U1-Ariel/U4" is Ariel measured against Oberon, so the entry names a
-        # pair rather than a single body.
+        # pair rather than a single body.  A provisional designation also
+        # carries a slash ("S/1999 U 1 Setebos"), so only a slash after the
+        # designation can introduce the reference.
         relative_to = ""
-        if "/" in name:
+        if "/" in name and not _PROVISIONAL.match(name):
             name, _, relative_to = name.partition("/")
             name, relative_to = name.strip(), relative_to.strip()
         # A pair is its own entry: "Ariel" and "Ariel/U4" are different
-        # measurements, and collapsing them would lose one.
+        # measurements, and collapsing them would lose one.  So is a repeated
+        # name under a different index: uo0009 lists "18 - U18-Prospero" and
+        # "19 - U19-Prospero", which are two bodies the descriptor mislabels.
         key = f"{name}/{relative_to}" if relative_to else name
+        if key in satellites:
+            key = f"{key}#{index or len(satellites)}"
         satellites[key] = {
             "designation": designation or "",
             "index": index,

@@ -262,6 +262,16 @@ SATELLITE_NAMES: dict[str, str] = {
     "s/2002 n 4": "Neso",
     "s/2003 n 1": "Psamathe",
     "s/2004 n 1": "Hippocamp",
+    # Uranian designations that have since been named.  Each was confirmed
+    # against the ephemeris: the dataset's own positions match the named body
+    # to tens of arcseconds and no other body to better than several hundred.
+    "s/1999 u 1": "Setebos",
+    "s/1999 u 2": "Stephano",
+    "s/1999 u 3": "Prospero",
+    "s/2001 u 1": "Trinculo",
+    "s/2001 u 2": "Ferdinand",
+    "s/2001 u 3": "Francisco",
+    "s/2003 u 3": "Margaret",
 }
 
 
@@ -273,7 +283,8 @@ def satellite_name(name: object) -> str:
     An unrecognised name is returned unchanged, with its spaces folded.
     """
     text = re.sub(r"\s+", " ", ("" if name is None else str(name)).strip())
-    # "S/2002 N05" and "S/2002 N 5" are the same designation.
-    text = re.sub(r"^(S/\d{4})\s*N\s*0*(\d+)$", r"\1 N \2", text, flags=re.IGNORECASE)
+    # "S/2002 N05" and "S/2002 N 5" are the same designation, and the planet
+    # letter is not always N: the Uranian descriptors write U.
+    text = re.sub(r"^(S/\d{4})\s*([A-Z])\s*0*(\d+)$", r"\1 \2 \3", text, flags=re.IGNORECASE)
     permanent = SATELLITE_NAMES.get(text.lower(), text)
     return permanent.replace(" ", "_")

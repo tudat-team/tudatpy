@@ -20,6 +20,7 @@ from .errors import NSDBFormatError
 from .frame import (
     NOT_GIVEN,
     CoordinateKind,
+    FrameCenter,
     ObservationType,
     StandardFrame,
 )
@@ -837,7 +838,7 @@ def format_frame(
         data=frame,
         observation_type=observation_type,
         coordinate_kind=kind,
-        frame_center=aliases.frame_center(parameters.get("center_of_frame", "")),
+        frame_center=_frame_center(parameters.get("center_of_frame", ""), record),
         reference_frame=aliases.reference_frame(parameters.get("reference_frame", "")),
         time_scale=scale,
         satellite=satellite,
@@ -846,6 +847,24 @@ def format_frame(
             override is not None and override.position_angle_reversed
         ),
     )
+
+
+def _frame_center(value: str, record: DatasetRecord) -> FrameCenter:
+    """The frame centre, corrected when the descriptor's own station is a spacecraft.
+
+    ui0001 declares a topocentre but names HST as its only observatory, with no
+    MPC code: the positions are measured from a spacecraft, not from a point on
+    the Earth's surface, and a caller that trusted the label would place a
+    ground station that never existed.
+    """
+    center = aliases.frame_center(value)
+    if center is FrameCenter.TOPOCENTRIC and record.observatories:
+        codes = [entry.get("code") for entry in record.observatories]
+        if all(code is None for code in codes):
+            names = " ".join((entry.get("name") or "") for entry in record.observatories)
+            if re.search(r"hst|hubble|space ?craft|gaia", names, re.IGNORECASE):
+                return FrameCenter.SPACECRAFT
+    return center
 
 
 def _to_tdb(epochs: pd.Series, scale: str, record: DatasetRecord) -> pd.Series:
@@ -953,20 +972,29 @@ def _satellite_column(
     lookup = {}
     for key, entry in record.satellites.items():
         name = entry.get("name") or key
-        for candidate in (entry.get("index"), entry.get("designation"), name):
+        # The row's own index is the primary key, so it is registered first and
+        # never shadowed by a designation: uo0009's "16 - U16-Caliban" would
+        # otherwise register "16" from the designation before the index.
+        index = entry.get("index")
+        if index:
+            lookup.setdefault(str(int(index)) if index.isdigit() else index, name)
+        for candidate in (entry.get("designation"), name):
             if candidate:
                 lookup.setdefault(str(candidate).strip().lower(), name)
         # The index column may drop leading zeros, e.g. "01" for "1".
-        for candidate in (entry.get("index"), entry.get("designation")):
+        for candidate in (entry.get("designation"),):
             digits = re.sub(r"\D", "", candidate or "")
             if digits:
                 lookup.setdefault(str(int(digits)), name)
 
     raw = data[index_column].astype(str).str.strip()
     if override is not None and override.satellites:
+        # The override names only the indices the descriptor gets wrong, so the
+        # rest still come from the descriptor's own list.
         corrected = raw.map(override.satellites)
         if corrected.notna().any():
-            return corrected.fillna(names[0]).map(aliases.satellite_name).astype(object)
+            resolved = corrected.fillna(raw.str.lower().map(lookup))
+            return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
     resolved = raw.str.lower().map(lookup)
     if resolved.isna().all():
         resolved = raw.map(lambda value: lookup.get(str(int(value)) if value.isdigit() else ""))
