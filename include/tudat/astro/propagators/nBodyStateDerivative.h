@@ -175,12 +175,10 @@ public:
             accelerationModelList_.at( i )->resetCurrentTime( );
         }
 
-        for( unsigned int i = 0; i < updateRemovedAccelerations_.size( ); i++ )
+        // All removed central accelerations are reset (also those that are not updated here), since their partials update them
+        for( auto& removedCentralAcceleration : removedCentralAccelerations_ )
         {
-            if( removedCentralAccelerations_.count( updateRemovedAccelerations_.at( i ) ) > 0 )
-            {
-                removedCentralAccelerations_[ updateRemovedAccelerations_.at( i ) ]->resetCurrentTime( );
-            }
+            removedCentralAcceleration.second->resetCurrentTime( );
         }
     }
 
