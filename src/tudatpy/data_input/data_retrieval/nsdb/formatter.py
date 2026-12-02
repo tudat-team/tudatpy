@@ -783,6 +783,15 @@ def format_frame(
             values[mask] = NOT_GIVEN
             frame[target] = values
 
+    # A position angle is written in [0, 360) by nearly every source, while the
+    # rest of the library keeps angles in [-pi, pi].  Left as it stands, an
+    # angle just below north reads as just below 360 degrees and a residual
+    # against a model near zero comes out at -360.
+    if kind is CoordinateKind.POSITION_ANGLE_SEPARATION:
+        angle = frame["first_value"].to_numpy(dtype=float)
+        given = np.isfinite(angle) & (angle != NOT_GIVEN)
+        frame.loc[given, "first_value"] = np.angle(np.exp(1j * angle[given]))
+
     frame["data_source"] = "nsdb"
     frame["source_set_id"] = record.identifier
     frame["observatory_code"] = _observatory_column(data, columns, record)
