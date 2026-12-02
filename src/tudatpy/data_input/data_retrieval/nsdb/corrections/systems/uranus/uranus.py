@@ -59,6 +59,14 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         },
     ),
     DatasetOverride(
+        "um0041",
+        note="Barnard's 1919-1922 position angles for Titania alternate between "
+        "roughly 343 and 170 degrees on adjacent nights, a 180 degree flip that "
+        "no orbit can produce.  The flip is in the published values, not in the "
+        "reading: the same rows carry the same satellite and reference numbers.  "
+        "The separation is unaffected.",
+    ),
+    DatasetOverride(
         "um0072",
         note="Observed at Birr Castle, which the descriptor names only as "
         "'(???) Birr Castle' with no MPC code, and whose timescale is the bare "
