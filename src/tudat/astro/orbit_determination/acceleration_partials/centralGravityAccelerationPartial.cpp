@@ -68,9 +68,6 @@ CentralGravitationPartial::CentralGravitationPartial(
     AccelerationPartial( acceleratedBody, acceleratingBody, gravitationalAcceleration, basic_astrodynamics::point_mass_gravity ),
     gravitationalAcceleration_( gravitationalAcceleration )
 {
-    accelerationUpdateFunction_ = std::bind(
-            &basic_astrodynamics::AccelerationModel< Eigen::Vector3d >::updateMembers, gravitationalAcceleration, std::placeholders::_1 );
-
     accelerationUsesMutualAttraction_ = gravitationalAcceleration->getIsMutualAttractionUsed( );
 }
 

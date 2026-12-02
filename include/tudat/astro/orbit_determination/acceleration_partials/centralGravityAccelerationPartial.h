@@ -179,7 +179,7 @@ public:
      */
     void update( const double currentTime = TUDAT_NAN )
     {
-        accelerationUpdateFunction_( currentTime );
+        gravitationalAcceleration_->updateMembers( currentTime );
 
         if( !( currentTime_ == currentTime ) )
         {
@@ -247,9 +247,6 @@ protected:
 
     //! Acceleration model for which the partials are computed
     std::shared_ptr< gravitation::CentralGravitationalAccelerationModel3d > gravitationalAcceleration_;
-
-    //! Function to update the gravitational acceleration model.
-    std::function< void( const double ) > accelerationUpdateFunction_;
 };
 
 }  // namespace acceleration_partials
