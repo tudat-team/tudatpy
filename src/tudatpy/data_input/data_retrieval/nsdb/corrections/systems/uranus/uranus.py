@@ -59,6 +59,14 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         },
     ),
     DatasetOverride(
+        "um0072",
+        note="Observed at Birr Castle, which the descriptor names only as "
+        "'(???) Birr Castle' with no MPC code, and whose timescale is the bare "
+        "'Sideric Time' with no meridian.  Without either the sidereal time was "
+        "read as UT, putting every epoch 0.53 h out.",
+        time_scale="Birr Castle Mean Time",
+    ),
+    DatasetOverride(
         "um0120",
         note="Mutual occultations and eclipses from the 2007-2008 campaign.  The "
         "position angle is measured along the apparent relative trajectory of "

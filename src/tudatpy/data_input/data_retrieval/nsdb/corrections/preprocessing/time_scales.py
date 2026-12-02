@@ -137,6 +137,7 @@ class MeridianTime(StrEnum):
     CHICAGO = "chicago"
     TASHKENT = "tashkent"
     MUNICH = "munich"
+    BIRR_CASTLE = "birr_castle"
 
 
 #: Longitude of each named meridian, in degrees east of Greenwich.
@@ -152,6 +153,7 @@ MERIDIAN_LONGITUDES: dict[MeridianTime, float] = {
     MeridianTime.CHICAGO: -87.6298,  # Chicago, the meridian the USNO used
     MeridianTime.TASHKENT: 69.2401,  # Tashkent Observatory
     MeridianTime.MUNICH: 11.6084,  # Munich, the meridian um0083 was taken at
+    MeridianTime.BIRR_CASTLE: -7.9217,  # Birr Castle, 7d55m W
 }
 
 #: Named meridians, keyed by the local mean time they define.
@@ -241,6 +243,7 @@ _MERIDIAN_LABELS: dict[str, MeridianTime] = {
     "chicago": MeridianTime.CHICAGO,
     "tashkent": MeridianTime.TASHKENT,
     "munich": MeridianTime.MUNICH,
+    "birr": MeridianTime.BIRR_CASTLE,
     # The corpus misspells both: "Wasington Mean Time" and "Grinwich Mean Time".
     "wasington": MeridianTime.WASHINGTON,
     "grinwich": MeridianTime.GREENWICH,
