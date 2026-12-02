@@ -152,7 +152,7 @@ public:
             // Set block of coefficients that the corrections change (see update)
             numberOfVariedDegrees_ = 0;
             numberOfVariedOrders_ = 0;
-            for( auto variationObject : gravityFieldVariationsSet_->getVariationObjects( ) )
+            for( const auto& variationObject : gravityFieldVariationsSet_->getVariationObjects( ) )
             {
                 numberOfVariedDegrees_ =
                         std::max( numberOfVariedDegrees_, variationObject->getMinimumDegree( ) + variationObject->getNumberOfDegrees( ) );
