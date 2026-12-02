@@ -108,14 +108,9 @@ Eigen::Vector6d getBodyCartesianStateAtEpoch( const std::string& targetBodyName,
     ensureSpiceErrorHandling( );
 
     // Convert the body names to NAIF ids (as done by spkezr_c), and compute the state from these
-    SpiceInt targetBodyId, observerBodyId;
-    SpiceBoolean isTargetIdFound, isObserverIdFound;
-    bods2c_c( getCorrectedTargetBodyName( targetBodyName ).c_str( ), &targetBodyId, &isTargetIdFound );
-    bods2c_c( getCorrectedTargetBodyName( observerBodyName ).c_str( ), &observerBodyId, &isObserverIdFound );
-    if( failed_c( ) )
-    {
-        handleSpiceException( );
-    }
+    int targetBodyId, observerBodyId;
+    const bool isTargetIdFound = getBodyNaifId( getCorrectedTargetBodyName( targetBodyName ), targetBodyId );
+    const bool isObserverIdFound = getBodyNaifId( getCorrectedTargetBodyName( observerBodyName ), observerBodyId );
     if( !isTargetIdFound || !isObserverIdFound )
     {
         const std::string bodyName = isTargetIdFound ? observerBodyName : targetBodyName;
@@ -124,11 +119,8 @@ Eigen::Vector6d getBodyCartesianStateAtEpoch( const std::string& targetBodyName,
                                          "The body name '" + bodyName + "' could not be translated to a NAIF ID code.",
                                          "" );
     }
-    return getBodyCartesianStateFromNaifIdsAtEpoch( static_cast< int >( targetBodyId ),
-                                                    static_cast< int >( observerBodyId ),
-                                                    referenceFrameName,
-                                                    aberrationCorrections,
-                                                    ephemerisTime );
+    return getBodyCartesianStateFromNaifIdsAtEpoch(
+            targetBodyId, observerBodyId, referenceFrameName, aberrationCorrections, ephemerisTime );
 }
 
 //! Get Cartesian state of a body, as observed from another body, with both bodies identified by their NAIF ids
@@ -594,14 +586,14 @@ double getPolarRadius( const std::string& body )
 }
 
 //! Convert a body name to its NAIF identification number.
-int convertBodyNameToNaifId( const std::string& bodyName )
+bool getBodyNaifId( const std::string& bodyName, int& bodyNaifId )
 {
     ensureSpiceErrorHandling( );
 
     // Convert body name to NAIF ID number.
-    SpiceInt bodyNaifId;
+    SpiceInt spiceBodyNaifId;
     SpiceBoolean isIdFound;
-    bods2c_c( bodyName.c_str( ), &bodyNaifId, &isIdFound );
+    bods2c_c( bodyName.c_str( ), &spiceBodyNaifId, &isIdFound );
 
     if( failed_c( ) )
     {
@@ -609,7 +601,15 @@ int convertBodyNameToNaifId( const std::string& bodyName )
     }
 
     // Convert SpiceInt (typedef for long) to int and return.
-    return static_cast< int >( bodyNaifId );
+    bodyNaifId = static_cast< int >( spiceBodyNaifId );
+    return isIdFound;
+}
+
+int convertBodyNameToNaifId( const std::string& bodyName )
+{
+    int bodyNaifId;
+    getBodyNaifId( bodyName, bodyNaifId );
+    return bodyNaifId;
 }
 
 //! Convert a NAIF identification number to its body name.

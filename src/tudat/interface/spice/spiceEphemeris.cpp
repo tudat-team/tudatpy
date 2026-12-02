@@ -67,18 +67,8 @@ SpiceEphemeris::SpiceEphemeris( const std::string& targetBodyName,
     }
 
     // Retrieve NAIF ids (with the same name conversion as in spice_interface::getBodyCartesianStateAtEpoch)
-    spice_interface::ensureSpiceErrorHandling( );
-    SpiceInt targetBodyNaifId, observerBodyNaifId;
-    SpiceBoolean isTargetIdFound, isObserverIdFound;
-    bods2c_c( spice_interface::getCorrectedTargetBodyName( targetBodyName_ ).c_str( ), &targetBodyNaifId, &isTargetIdFound );
-    bods2c_c( spice_interface::getCorrectedTargetBodyName( referenceFrameOrigin_ ).c_str( ), &observerBodyNaifId, &isObserverIdFound );
-    if( failed_c( ) )
-    {
-        spice_interface::handleSpiceException( );
-    }
-    useNaifIds_ = isTargetIdFound && isObserverIdFound;
-    targetBodyNaifId_ = static_cast< int >( targetBodyNaifId );
-    observerBodyNaifId_ = static_cast< int >( observerBodyNaifId );
+    useNaifIds_ = spice_interface::getBodyNaifId( spice_interface::getCorrectedTargetBodyName( targetBodyName_ ), targetBodyNaifId_ ) &&
+            spice_interface::getBodyNaifId( spice_interface::getCorrectedTargetBodyName( referenceFrameOrigin_ ), observerBodyNaifId_ );
 }
 
 //! Get Cartesian state from ephemeris.

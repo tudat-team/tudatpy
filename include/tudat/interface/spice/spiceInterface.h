@@ -147,6 +147,9 @@ double getAverageEquatorialRadius( const std::string& body );
 
 double getPolarRadius( const std::string& body );
 
+//! Function to convert a body name to its NAIF id (bodyNaifId), returning whether the name could be converted
+bool getBodyNaifId( const std::string& bodyName, int& bodyNaifId );
+
 //! @get_docstring(convert_body_name_to_naif_id)
 int convertBodyNameToNaifId( const std::string& bodyName );
 
