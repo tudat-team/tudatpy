@@ -67,14 +67,26 @@ getReferencePointPositionAprioriCovarianceEntries(
     for( const std::shared_ptr< data::TrackingSupplementaryData >& currentData : supplementaryData )
     {
         const std::shared_ptr< data::ReferencePointSupplementaryData >& referencePoint = currentData->getReferencePointSupplementaryData( );
-        if( referencePoint == nullptr || referencePoint->getPositionUncertainty( ).array( ).isNaN( ).all( ) )
+        if( referencePoint == nullptr )
         {
             continue;
+        }
+        const Eigen::Vector3d& uncertainty = referencePoint->getPositionUncertainty( );
+        if( uncertainty.array( ).isNaN( ).all( ) )
+        {
+            continue;
+        }
+        const Eigen::Vector3d variances = uncertainty.array( ).square( );
+        if( ( uncertainty.array( ) <= 0.0 ).any( ) || !variances.allFinite( ) || ( variances.array( ) == 0.0 ).any( ) )
+        {
+            throw std::runtime_error( "Error when creating position covariance for reference point " +
+                                      currentData->getReferencePointName( ) + " on " + currentData->getBodyName( ) +
+                                      ": uncertainties and their squared values must be finite and positive." );
         }
         entries.push_back( std::make_pair( estimatable_parameters::EstimatebleParameterIdentifier(
                                                    estimatable_parameters::ground_station_position,
                                                    std::make_pair( currentData->getBodyName( ), currentData->getReferencePointName( ) ) ),
-                                           Eigen::VectorXd( referencePoint->getPositionUncertainty( ).array( ).square( ) ) ) );
+                                           Eigen::VectorXd( variances ) ) );
     }
     return entries;
 }
@@ -88,6 +100,11 @@ getReferencePointPositionInverseAprioriCovarianceEntries(
     for( auto& entry : entries )
     {
         entry.second = entry.second.array( ).inverse( );
+        if( !entry.second.allFinite( ) )
+        {
+            throw std::runtime_error( "Error when creating inverse position covariance for reference point " + entry.first.second.second +
+                                      " on " + entry.first.second.first + ": inverse variances must be finite." );
+        }
     }
     return entries;
 }

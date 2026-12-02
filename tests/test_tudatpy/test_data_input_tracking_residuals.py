@@ -1006,6 +1006,11 @@ def test_sum_lmk_landmark_position_helpers(tudat_data_dir):
         np.eye(3),
     )
 
+    for invalid_sigma in (0.0, -1.0, np.nan, np.inf):
+        landmark.position_uncertainty = np.array([invalid_sigma, 1.0, 1.0])
+        with pytest.raises(RuntimeError, match="uncertainties.*finite and positive"):
+            get_reference_point_position_inverse_apriori_covariance_entries(supplementary_data)
+
 
 def test_psf_voyager_triton_pixel_line_residuals_are_subpixel(tudat_data_dir):
     test_data_path = tudat_data_dir
