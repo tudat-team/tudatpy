@@ -3,7 +3,7 @@
     "tabulated_simulation_settings": {
       "observable_type": "one_way_instantaneous_doppler_type",
       "link_ends": {"$ref": "link_definition.json"},
-      "simulation_times": {"$ref": "observation_times.json"},
+      "simulation_times": "${observation_times}",
       "viability_settings": {"$ref": "viability_settings.json"}
     }
   },
@@ -11,7 +11,7 @@
     "tabulated_simulation_settings": {
       "observable_type": "one_way_range_type",
       "link_ends": {"$ref": "link_definition.json"},
-      "simulation_times": {"$ref": "observation_times.json"},
+      "simulation_times": "${observation_times}",
       "viability_settings": {"$ref": "viability_settings.json"}
     }
   }

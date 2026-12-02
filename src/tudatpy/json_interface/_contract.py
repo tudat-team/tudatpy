@@ -53,13 +53,14 @@ _CONTAINER_PATTERN = re.compile(r"\[(?P<size>\d*)\]|\{(?P<key>\w*)\}")
 # tudatpy class name (such as "SystemOfBodies"); such properties are written in JSON as the object's name.
 OBJECTS_CONTEXT_KEY = "@objects"
 _VARIABLE_PATTERN = re.compile(r"\$\{(\w+)\}")
-_BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "object", "string"}
+_BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "json_object", "string"}
 CONTRACT_ROOT = Path(__file__).parent / "contracts"
 DEFAULT_TYPE_MODULE_NAMES = (
     "tudatpy.dynamics",
     "tudatpy.estimation",
     "tudatpy.math",
     "tudatpy.astro",
+    "tudatpy.data_input",
 )
 
 
@@ -493,7 +494,7 @@ def _convert_scalar(
     """
 
     if value is None:
-        if type_name in {"any", "object", "null"}:
+        if type_name in {"any", "json_object", "null"}:
             return None
         raise JSONSettingsValidationError(f"{path} must not be null")
     if type_name.startswith("("):
@@ -513,7 +514,7 @@ def _convert_scalar(
             )
             for index, (item, entry_type) in enumerate(zip(value, entry_types))
         )
-    if type_name in {"any", "object"}:
+    if type_name in {"any", "json_object"}:
         return value
     if type_name == "null":
         raise JSONSettingsValidationError(f"{path} must be null")

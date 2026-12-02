@@ -9,9 +9,8 @@
       }
     },
     {
-      "load_observations": {
-        "output": "observations",
-        "bodies": "bodies",
+      "read_tracking_data": {
+        "output": ["tracking_data", "supplementary_data"],
         "tracking_data": [
           {
             "read_80_column_data": {
@@ -46,7 +45,15 @@
               "epoch_end": "${observation_end}"
             }
           }
-        ],
+        ]
+      }
+    },
+    {
+      "create_observation_dataset": {
+        "output": "observations",
+        "bodies": "bodies",
+        "tracking_data": "tracking_data",
+        "supplementary_data": "supplementary_data",
         "apply_corrections": true
       }
     },

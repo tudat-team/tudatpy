@@ -11,13 +11,13 @@
   },
   "create_bodies": {
     "properties": {
-      "settings": "object"
+      "settings": "json_object"
     }
   },
   "create_propagator_settings": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "settings": "object"
+      "settings": "json_object"
     }
   },
   "get_initial_states": {
@@ -26,6 +26,20 @@
       "bodies_to_propagate": "string[]",
       "central_bodies": "string[]",
       "epoch": "float"
+    }
+  },
+  "get_ephemeris_state": {
+    "properties": {
+      "ephemeris_settings": "dynamics.environment_setup.ephemeris",
+      "body": "string",
+      "epoch": "float"
+    }
+  },
+  "get_regular_epochs": {
+    "properties": {
+      "start_epoch": "float",
+      "end_epoch": "float",
+      "step": "float"
     }
   },
   "propagate": {
@@ -38,7 +52,7 @@
     "properties": {
       "bodies": "SystemOfBodies",
       "propagator_settings": "PropagatorSettings",
-      "settings": "object"
+      "settings": "json_object"
     }
   },
   "perturb_parameters": {
@@ -49,7 +63,7 @@
   },
   "create_observation_models": {
     "properties": {
-      "settings": "object",
+      "settings": "json_object",
       "observations": "ObservationDataset",
       "observable_type": "ObservableType"
     },
@@ -69,7 +83,7 @@
   "simulate_observations": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "settings": "object",
+      "settings": "json_object",
       "estimator": "Estimator",
       "observation_models": "ObservationModelSettings[]",
       "gaussian_noise": "float{ObservableType}"
@@ -80,13 +94,20 @@
       "gaussian_noise": {}
     }
   },
-  "load_observations": {
+  "read_tracking_data": {
+    "properties": {
+      "tracking_data": "json_object"
+    }
+  },
+  "create_observation_dataset": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "tracking_data": "object",
+      "tracking_data": "TrackingData[]",
+      "supplementary_data": "TrackingSupplementaryData[]",
       "apply_corrections": "bool"
     },
     "optional": {
+      "supplementary_data": [],
       "apply_corrections": false
     }
   },

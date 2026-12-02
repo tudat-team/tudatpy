@@ -3,9 +3,9 @@
     "central_bodies": ["Mars"],
     "acceleration_settings": {"$ref": "acceleration_settings_simulation.json"},
     "bodies_to_integrate": ["MEX"],
-    "initial_states": {"$ref": "initial_state.json"},
-    "initial_time": 126230400.0,
+    "initial_states": "${initial_state}",
+    "initial_time": "${start_epoch}",
     "integrator_settings": {"$ref": "integrator_settings.json"},
-    "termination_settings": {"time_termination": {"termination_time": 127094400.0}}
+    "termination_settings": {"time_termination": {"termination_time": "${end_epoch}"}}
   }
 }

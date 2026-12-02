@@ -9,16 +9,23 @@
       }
     },
     {
-      "load_observations": {
-        "output": "observations",
-        "bodies": "bodies",
+      "read_tracking_data": {
+        "output": ["tracking_data", "supplementary_data"],
         "tracking_data": {
           "read_80_column_data": {
             "file_names": ["mpc_${target}_observations.txt"],
             "add_star_catalog_corrections": true,
             "weighing_scheme": "VFCC17"
           }
-        },
+        }
+      }
+    },
+    {
+      "create_observation_dataset": {
+        "output": "observations",
+        "bodies": "bodies",
+        "tracking_data": "tracking_data",
+        "supplementary_data": "supplementary_data",
         "apply_corrections": true
       }
     },

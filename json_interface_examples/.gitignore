@@ -3,3 +3,5 @@ output/
 # Downloaded by the preprocessing scripts
 juice_flybys/kernels/
 juno_estimation/data/
+# Downloaded: Mars Express kernel of the original example
+estimation_dynamical_models/*.BSP

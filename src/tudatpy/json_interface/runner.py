@@ -32,7 +32,9 @@ from ._environment import body_list_settings_context
 from ._propagator import propagator_settings_context
 
 if TYPE_CHECKING:
+    from tudatpy.data_input.tracking_data import TrackingData, TrackingSupplementaryData
     from tudatpy.dynamics.environment import SystemOfBodies
+    from tudatpy.dynamics.environment_setup.ephemeris import EphemerisSettings
     from tudatpy.dynamics.parameters import EstimatableParameterSet
     from tudatpy.dynamics.simulator import DynamicsSimulator
     from tudatpy.dynamics.propagation_setup.propagator import PropagatorSettings
@@ -258,19 +260,65 @@ def simulate_observations(
     )
 
 
-def load_observations(
-    bodies: SystemOfBodies, tracking_data: Any, apply_corrections: bool = False
+def read_tracking_data(
+    tracking_data: Any,
+) -> tuple[list[TrackingData], list[TrackingSupplementaryData]]:
+    """Read tracking data with one or more tracking-data readers, without a system of bodies. Returns the tracking
+    data and the supplementary data that the readers provide (for
+    :func:`~tudatpy.json_interface.runner.create_observation_dataset`)."""
+
+    data = []
+    supplementary_data = []
+    for reader_output in _convert_list(tracking_data, _TRACKING_DATA_TYPE, "tracking_data"):
+        # Readers return tracking data, or a tuple of tracking data and supplementary data
+        if isinstance(reader_output, tuple):
+            reader_output, supplementary = reader_output
+            supplementary_data.extend(supplementary)
+        data.extend(reader_output if isinstance(reader_output, list) else [reader_output])
+    return data, supplementary_data
+
+
+def create_observation_dataset(
+    bodies: SystemOfBodies,
+    tracking_data: list[TrackingData | list[TrackingData]],
+    supplementary_data: list[TrackingSupplementaryData | list[TrackingSupplementaryData]] = [],
+    apply_corrections: bool = False,
 ) -> ObservationDataset:
-    """Read tracking data and create an observation dataset from them (see
-    :func:`~tudatpy.estimation.observations.load_observation_dataset`)."""
+    """Store the supplementary data in the bodies and create an observation dataset from the tracking data (see
+    :func:`~tudatpy.estimation.observations.create_observation_dataset_from_tracking_data`)."""
 
     from tudatpy.estimation import observations
 
-    return observations.load_observation_dataset(
-        _convert_list(tracking_data, _TRACKING_DATA_TYPE, "tracking_data"),
-        bodies,
-        apply_corrections,
+    if supplementary_data:
+        observations.set_tracking_supplementary_data_in_bodies(bodies, _flatten(supplementary_data))
+    return observations.create_observation_dataset_from_tracking_data(
+        _flatten(tracking_data), bodies, apply_corrections
     )
+
+
+def get_ephemeris_state(
+    ephemeris_settings: EphemerisSettings, body: str, epoch: float
+) -> list[float]:
+    """Return the Cartesian state of a body at an epoch from an ephemeris created from the given ephemeris settings
+    (see :func:`~tudatpy.dynamics.environment_setup.create_body_ephemeris`), for instance from a TLE (``sgp4``) or
+    from SPICE (``direct_spice``)."""
+
+    from tudatpy.dynamics import environment_setup
+
+    return (
+        environment_setup.create_body_ephemeris(ephemeris_settings, body)
+        .cartesian_state(epoch)
+        .tolist()
+    )
+
+
+def get_regular_epochs(start_epoch: float, end_epoch: float, step: float) -> list[float]:
+    """Return the epochs from ``start_epoch`` up to, but not including, ``end_epoch`` with a constant step, for
+    instance as the times of simulated observations."""
+
+    import numpy as np
+
+    return np.arange(start_epoch, end_epoch, step).tolist()
 
 
 def set_observation_weights(
@@ -401,11 +449,17 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
     steps = substitute_variables(document["steps"], variables, "setup.steps")
     # Names of step results, which ${name} may also refer to: they are inserted when the step using them runs.
     outputs = {
-        arguments["output"]
+        name
         for step in steps
         if isinstance(step, dict)
         for arguments in step.values()
-        if isinstance(arguments, dict) and isinstance(arguments.get("output"), str)
+        if isinstance(arguments, dict)
+        for name in (
+            arguments.get("output")
+            if isinstance(arguments.get("output"), list)
+            else [arguments.get("output")]
+        )
+        if isinstance(name, str)
     }
     clashes = outputs & variables.keys()
     if clashes:
@@ -447,10 +501,15 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
                 f"{path}.{step_name}",
                 strict=True,
             )
+            # A step returning several results may name them in a list (null discards a result)
             output = arguments.pop("output", None)
-            if output is not None and (not isinstance(output, str) or output in workspace):
+            names = output if isinstance(output, list) else [output]
+            if any(
+                name is not None and (not isinstance(name, str) or name in workspace)
+                for name in names
+            ):
                 raise JSONSettingsValidationError(
-                    f"{path}.{step_name}.output must be a new name, got {output!r}"
+                    f"{path}.{step_name}.output must contain new names, got {output!r}"
                 )
             try:
                 result = create_settings_object(
@@ -465,7 +524,15 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
                 if str(error).startswith(path):
                     raise
                 raise JSONSettingsValidationError(f"{path}.{step_name}: {error}") from error
-            if output is not None:
+            if isinstance(output, list):
+                if not isinstance(result, (tuple, list)) or len(result) != len(output):
+                    raise JSONSettingsValidationError(
+                        f"{path}.{step_name} does not return the {len(output)} results named in its output"
+                    )
+                workspace.update(
+                    {name: value for name, value in zip(output, result) if name is not None}
+                )
+            elif output is not None:
                 if result is None:
                     raise JSONSettingsValidationError(
                         f"{path}.{step_name} has no result to store as {output!r}"

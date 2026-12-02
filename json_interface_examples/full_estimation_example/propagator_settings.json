@@ -3,11 +3,11 @@
     "central_bodies": ["Earth"],
     "acceleration_settings": {"$ref": "acceleration_settings.json"},
     "bodies_to_integrate": ["Delfi-C3"],
-    "initial_states": {"$ref": "initial_state.json"},
-    "initial_time": -10.0,
+    "initial_states": "${initial_state}",
+    "initial_time": "${initial_time}",
     "integrator_settings": {
       "runge_kutta_fixed_step": {"time_step": 60.0, "coefficient_set": "rkdp_87"}
     },
-    "termination_settings": {"time_termination": {"termination_time": 259210.0}}
+    "termination_settings": {"time_termination": {"termination_time": "${final_time}"}}
   }
 }

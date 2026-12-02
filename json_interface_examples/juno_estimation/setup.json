@@ -30,9 +30,8 @@
     },
     {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
     {
-      "load_observations": {
-        "output": "observations",
-        "bodies": "bodies",
+      "read_tracking_data": {
+        "output": ["tracking_data", "supplementary_data"],
         "tracking_data": {
           "read_odf_data": {
             "odf_file_names": [
@@ -43,6 +42,15 @@
             "verbose_output": false
           }
         }
+      }
+    },
+    {
+      "create_observation_dataset": {
+        "output": "observations",
+        "bodies": "bodies",
+        "tracking_data": "tracking_data",
+        "supplementary_data": "supplementary_data",
+        "apply_corrections": false
       }
     },
     {"set_observation_weights": {"observations": "observations", "weights": {"dsn_n_way_averaged_doppler_type": 250000.0}}},

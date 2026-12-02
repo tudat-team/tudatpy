@@ -1,6 +1,31 @@
 {
+  "variables": {
+    "observation_start": 0.0,
+    "observation_end": 259200.0,
+    "initial_time": -10.0,
+    "final_time": 259210.0
+  },
   "steps": [
     "load_spice_kernels",
+    {
+      "get_ephemeris_state": {
+        "output": "initial_state",
+        "ephemeris_settings": {"sgp4": {
+          "tle_line_1": "1 32789U 07021G   08119.60740078 -.00000054  00000-0  00000+0 0  9999",
+          "tle_line_2": "2 32789 098.0082 179.6267 0015321 307.2977 051.0656 14.81417433    68"
+        }},
+        "body": "Delfi-C3",
+        "epoch": "${initial_time}"
+      }
+    },
+    {
+      "get_regular_epochs": {
+        "output": "observation_times",
+        "start_epoch": "${observation_start}",
+        "end_epoch": "${observation_end}",
+        "step": 60.0
+      }
+    },
     {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
     {
       "create_propagator_settings": {

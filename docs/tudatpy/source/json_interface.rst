@@ -91,6 +91,10 @@ variable and an output.
 
 .. autofunction:: tudatpy.json_interface.runner.get_initial_states
 
+.. autofunction:: tudatpy.json_interface.runner.get_ephemeris_state
+
+.. autofunction:: tudatpy.json_interface.runner.get_regular_epochs
+
 .. autofunction:: tudatpy.json_interface.runner.propagate
 
 .. autofunction:: tudatpy.json_interface.runner.create_parameters
@@ -103,7 +107,9 @@ variable and an output.
 
 .. autofunction:: tudatpy.json_interface.runner.simulate_observations
 
-.. autofunction:: tudatpy.json_interface.runner.load_observations
+.. autofunction:: tudatpy.json_interface.runner.read_tracking_data
+
+.. autofunction:: tudatpy.json_interface.runner.create_observation_dataset
 
 .. autofunction:: tudatpy.json_interface.runner.set_observation_weights
 

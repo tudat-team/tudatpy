@@ -1,6 +1,28 @@
 {
+  "variables": {
+    "start_epoch": 126230400.0,
+    "end_epoch": 127094400.0
+  },
   "steps": [
-    "load_spice_kernels",
+    {"load_spice_kernels": {"kernel_files": ["ORMM_T19_031222180906_00052.BSP"]}},
+    {
+      "get_ephemeris_state": {
+        "output": "initial_state",
+        "ephemeris_settings": {"direct_spice": {
+          "frame_origin": "Mars", "frame_orientation": "ECLIPJ2000", "body_name_to_use": "MEX"
+        }},
+        "body": "MEX",
+        "epoch": "${start_epoch}"
+      }
+    },
+    {
+      "get_regular_epochs": {
+        "output": "observation_times",
+        "start_epoch": "${start_epoch}",
+        "end_epoch": "${end_epoch}",
+        "step": 60.0
+      }
+    },
     {"create_bodies": {"output": "bodies_simulation", "settings": {"$ref": "body_list_settings.json"}}},
     {
       "create_propagator_settings": {
