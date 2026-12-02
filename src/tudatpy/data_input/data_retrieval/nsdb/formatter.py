@@ -90,22 +90,33 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
     # a numeric dtype and fail on those rows.  The rows are split by hand because
     # a file may be ragged: no0007 carries a trailing column on some rows only,
     # and pandas would reject the whole file rather than the odd row.
-    rows = [
-        line.split()
+    lines = [
+        line
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
+    rows = [line.split() for line in lines]
     width = max((len(row) for row in rows), default=0)
-    frame = pd.DataFrame([row + [None] * (width - len(row)) for row in rows], dtype=object)
-    # Some descriptors under-declare the format: the file carries a trailing
-    # filter or band column that the Format section never mentions.  Name the
-    # extras rather than letting them land in the last declared column, and leave
-    # them as text since nothing declares their type.
     # A descriptor may declare one column for a triple of fields, as um0043 does
     # with "Hour, minute, second of the observation of P".  Expand those before
     # naming, or every later column shifts by two.
     names = _expand_triples(names)
     declared = len(names)
+    frame = None
+    if width < declared:
+        # A row may omit a field the descriptor declares, leaving a blank in the
+        # middle: nm0011 and um0033 record either a position angle or a distance,
+        # never both, so every row is one field short and a whitespace split
+        # cannot tell which column is missing.  The character positions can.
+        frame = _read_aligned(lines, declared)
+    if frame is None:
+        frame = pd.DataFrame(
+            [row + [None] * (width - len(row)) for row in rows], dtype=object
+        )
+    # Some descriptors under-declare the format: the file carries a trailing
+    # filter or band column that the Format section never mentions.  Name the
+    # extras rather than letting them land in the last declared column, and leave
+    # them as text since nothing declares their type.
     if frame.shape[1] > declared:
         # The undeclared field is not necessarily trailing: nm0059 omits the
         # seconds of the time of day from its Format section, so the extra field
@@ -124,6 +135,26 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
 
 #: A declared column that is really three fields, e.g. "Hour, minute, second".
 _TRIPLE = re.compile(r"hour\s*,\s*minute\s*,\s*second", re.IGNORECASE)
+
+
+def _read_aligned(lines: list[str], declared: int) -> pd.DataFrame | None:
+    """Split rows on character position when a field is blank in the middle.
+
+    A whitespace split cannot recover a field that a row leaves empty, because
+    the gap is invisible once the line is tokenised.  The columns of such a file
+    still line up, so the distinct end offsets of the tokens give the layout.
+    Returns ``None`` when the offsets do not resolve to exactly ``declared``
+    columns, which leaves the caller on the whitespace path.
+    """
+    ends = sorted({match.end() for line in lines for match in re.finditer(r"\S+", line)})
+    if len(ends) != declared:
+        return None
+    starts = [0] + ends[:-1]
+    rows = [
+        [line[start:end].strip() or None for start, end in zip(starts, ends)]
+        for line in lines
+    ]
+    return pd.DataFrame(rows, dtype=object)
 
 
 def _expand_triples(names: list[str]) -> list[str]:
