@@ -21,8 +21,14 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
         "um0083",
         note="Declares 'Sideral Time, Paris Mean Time' but was observed at "
-        "Munich (532); the descriptor names the wrong meridian, a 0.5 h error.",
+        "Munich (532); the descriptor names the wrong meridian, a 0.5 h error.  "
+        "Its separation is in revolutions of the micrometer screw, not "
+        "arcseconds, and the descriptor gives no screw constant: the recorded "
+        "values vary by a factor of two while the true separation is nearly "
+        "constant, so no single scale recovers it.",
         time_scale="Munich Mean Time",
+        unsupported="separation is in micrometer screw revolutions with no "
+        "stated screw constant",
     ),
     DatasetOverride(
         "um0053",

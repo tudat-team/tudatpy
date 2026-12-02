@@ -121,7 +121,6 @@ ANGULAR_UNITS: tuple[tuple[str, float], ...] = (
     ("degree", np.pi / 180.0),
     ("deg", np.pi / 180.0),
     ("part arcmin", ARCSECOND_TO_RADIANS * 60.0),
-    ("revolutions", ARCSECOND_TO_RADIANS),
 )
 
 #: Time-scale phrase to canonical name.  ``grinwich`` is a typo in nine uranian
