@@ -605,7 +605,7 @@ BOOST_AUTO_TEST_CASE( testPointingRecovery )
     BOOST_CHECK_SMALL( residualRms( estimationOutput->residuals_ ), 1.0E-6 );
     BOOST_CHECK_SMALL( ( estimationOutput->parameterEstimate_ - truthParameters ).norm( ), 1.0E-9 );
 
-    const Eigen::MatrixXd designMatrix = estimationOutput->getUnnormalizedDesignMatrix( );
+    const Eigen::MatrixXd designMatrix = std::get< Eigen::MatrixXd >( estimationOutput->getUnnormalizedDesignMatrix( ) );
     const Eigen::MatrixXd normalMatrix = designMatrix.transpose( ) * designMatrix;
     for( unsigned int row = 0; row < imageIds.size( ); ++row )
     {
@@ -898,8 +898,9 @@ BOOST_AUTO_TEST_CASE( testLandmarkAprioriAndConsiderCovariance )
             orbitDeterminationManager.computeCovariance( covarianceInput );
 
     // Consider formula with unit weights: P H^T Hc C Hc^T H P, with P the covariance without the landmark uncertainty.
-    const Eigen::MatrixXd designMatrix = covarianceOutput->getUnnormalizedDesignMatrix( );
-    const Eigen::MatrixXd considerDesignMatrix = covarianceOutput->getUnnormalizedDesignMatrixConsiderParameters( );
+    const Eigen::MatrixXd designMatrix = std::get< Eigen::MatrixXd >( covarianceOutput->getUnnormalizedDesignMatrix( ) );
+    const Eigen::MatrixXd considerDesignMatrix =
+            std::get< Eigen::MatrixXd >( covarianceOutput->getUnnormalizedDesignMatrixConsiderParameters( ) );
     const Eigen::MatrixXd covariance = covarianceOutput->getUnnormalizedCovarianceMatrix( );
     const Eigen::MatrixXd sensitivity = covariance * designMatrix.transpose( ) * considerDesignMatrix;
     const Eigen::MatrixXd expectedContribution = sensitivity * considerCovariance * sensitivity.transpose( );
@@ -1046,7 +1047,7 @@ BOOST_AUTO_TEST_CASE( testLandmarkAcrossMultipleArcs )
     const std::shared_ptr< EstimationOutput< double > > estimationOutput = orbitDeterminationManager.estimateParameters( estimationInput );
 
     // Each landmark's partials are non-zero for observations in both arcs.
-    const Eigen::MatrixXd designMatrix = estimationOutput->getUnnormalizedDesignMatrix( );
+    const Eigen::MatrixXd designMatrix = std::get< Eigen::MatrixXd >( estimationOutput->getUnnormalizedDesignMatrix( ) );
     std::vector< double > observationTimes;
     for( const auto& component : simulatedObservations->getScalarComponents( ObservationSelectionCondition< double, double >::all( ),
                                                                              ObservationOrdering::estimation ) )
