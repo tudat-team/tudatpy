@@ -49,6 +49,10 @@ _TYPE_PATTERN = re.compile(
     r"^(?P<base>[A-Za-z_][A-Za-z0-9_.]*)(?P<containers>(?:\[\d*\]|\{(?:[A-Za-z_]\w*)?\})*)$"
 )
 _CONTAINER_PATTERN = re.compile(r"\[(?P<size>\d*)\]|\{(?P<key>\w*)\}")
+# Key of the runtime context that holds objects created at run time by name, for properties typed with a
+# tudatpy class name (such as "SystemOfBodies"); such properties are written in JSON as the object's name.
+OBJECTS_CONTEXT_KEY = "@objects"
+_VARIABLE_PATTERN = re.compile(r"\$\{(\w+)\}")
 _BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "object", "string"}
 CONTRACT_ROOT = Path(__file__).parent / "contracts"
 DEFAULT_TYPE_MODULE_NAMES = (
@@ -114,6 +118,68 @@ def _read_json_value(path: Path) -> Any:
         ) from error
 
 
+def substitute_variables(
+    value: Any, variables: dict[str, Any], path: str = "settings", strict: bool = False
+) -> Any:
+    """Replace ``${name}`` references in all strings of a JSON value, object keys included.
+
+    Parameters
+    ----------
+    value : Any
+        Decoded JSON value.
+    variables : dict[str, Any]
+        Variable values by name. A string that consists of a single reference
+        is replaced by the value itself, keeping its JSON type; otherwise the
+        value is inserted as text.
+    path : str, optional
+        Logical location of ``value`` used in validation errors.
+    strict : bool, optional
+        Whether a reference to a name not in ``variables`` is an error. If
+        false, such references are kept, to be substituted by an outer scope.
+
+    Returns
+    -------
+    Any
+        Value with the references replaced.
+
+    Raises
+    ------
+    JSONSettingsValidationError
+        If ``strict`` is true and a reference names an undefined variable.
+    """
+
+    def replace_in_text(text: str, location: str) -> str:
+        def replace(match: re.Match) -> str:
+            if match.group(1) in variables:
+                return str(variables[match.group(1)])
+            if strict:
+                raise JSONSettingsValidationError(
+                    f"{location} uses undefined variable {match.group(1)!r}"
+                )
+            return match.group(0)
+
+        return _VARIABLE_PATTERN.sub(replace, text)
+
+    if isinstance(value, list):
+        return [
+            substitute_variables(item, variables, f"{path}[{index}]", strict)
+            for index, item in enumerate(value)
+        ]
+    if isinstance(value, dict):
+        return {
+            replace_in_text(key, path): substitute_variables(
+                item, variables, f"{path}.{key}", strict
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, str):
+        match = _VARIABLE_PATTERN.fullmatch(value)
+        if match is not None and match.group(1) in variables:
+            return variables[match.group(1)]
+        return replace_in_text(value, path)
+    return value
+
+
 def _resolve_references(value: Any, source: Path, active: frozenset[Path]) -> Any:
     """Recursively replace relative ``$ref`` objects.
 
@@ -132,13 +198,15 @@ def _resolve_references(value: Any, source: Path, active: frozenset[Path]) -> An
     -------
     Any
         Equivalent JSON value with every nested reference replaced by the fully
-        resolved contents of its target file.
+        resolved contents of its target file. A reference may give
+        ``"variables"``, which are substituted in the referenced contents, so
+        that one file can be reused with different values.
 
     Raises
     ------
     JSONSettingsValidationError
-        If a reference has siblings, is not a string, points to invalid JSON, or
-        creates a reference cycle.
+        If a reference has other siblings, is not a string, points to invalid
+        JSON, or creates a reference cycle.
     """
 
     if isinstance(value, list):
@@ -146,16 +214,25 @@ def _resolve_references(value: Any, source: Path, active: frozenset[Path]) -> An
     if not isinstance(value, dict):
         return value
     if "$ref" in value:
-        # A reference replaces its complete object. Sibling keys would make the
-        # merge semantics ambiguous, so they are deliberately forbidden.
-        if set(value) != {"$ref"} or not isinstance(value["$ref"], str):
+        # A reference replaces its complete object. Other sibling keys would make
+        # the merge semantics ambiguous, so they are deliberately forbidden.
+        variables = value.get("variables", {})
+        if (
+            not set(value) <= {"$ref", "variables"}
+            or not isinstance(value["$ref"], str)
+            or not isinstance(variables, dict)
+        ):
             raise JSONSettingsValidationError(
-                f"A JSON reference in {source} must contain only a string $ref"
+                f"A JSON reference in {source} must contain a string $ref "
+                "and optionally a variables object"
             )
         referenced = (source.parent / value["$ref"]).resolve()
         if referenced in active:
             raise JSONSettingsValidationError(f"Circular JSON reference to {referenced}")
-        return _resolve_references(_read_json_value(referenced), referenced, active | {referenced})
+        resolved = _resolve_references(
+            _read_json_value(referenced), referenced, active | {referenced}
+        )
+        return substitute_variables(resolved, variables, str(referenced))
     return {key: _resolve_references(item, source, active) for key, item in value.items()}
 
 
@@ -235,6 +312,33 @@ def expect_object(value: Any, path: str) -> dict[str, Any]:
     return value
 
 
+def _split_top_level(type_expression: str, separator: str) -> list[str]:
+    """Split a type expression at a separator that is not inside a tuple type.
+
+    Parameters
+    ----------
+    type_expression : str
+        Contract type expression, such as ``"(float[2],float){float}|null"``.
+    separator : str
+        ``"|"`` for alternatives, ``","`` for tuple entries.
+
+    Returns
+    -------
+    list[str]
+        Parts of the expression.
+    """
+
+    parts = [""]
+    depth = 0
+    for character in type_expression:
+        depth += {"(": 1, ")": -1}.get(character, 0)
+        if character == separator and depth == 0:
+            parts.append("")
+        else:
+            parts[-1] += character
+    return parts
+
+
 def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]:
     """Split a contract type expression into a base type and containers.
 
@@ -244,13 +348,15 @@ def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]
         Contract value expected to contain an expression such as ``"float[3]"``,
         ``"string[]"``, ``"dynamics.environment_setup.shape{}"``, or
         ``"EmpiricalAccelerationFunctionalShapes[]{EmpiricalAccelerationComponents}"``.
+        The base type may be a tuple ``"(T1,T2,...)"`` of any type expressions,
+        written in JSON as an array with one entry per tuple element.
     path : str
         Logical contract location used in validation errors.
 
     Returns
     -------
     tuple[str, list[int or None or str]]
-        Base type name and ordered container descriptors. A positive integer is
+        Base type name (or tuple expression) and ordered container descriptors. A positive integer is
         a fixed-size array, ``None`` is a variable-size array, and a string is
         a JSON object whose values have the remaining inner type. The string
         names the key type: ``"string"`` for ``{}``, or the enum named inside
@@ -265,8 +371,18 @@ def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]
     if not isinstance(type_name, str):
         raise JSONSettingsValidationError(f"{path} must contain a type name as a string")
 
+    # A tuple base type ends at its matching closing parenthesis; only the
+    # containers after it are parsed with the ordinary pattern.
+    tuple_base = ""
+    if type_name.startswith("("):
+        depth = 0
+        for index, character in enumerate(type_name):
+            depth += {"(": 1, ")": -1}.get(character, 0)
+            if depth == 0:
+                tuple_base, type_name = type_name[: index + 1], "tuple" + type_name[index + 1 :]
+                break
     match = _TYPE_PATTERN.fullmatch(type_name)
-    if match is None:
+    if match is None or tuple_base == "()":
         raise JSONSettingsValidationError(
             f"{path} contains unsupported type expression {type_name!r}"
         )
@@ -279,7 +395,7 @@ def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]
         )
         for container in _CONTAINER_PATTERN.finditer(match.group("containers"))
     ]
-    return match.group("base"), containers
+    return tuple_base or match.group("base"), containers
 
 
 def _find_named_type(type_name: str, type_modules: tuple[ModuleType, ...]) -> Any:
@@ -329,11 +445,11 @@ def _find_named_type(type_name: str, type_modules: tuple[ModuleType, ...]) -> An
     unique_matches = {id(match): match for match in matches}
     if not unique_matches:
         raise JSONSettingsValidationError(
-            f"Enum type {type_name!r} is not exposed in the configured Tudat modules"
+            f"Type {type_name!r} is not exposed in the configured Tudat modules"
         )
     if len(unique_matches) > 1:
         raise JSONSettingsValidationError(
-            f"Enum type {type_name!r} is ambiguous in the configured Tudat modules"
+            f"Type {type_name!r} is ambiguous in the configured Tudat modules"
         )
     return next(iter(unique_matches.values()))
 
@@ -380,6 +496,23 @@ def _convert_scalar(
         if type_name in {"any", "object", "null"}:
             return None
         raise JSONSettingsValidationError(f"{path} must not be null")
+    if type_name.startswith("("):
+        entry_types = _split_top_level(type_name[1:-1], ",")
+        if not isinstance(value, list) or len(value) != len(entry_types):
+            raise JSONSettingsValidationError(
+                f"{path} must be an array with {len(entry_types)} entries for {type_name}"
+            )
+        return tuple(
+            _convert_value(
+                item,
+                entry_type,
+                f"{path}[{index}]",
+                type_modules,
+                contract_root,
+                factory_context,
+            )
+            for index, (item, entry_type) in enumerate(zip(value, entry_types))
+        )
     if type_name in {"any", "object"}:
         return value
     if type_name == "null":
@@ -437,15 +570,66 @@ def _convert_scalar(
             factory_context,
         )
 
+    named_type = _find_named_type(type_name, type_modules)
+    if not hasattr(named_type, "__members__"):
+        # A class: the string names an object created at run time, such as a system of bodies,
+        # which the runtime context provides. A named list must contain objects of that class only.
+        objects = (factory_context or {}).get(OBJECTS_CONTEXT_KEY, {})
+        if not isinstance(value, str) or value not in objects:
+            raise JSONSettingsValidationError(
+                f"{path} must name an object of type {type_name} created earlier, got {value!r}"
+            )
+        named_object = objects[value]
+        items = named_object if isinstance(named_object, list) else [named_object]
+        if not all(isinstance(item, named_type) for item in items):
+            raise JSONSettingsValidationError(f"{path}: {value!r} is not of type {type_name}")
+        return named_object
     if not isinstance(value, str):
         raise JSONSettingsValidationError(f"{path} must name a {type_name} member as a string")
-    enum_type = _find_named_type(type_name, type_modules)
     try:
-        return getattr(enum_type, value)
+        return getattr(named_type, value)
     except AttributeError as error:
         raise JSONSettingsValidationError(
             f"{path} contains unknown {type_name} member {value!r}"
         ) from error
+
+
+def _convert_key(key: str, key_type: str, path: str, *arguments: Any) -> Any:
+    """Convert a JSON object key, which is always a string, to the contracted key type.
+
+    Parameters
+    ----------
+    key : str
+        JSON object key.
+    key_type : str
+        ``"float"`` or ``"int"`` for numeric keys, such as the epochs of a
+        tabulated history; otherwise any scalar type accepted by
+        ``_convert_scalar``.
+    path : str
+        Logical location of the key used in validation errors.
+    *arguments : Any
+        Remaining arguments of ``_convert_scalar``.
+
+    Returns
+    -------
+    Any
+        Converted key.
+
+    Raises
+    ------
+    JSONSettingsValidationError
+        If a numeric key cannot be parsed or is not finite.
+    """
+
+    if key_type in {"float", "int"}:
+        try:
+            number = float(key) if key_type == "float" else int(key)
+        except ValueError as error:
+            raise JSONSettingsValidationError(f"{path} key must be a {key_type}") from error
+        if not math.isfinite(number):
+            raise JSONSettingsValidationError(f"{path} key must be finite")
+        return number
+    return _convert_scalar(key, key_type, path, *arguments)
 
 
 def _convert_value(
@@ -488,9 +672,9 @@ def _convert_value(
         length, or scalar conversion fails.
     """
 
-    if isinstance(type_expression, str) and "|" in type_expression:
+    if isinstance(type_expression, str) and len(_split_top_level(type_expression, "|")) > 1:
         errors = []
-        for alternative in type_expression.split("|"):
+        for alternative in _split_top_level(type_expression, "|"):
             try:
                 return _convert_value(
                     value,
@@ -552,10 +736,10 @@ def _convert_value(
                 raise JSONSettingsValidationError(
                     f"{current_path} must be an object, got {type(current_value).__name__}"
                 )
-            # Keys are strings in JSON; an enum key type converts each key to
-            # the enum member it names.
+            # Keys are strings in JSON; a numeric key type parses each key as a
+            # number, and an enum key type converts it to the member it names.
             return {
-                _convert_scalar(
+                _convert_key(
                     key,
                     expected_size,
                     f"{current_path}.{key}",
@@ -661,24 +845,25 @@ def load_contract(
             property_path = f"{entry_path}.properties.{property_name}"
             if not isinstance(type_expression, str):
                 raise JSONSettingsValidationError(f"{property_path} must be a string")
-            alternatives = type_expression.split("|")
-            for alternative in alternatives:
-                base_type, containers = _parse_type(alternative, property_path)
-                # Unsupported inputs retain their intended type in the shared
-                # contract even when that type is outside the modules currently
-                # understood by this JSON layer.
-                if property_name in unsupported:
-                    continue
-                if base_type not in _BUILTIN_TYPES and "." not in base_type:
-                    _find_named_type(base_type, type_modules)
-                for key_type in containers:
-                    # Object keys are strings, or names of an enum's members.
-                    if isinstance(key_type, str) and key_type != "string":
-                        if key_type in _BUILTIN_TYPES:
-                            raise JSONSettingsValidationError(
-                                f"{property_path} uses unsupported key type {key_type!r}"
-                            )
-                        _find_named_type(key_type, type_modules)
+            # Unsupported inputs retain their intended type in the shared
+            # contract even when that type is outside the modules currently
+            # understood by this JSON layer.
+            pending = [] if property_name in unsupported else [type_expression]
+            while pending:
+                for alternative in _split_top_level(pending.pop(), "|"):
+                    base_type, containers = _parse_type(alternative, property_path)
+                    if base_type.startswith("("):
+                        pending.extend(_split_top_level(base_type[1:-1], ","))
+                    elif base_type not in _BUILTIN_TYPES and "." not in base_type:
+                        _find_named_type(base_type, type_modules)
+                    for key_type in containers:
+                        # Object keys are strings, numbers, or names of an enum's members.
+                        if isinstance(key_type, str) and key_type not in {"string", "float", "int"}:
+                            if key_type in _BUILTIN_TYPES:
+                                raise JSONSettingsValidationError(
+                                    f"{property_path} uses unsupported key type {key_type!r}"
+                                )
+                            _find_named_type(key_type, type_modules)
             typed_properties[property_name] = type_expression
 
         for property_name, default_value in optional.items():
@@ -961,10 +1146,18 @@ def create_settings_object(
     arguments = expect_object(arguments, f"{path}.{factory_name}")
     entry = contract[factory_name]
 
-    # A required unsupported property makes the factory unavailable. An
-    # optional one is accepted only when omitted, so Tudat uses its default.
+    qualified_name = f"{factory_module.__name__}.{factory_name}"
+    # Runtime-only objects, such as SystemOfBodies, are injected separately and
+    # cannot be overridden by an identically named JSON property.
+    context_arguments = (factory_context or {}).get(
+        qualified_name, (factory_context or {}).get(factory_name, {})
+    )
+
+    # A required unsupported property makes the factory unavailable unless the
+    # runtime context supplies it. An optional one is accepted only when
+    # omitted, so Tudat uses its default.
     supplied_unsupported = arguments.keys() & entry.unsupported
-    required_unsupported = entry.unsupported - entry.optional.keys()
+    required_unsupported = entry.unsupported - entry.optional.keys() - context_arguments.keys()
     unsupported = supplied_unsupported | required_unsupported
     if unsupported:
         names = ", ".join(sorted(unsupported))
@@ -973,7 +1166,12 @@ def create_settings_object(
             f"unsupported properties: {names}"
         )
 
-    missing = entry.properties.keys() - entry.optional.keys() - arguments.keys()
+    missing = (
+        entry.properties.keys()
+        - entry.optional.keys()
+        - arguments.keys()
+        - context_arguments.keys()
+    )
     if missing:
         names = ", ".join(sorted(missing))
         raise JSONSettingsValidationError(
@@ -1006,12 +1204,6 @@ def create_settings_object(
     }
 
     factory = getattr(factory_module, factory_name)
-    qualified_name = f"{factory_module.__name__}.{factory_name}"
-    # Runtime-only objects, such as SystemOfBodies, are injected separately and
-    # cannot be overridden by an identically named JSON property.
-    context_arguments = (factory_context or {}).get(
-        qualified_name, (factory_context or {}).get(factory_name, {})
-    )
     overlap = converted_arguments.keys() & context_arguments.keys()
     if overlap:
         raise JSONSettingsValidationError(
@@ -1211,4 +1403,42 @@ def load_settings(
         type_modules,
         "settings",
         factory_context=factory_context,
+    )
+
+
+def convert_settings(
+    value: Any,
+    type_expression: str,
+    path: str = "settings",
+    factory_context: dict[str, dict[str, Any]] | None = None,
+) -> Any:
+    """Convert an already-read JSON value to the type named by a contract type expression.
+
+    Parameters
+    ----------
+    value : Any
+        JSON value, with ``$ref`` objects already resolved.
+    type_expression : str
+        Contract type expression, such as
+        ``"dynamics.environment_setup.body_list_settings"`` or
+        ``"estimation.observable_models_setup.model_settings[]"``.
+    path : str, optional
+        Logical location of ``value`` used in validation errors.
+    factory_context : dict[str, dict[str, Any]] or None, optional
+        Runtime-only keyword arguments to inject into selected factories.
+
+    Returns
+    -------
+    Any
+        Converted value.
+
+    Raises
+    ------
+    JSONSettingsValidationError
+        If the value does not match the type expression or a factory rejects it.
+    """
+
+    type_modules = tuple(import_module(name) for name in DEFAULT_TYPE_MODULE_NAMES)
+    return _convert_value(
+        value, type_expression, path, type_modules, CONTRACT_ROOT, factory_context
     )

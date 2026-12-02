@@ -115,11 +115,11 @@
       "angle_j": "float",
       "angle_psi_at_epoch": "float",
       "angle_psi_rate_at_epoch": "float",
-      "nutation_correction_settings": "float[2]{}",
-      "mean_motion_time_dependent_phase_nutation_corrections": "float[2]{}[]",
-      "rotation_rate_corrections": "float[2]{}",
-      "x_polar_motion_coefficients": "float[2]{}",
-      "y_polar_motion_coefficients": "float[2]{}"
+      "nutation_correction_settings": "float[2]{float}",
+      "mean_motion_time_dependent_phase_nutation_corrections": "float[2]{float}[]",
+      "rotation_rate_corrections": "float[2]{float}",
+      "x_polar_motion_coefficients": "float[2]{float}",
+      "y_polar_motion_coefficients": "float[2]{float}"
     }
   },
   "iau_rotation_model": {
@@ -130,27 +130,25 @@
       "nominal_pole": "float[2]",
       "rotation_rate": "float",
       "pole_precession": "float[2]",
-      "merdian_periodic_terms": "float[2]{}",
-      "pole_periodic_terms": "any{}",
+      "merdian_periodic_terms": "float[2]{float}",
+      "pole_periodic_terms": "(float[2],float){float}",
       "reference_epoch_j2000": "float",
       "angle_base_frame": "string"
     },
     "optional": {
       "reference_epoch_j2000": 0.0,
       "angle_base_frame": ""
-    },
-    "unsupported": ["pole_periodic_terms"]
+    }
   },
   "tabulated_rotation": {
     "properties": {
-      "rotational_state_history": "any{}",
+      "rotational_state_history": "float[7]{float}",
       "base_frame": "string",
       "target_frame": "string",
       "interpolator_settings": "math.interpolators.interpolator_settings"
     },
     "optional": {
       "interpolator_settings": null
-    },
-    "unsupported": ["rotational_state_history"]
+    }
   }
 }

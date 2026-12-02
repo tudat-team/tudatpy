@@ -16,38 +16,39 @@
   "solid_body_tide_degree_variable_k": {
     "properties": {
       "tide_raising_body": "string",
-      "love_number_per_degree": "float{}"
+      "love_number_per_degree": "float{int}"
     }
   },
   "solid_body_tide_degree_variable_complex_k": {
     "properties": {
       "tide_raising_body": "string",
-      "love_number_per_degree": "complex{}"
+      "love_number_per_degree": "complex{int}"
     }
   },
   "solid_body_tide_degree_order_variable_k": {
     "properties": {
       "tide_raising_body": "string",
-      "love_number_per_degree_and_order": "float[]{}"
+      "love_number_per_degree_and_order": "float[]{int}"
     }
   },
   "solid_body_tide_degree_order_variable_complex_k": {
     "properties": {
       "tide_raising_body": "string",
-      "love_number_per_degree_and_order": "complex[]{}"
+      "love_number_per_degree_and_order": "complex[]{int}"
     }
   },
   "solid_multi_body_tide_degree_order_variable_k": {
     "properties": {
       "tide_raising_bodies": "string[]",
-      "love_number_per_degree_and_order": "float[]{}"
+      "love_number_per_degree_and_order": "float[]{int}"
     }
   },
   "mode_coupled_solid_body_tide": {
     "properties": {
       "deforming_bodies": "string[]",
       "love_numbers": "float{}{}"
-    }
+    },
+    "unsupported": ["love_numbers"]
   },
   "periodic": {
     "properties": {
@@ -83,8 +84,8 @@
   },
   "polynomial": {
     "properties": {
-      "cosine_amplitudes_per_power": "float[][]{}",
-      "sine_amplitudes_per_power": "float[][]{}",
+      "cosine_amplitudes_per_power": "float[][]{int}",
+      "sine_amplitudes_per_power": "float[][]{int}",
       "reference_epoch": "float",
       "minimum_degree": "int",
       "minimum_order": "int"
@@ -110,8 +111,8 @@
   },
   "tabulated": {
     "properties": {
-      "cosine_variations_table": "float[][]{}",
-      "sine_variations_table": "float[][]{}",
+      "cosine_variations_table": "float[][]{float}",
+      "sine_variations_table": "float[][]{float}",
       "minimum_degree": "int",
       "minimum_order": "int",
       "interpolation_settings": "math.interpolators.interpolator_settings"

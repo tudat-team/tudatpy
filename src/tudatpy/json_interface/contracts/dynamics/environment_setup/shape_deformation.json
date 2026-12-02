@@ -2,7 +2,7 @@
   "basic_solid_body_tidal": {
     "properties": {
       "tide_raising_bodies": "string[]",
-      "displacement_love_numbers": "float[2]{}",
+      "displacement_love_numbers": "float[2]{int}",
       "reference_radius": "float"
     },
     "optional": {

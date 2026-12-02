@@ -10,7 +10,7 @@
   },
   "piecewise_constant_station_motion": {
     "properties": {
-      "displacement_list": "float[3]{}"
+      "displacement_list": "float[3]{float}"
     }
   },
   "bodycentric_to_barycentric_station_motion": {

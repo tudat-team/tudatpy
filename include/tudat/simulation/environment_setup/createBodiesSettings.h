@@ -32,6 +32,7 @@
 #include "tudat/simulation/environment_setup/createRadiationPressureTargetModel.h"
 #include "tudat/simulation/environment_setup/createRadiationSourceModel.h"
 #include "tudat/simulation/environment_setup/createRotationModel.h"
+#include "tudat/astro/basic_astro/frequencyBands.h"
 #include "tudat/simulation/environment_setup/createSystemModel.h"
 
 namespace tudat
@@ -90,6 +91,9 @@ struct BodySettings {
     std::shared_ptr< ClimateModelSettings > climateModelSettings;
 
     std::vector< std::shared_ptr< CameraSettings > > cameraSettings;
+
+    //! Transponder turnaround ratios per uplink and downlink frequency band (if empty, the DSN default ratios are used).
+    std::map< std::pair< basic_astrodynamics::FrequencyBands, basic_astrodynamics::FrequencyBands >, double > transponderTurnaroundRatios;
 };
 
 class SpaceTimePropertiesSettings

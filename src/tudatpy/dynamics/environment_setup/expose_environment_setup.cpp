@@ -120,7 +120,8 @@ std::shared_ptr< tss::BodySettings > bodySettings(
         const std::optional< std::shared_ptr< tss::RigidBodyPropertiesSettings > >& rigidBodySettings,
         const std::optional< std::shared_ptr< tss::RadiationPressureTargetModelSettings > >& radiationPressureTargetSettings,
         const std::optional< std::shared_ptr< tss::RadiationSourceModelSettings > >& radiationSourceSettings,
-        const std::optional< std::shared_ptr< tss::FullPanelledBodySettings > >& vehicleShapeSettings )
+        const std::optional< std::shared_ptr< tss::FullPanelledBodySettings > >& vehicleShapeSettings,
+        const std::map< tba::FrequencyBands, std::map< tba::FrequencyBands, double > >& transponderTurnaroundRatios )
 {
     std::shared_ptr< tss::BodySettings > settings;
     if( useDefaultSettings )
@@ -151,6 +152,13 @@ std::shared_ptr< tss::BodySettings > bodySettings(
     applyOverride( radiationPressureTargetSettings, settings->radiationPressureTargetModelSettings );
     applyOverride( radiationSourceSettings, settings->radiationSourceModelSettings );
     applyOverride( vehicleShapeSettings, settings->bodyExteriorPanelSettings_ );
+    for( const auto& [ uplinkBand, ratiosPerDownlinkBand ] : transponderTurnaroundRatios )
+    {
+        for( const auto& [ downlinkBand, ratio ] : ratiosPerDownlinkBand )
+        {
+            settings->transponderTurnaroundRatios[ std::make_pair( uplinkBand, downlinkBand ) ] = ratio;
+        }
+    }
     return settings;
 }
 
@@ -311,6 +319,14 @@ void expose_environment_setup( py::module& m )
 
          :type: list[BodyDeformationSettings]
       )doc" )
+            .def_readwrite( "transponder_turnaround_ratios",
+                            &tss::BodySettings::transponderTurnaroundRatios,
+                            R"doc(
+            Transponder turnaround ratios of the body, per (uplink band, downlink band) pair. Only the given band pairs
+            are available; if empty (the default), the DSN default ratios are used.
+
+            :type: dict[tuple[FrequencyBands, FrequencyBands], float]
+            )doc" )
             .def_readwrite( "camera_settings",
                             &tss::BodySettings::cameraSettings,
                             R"doc(
@@ -524,6 +540,7 @@ void expose_environment_setup( py::module& m )
            py::arg( "radiation_pressure_target_settings" ) = std::nullopt,
            py::arg( "radiation_source_settings" ) = std::nullopt,
            py::arg( "vehicle_shape_settings" ) = std::nullopt,
+           py::arg( "transponder_turnaround_ratios" ) = std::map< tba::FrequencyBands, std::map< tba::FrequencyBands, double > >( ),
            R"doc(
 
 Create settings for one body from Tudat defaults or an empty definition.
@@ -543,6 +560,9 @@ base_frame_orientation : str, default="ECLIPJ2000"
     Orientation used when retrieving default settings.
 rigid_body_settings : RigidBodyPropertiesSettings, optional
     Settings for mass, center of mass, and inertia properties.
+transponder_turnaround_ratios : dict[FrequencyBands, dict[FrequencyBands, float]], default = {}
+    Transponder turnaround ratios of the body, per uplink band and then downlink band (see
+    :attr:`~tudatpy.dynamics.environment_setup.BodySettings.transponder_turnaround_ratios`).
 
 Returns
 -------

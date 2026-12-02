@@ -40,7 +40,7 @@ creating the observation dataset with
 .. autoclass:: GaiaAstrometry
    :members:
 
-.. autofunction:: read_gaia_astrometry_data
+.. autofunction:: tudatpy.data_input.tracking_data.gaia.read_gaia_astrometry_data
 .. autofunction:: download_gaia_archive
 .. autofunction:: gaia_object_catalog
 .. autofunction:: get_state_from_gaia_archive

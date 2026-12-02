@@ -17,7 +17,7 @@ are not yet supported, and are skipped with a warning.
 
 .. currentmodule:: tudatpy.data_input.tracking_data.ades
 
-.. autofunction:: read_ades_data
+.. autofunction:: tudatpy.data_input.tracking_data.ades.read_ades_data
 
 Supporting API
 --------------

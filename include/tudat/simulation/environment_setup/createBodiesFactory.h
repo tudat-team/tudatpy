@@ -301,6 +301,16 @@ SystemOfBodies createSystemOfBodies( const BodyListSettings& bodySettings )
         {
             createCamera( bodyList.at( orderedBodySettings.at( i ).first ), orderedBodySettings.at( i ).second->cameraSettings.at( j ) );
         }
+
+        if( !orderedBodySettings.at( i ).second->transponderTurnaroundRatios.empty( ) )
+        {
+            std::shared_ptr< Body > body = bodyList.at( orderedBodySettings.at( i ).first );
+            if( body->getVehicleSystems( ) == nullptr )
+            {
+                body->setVehicleSystems( std::make_shared< system_models::VehicleSystems >( ) );
+            }
+            body->getVehicleSystems( )->setTransponderTurnaroundRatio( orderedBodySettings.at( i ).second->transponderTurnaroundRatios );
+        }
     }
 
     bodyList.processBodyFrameDefinitions< StateScalarType, TimeType >( );

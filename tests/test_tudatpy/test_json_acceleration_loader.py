@@ -140,7 +140,7 @@ def test_all_contract_entries_are_in_api_docs():
     contract_root = repository_root / "src/tudatpy/json_interface/contracts"
     docs_root = repository_root / "docs/tudatpy/source"
     pattern = re.compile(
-        r"^\.\. autofunction:: (tudatpy\.(?:dynamics|estimation|math|astro)\.[\w.]+)$",
+        r"^\.\. autofunction:: (tudatpy\.(?:dynamics|estimation|math|astro|data_input|json_interface)\.[\w.]+)$",
         re.MULTILINE,
     )
     documented = {

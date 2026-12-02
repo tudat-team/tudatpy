@@ -1,0 +1,140 @@
+{
+  "load_spice_kernels": {
+    "properties": {
+      "standard_kernels": "bool",
+      "kernel_files": "string[]"
+    },
+    "optional": {
+      "standard_kernels": true,
+      "kernel_files": []
+    }
+  },
+  "create_bodies": {
+    "properties": {
+      "settings": "object"
+    }
+  },
+  "create_propagator_settings": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "settings": "object"
+    }
+  },
+  "get_initial_states": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "bodies_to_propagate": "string[]",
+      "central_bodies": "string[]",
+      "epoch": "float"
+    }
+  },
+  "propagate": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "propagator_settings": "PropagatorSettings"
+    }
+  },
+  "create_parameters": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "propagator_settings": "PropagatorSettings",
+      "settings": "object"
+    }
+  },
+  "perturb_parameters": {
+    "properties": {
+      "parameters": "EstimatableParameterSet",
+      "offsets": "float[]"
+    }
+  },
+  "create_observation_models": {
+    "properties": {
+      "settings": "object",
+      "observations": "ObservationDataset",
+      "observable_type": "ObservableType"
+    },
+    "optional": {
+      "observations": null,
+      "observable_type": null
+    }
+  },
+  "create_estimator": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "parameters": "EstimatableParameterSet",
+      "propagator_settings": "PropagatorSettings",
+      "observation_models": "ObservationModelSettings[]"
+    }
+  },
+  "simulate_observations": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "settings": "object",
+      "estimator": "Estimator",
+      "observation_models": "ObservationModelSettings[]",
+      "gaussian_noise": "float{ObservableType}"
+    },
+    "optional": {
+      "estimator": null,
+      "observation_models": null,
+      "gaussian_noise": {}
+    }
+  },
+  "load_observations": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "tracking_data": "object",
+      "apply_corrections": "bool"
+    },
+    "optional": {
+      "apply_corrections": false
+    }
+  },
+  "set_observation_weights": {
+    "properties": {
+      "observations": "ObservationDataset",
+      "weights": "float{ObservableType}"
+    }
+  },
+  "reject_outliers": {
+    "properties": {
+      "observations": "ObservationDataset",
+      "bodies": "SystemOfBodies",
+      "observation_models": "ObservationModelSettings[]",
+      "sigma_limit": "float",
+      "excluded_link_ends": "estimation.observable_models_setup.links.link_end_id[]{LinkEndType}"
+    },
+    "optional": {
+      "excluded_link_ends": {}
+    }
+  },
+  "estimate": {
+    "properties": {
+      "estimator": "Estimator",
+      "observations": "ObservationDataset",
+      "maximum_iterations": "int",
+      "apriori_sigmas": "float[]",
+      "outlier_rejection_settings": "estimation.estimation_analysis.outlier_rejection_settings",
+      "reintegrate_variational_equations": "bool"
+    },
+    "optional": {
+      "maximum_iterations": 5,
+      "apriori_sigmas": [],
+      "outlier_rejection_settings": null,
+      "reintegrate_variational_equations": true
+    }
+  },
+  "save_results": {
+    "properties": {
+      "workspace": "any",
+      "objects": "string[]",
+      "directory": "string"
+    },
+    "optional": {
+      "directory": "."
+    },
+    "unsupported": [
+      "workspace"
+    ]
+  }
+}

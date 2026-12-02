@@ -1,0 +1,17 @@
+{
+  "read_jpl_radar_data": {
+    "properties": {
+      "target": "string|int",
+      "target_body": "string",
+      "epoch_start": "float",
+      "epoch_end": "float",
+      "timeout": "float"
+    },
+    "optional": {
+      "target_body": null,
+      "epoch_start": null,
+      "epoch_end": null,
+      "timeout": 30.0
+    }
+  }
+}

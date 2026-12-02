@@ -16,7 +16,7 @@ and converting it to objects that Tudat can process further; see also
 
 .. currentmodule:: tudatpy.data_input.tracking_data.obs_80_cols
 
-.. autofunction:: read_80_column_data
+.. autofunction:: tudatpy.data_input.tracking_data.obs_80_cols.read_80_column_data
 
 Supporting API
 --------------

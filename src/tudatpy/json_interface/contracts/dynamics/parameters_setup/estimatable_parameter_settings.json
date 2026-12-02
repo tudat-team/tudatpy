@@ -407,18 +407,18 @@
   "polynomial_gravity_field_variation_amplitudes": {
     "properties": {
       "body_name": "string",
-      "cosine_indices_per_power": "any{}",
-      "sine_indices_per_power": "any{}"
+      "cosine_indices_per_power": "int[2][]{int}",
+      "sine_indices_per_power": "int[2][]{int}"
     },
-    "unsupported": ["cosine_indices_per_power", "sine_indices_per_power"]
+    "unsupported": ["cosine_indices_per_power"]
   },
   "periodic_gravity_field_variation_amplitudes": {
     "properties": {
       "body_name": "string",
-      "cosine_indices_per_period": "any{}",
-      "sine_indices_per_period": "any{}"
+      "cosine_indices_per_period": "int[2][]{int}",
+      "sine_indices_per_period": "int[2][]{int}"
     },
-    "unsupported": ["cosine_indices_per_period", "sine_indices_per_period"]
+    "unsupported": ["cosine_indices_per_period"]
   },
   "monomial_gravity_field_variation_amplitudes": {
     "properties": {

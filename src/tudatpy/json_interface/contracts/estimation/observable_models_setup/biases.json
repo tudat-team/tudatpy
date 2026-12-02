@@ -24,10 +24,9 @@
   },
   "arcwise_absolute_bias_per_time": {
     "properties": {
-      "bias_values_per_start_time": "any{}",
+      "bias_values_per_start_time": "float[]{float}",
       "reference_link_end_type": "LinkEndType"
-    },
-    "unsupported": ["bias_values_per_start_time"]
+    }
   },
   "arcwise_relative_bias": {
     "properties": {
@@ -38,10 +37,9 @@
   },
   "arcwise_relative_bias_per_time": {
     "properties": {
-      "bias_values_per_start_time": "any{}",
+      "bias_values_per_start_time": "float[]{float}",
       "reference_link_end_type": "LinkEndType"
-    },
-    "unsupported": ["bias_values_per_start_time"]
+    }
   },
   "time_drift_bias": {
     "properties": {
@@ -60,11 +58,10 @@
   },
   "arc_wise_time_drift_bias_per_time": {
     "properties": {
-      "bias_value_per_start_time": "any{}",
+      "bias_value_per_start_time": "float[]{float}",
       "time_link_end": "LinkEndType",
       "ref_epochs": "float[]"
-    },
-    "unsupported": ["bias_value_per_start_time"]
+    }
   },
   "time_bias": {
     "properties": {
@@ -74,10 +71,9 @@
   },
   "arcwise_time_bias": {
     "properties": {
-      "time_bias_per_arc_start_time": "any{}",
+      "time_bias_per_arc_start_time": "float{float}",
       "associated_link_end": "LinkEndType"
-    },
-    "unsupported": ["time_bias_per_arc_start_time"]
+    }
   },
   "combined_bias": {
     "properties": {

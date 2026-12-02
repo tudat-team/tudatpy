@@ -112,7 +112,7 @@
   },
   "tabulated": {
     "properties": {
-      "body_state_history": "float[6]{}",
+      "body_state_history": "float[6]{float}",
       "frame_origin": "string",
       "frame_orientation": "string"
     },
@@ -135,7 +135,7 @@
   },
   "multi_arc_ephemeris": {
     "properties": {
-      "single_arc_ephemeris_settings": "dynamics.environment_setup.ephemeris{}",
+      "single_arc_ephemeris_settings": "dynamics.environment_setup.ephemeris{float}",
       "frame_origin": "string",
       "frame_orientation": "string",
       "default_ephemeris_settings": "dynamics.environment_setup.ephemeris"

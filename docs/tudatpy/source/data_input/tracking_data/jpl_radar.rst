@@ -13,7 +13,7 @@ with JPL radar station positions defined directly in the code. The
 
 .. currentmodule:: tudatpy.data_input.tracking_data.jpl_radar
 
-.. autofunction:: read_jpl_radar_data
+.. autofunction:: tudatpy.data_input.tracking_data.jpl_radar.read_jpl_radar_data
 
 Supporting API
 --------------

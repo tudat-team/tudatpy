@@ -3,10 +3,11 @@
 from pathlib import Path
 
 from tudatpy.dynamics import environment_setup, simulator
-from tudatpy.interface import spice
+from tudatpy.data_input.environment_data import spice
 from tudatpy.json_interface import (
     load_body_list_settings,
     load_translational_propagator_settings,
+    run_setup,
 )
 
 settings_directory = Path(__file__).parent
@@ -43,3 +44,17 @@ def test_perturbed_satellite_orbit_from_json():
     dynamics_simulator = simulator.create_dynamics_simulator(bodies, propagator_settings)
 
     assert len(dynamics_simulator.propagation_results.state_history) == 8641
+
+
+def test_perturbed_satellite_orbit_from_setup():
+    """Run the same propagation as one self-contained setup with the runner.
+
+    Returns
+    -------
+    None
+        The test succeeds when the propagation produces all 8,641 expected
+        state samples.
+    """
+
+    workspace = run_setup(settings_directory / "setup.json")
+    assert len(workspace["propagation"].propagation_results.state_history) == 8641

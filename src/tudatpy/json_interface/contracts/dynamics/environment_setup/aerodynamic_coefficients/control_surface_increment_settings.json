@@ -1,8 +1,8 @@
 {
   "tabulated_from_files_control_surface": {
     "properties": {
-      "force_coefficient_files": "string{}",
-      "moment_coefficient_files": "string{}",
+      "force_coefficient_files": "string{int}",
+      "moment_coefficient_files": "string{int}",
       "independent_variable_names": "AerodynamicCoefficientsIndependentVariables[]"
     }
   }

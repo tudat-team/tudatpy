@@ -82,6 +82,8 @@ Functions
 
     optical_telescope_stations
 
+    jpl_radar_stations
+
 .. autofunction:: tudatpy.dynamics.environment_setup.ground_station.basic_station
 
 .. autofunction:: tudatpy.dynamics.environment_setup.ground_station.dsn_station
@@ -115,6 +117,8 @@ Functions
 .. autofunction:: tudatpy.dynamics.environment_setup.ground_station.get_radio_telescope_positions
 
 .. autofunction:: tudatpy.dynamics.environment_setup.ground_station.optical_telescope_stations
+
+.. autofunction:: tudatpy.dynamics.environment_setup.ground_station.jpl_radar_stations
 
 
 

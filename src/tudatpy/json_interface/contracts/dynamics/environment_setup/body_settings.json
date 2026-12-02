@@ -4,7 +4,7 @@
       "body_name": "string",
       "use_default_settings": "bool",
       "atmosphere_settings": "dynamics.environment_setup.atmosphere.atmosphere_settings",
-      "ephemeris_settings": "dynamics.environment_setup.ephemeris",
+      "ephemeris_settings": "dynamics.environment_setup.ephemeris|dynamics.environment_setup.ephemeris.horizons_wrapper",
       "gravity_field_settings": "dynamics.environment_setup.gravity_field",
       "rotation_model_settings": "dynamics.environment_setup.rotation_model",
       "shape_settings": "dynamics.environment_setup.shape",
@@ -15,7 +15,8 @@
       "rigid_body_settings": "dynamics.environment_setup.rigid_body",
       "radiation_pressure_target_settings": "dynamics.environment_setup.radiation_pressure.radiation_pressure_target_model_settings",
       "radiation_source_settings": "dynamics.environment_setup.radiation_pressure.radiation_source_model_settings",
-      "vehicle_shape_settings": "dynamics.environment_setup.vehicle_systems.full_panelled_body_settings"
+      "vehicle_shape_settings": "dynamics.environment_setup.vehicle_systems.full_panelled_body_settings",
+      "transponder_turnaround_ratios": "float{FrequencyBands}{FrequencyBands}"
     },
     "optional": {
       "atmosphere_settings": null,
@@ -30,7 +31,8 @@
       "rigid_body_settings": null,
       "radiation_pressure_target_settings": null,
       "radiation_source_settings": null,
-      "vehicle_shape_settings": null
+      "vehicle_shape_settings": null,
+      "transponder_turnaround_ratios": {}
     }
   },
   "get_default_single_body_settings": {

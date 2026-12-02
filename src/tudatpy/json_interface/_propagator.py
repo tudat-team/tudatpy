@@ -1,8 +1,14 @@
 """Load propagator settings from contract-driven JSON input."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ._contract import load_settings
+
+if TYPE_CHECKING:
+    from tudatpy.dynamics.environment import SystemOfBodies
 
 SINGLE_ARC_PROPAGATOR_CONTRACT_PATH = (
     Path(__file__).parent
@@ -55,17 +61,32 @@ def load_single_arc_propagator_settings(
     # contracted settings into runtime models and delegate to the corresponding
     # ordinary propagator factories.
     return load_settings(
-        settings_path,
-        contract_path,
-        factory_context={
-            factory_name: {"bodies": bodies}
-            for factory_name in (
-                "translational_from_acceleration_settings",
-                "rotational_from_torque_settings",
-                "mass_from_mass_rate_settings",
-            )
-        },
+        settings_path, contract_path, factory_context=propagator_settings_context(bodies)
     )
+
+
+def propagator_settings_context(bodies: SystemOfBodies) -> dict[str, dict[str, SystemOfBodies]]:
+    """Return the runtime context that supplies the bodies to the model-creating factories.
+
+    Parameters
+    ----------
+    bodies : tudatpy.dynamics.environment.SystemOfBodies
+        Runtime body system used to create acceleration, torque, or mass-rate models.
+
+    Returns
+    -------
+    dict[str, dict[str, tudatpy.dynamics.environment.SystemOfBodies]]
+        Context for ``load_settings`` or ``convert_settings``.
+    """
+
+    return {
+        factory_name: {"bodies": bodies}
+        for factory_name in (
+            "translational_from_acceleration_settings",
+            "rotational_from_torque_settings",
+            "mass_from_mass_rate_settings",
+        )
+    }
 
 
 def load_translational_propagator_settings(

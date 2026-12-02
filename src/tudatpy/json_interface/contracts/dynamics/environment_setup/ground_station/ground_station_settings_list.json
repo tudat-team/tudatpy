@@ -2,6 +2,9 @@
   "dsn_stations": {
     "properties": {}
   },
+  "jpl_radar_stations": {
+    "properties": {}
+  },
   "radio_telescope_stations": {
     "properties": {}
   },

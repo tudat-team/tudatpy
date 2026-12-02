@@ -83,8 +83,8 @@
   },
   "tabulated_from_files": {
     "properties": {
-      "force_coefficient_files": "string{}",
-      "moment_coefficient_files": "string{}",
+      "force_coefficient_files": "string{int}",
+      "moment_coefficient_files": "string{int}",
       "reference_length": "float",
       "reference_area": "float",
       "independent_variable_names": "AerodynamicCoefficientsIndependentVariables[]",
@@ -102,7 +102,7 @@
   },
   "tabulated_force_only_from_files": {
     "properties": {
-      "force_coefficient_files": "string{}",
+      "force_coefficient_files": "string{int}",
       "reference_area": "float",
       "independent_variable_names": "AerodynamicCoefficientsIndependentVariables[]",
       "force_coefficients_frame": "AerodynamicCoefficientFrames",

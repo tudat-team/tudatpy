@@ -1,6 +1,7 @@
 """Load body-list settings from contract-driven JSON input."""
 
 from pathlib import Path
+from typing import Any
 
 from ._contract import load_settings, read_json_object
 
@@ -39,26 +40,41 @@ def load_body_list_settings(settings_path, contract_path=BODY_LIST_SETTINGS_CONT
         contract, or a contracted Tudat factory rejects its arguments.
     """
 
+    document = read_json_object(settings_path, "settings")
+    return load_settings(
+        settings_path, contract_path, factory_context=body_list_settings_context(document)
+    )
+
+
+def body_list_settings_context(document: Any) -> dict[str, dict[str, str]]:
+    """Return the runtime context for creating body-list settings from a JSON document.
+
+    Parameters
+    ----------
+    document : Any
+        JSON document holding one ``body_list_settings`` factory.
+
+    Returns
+    -------
+    dict[str, dict[str, str]]
+        Global frame origin and orientation for every nested ``body_settings``
+        call, or an empty context if the document does not define them.
+    """
+
     # A default body is constructed before the enclosing BodyListSettings
     # object exists. Its default ephemeris and rotation settings must already
-    # use the global frame declared at the body-list level. The loader therefore
-    # extracts those two values and injects them into every nested body_settings
-    # call as context instead of duplicating them in each body JSON document.
-    document = read_json_object(settings_path, "settings")
-    arguments = document.get("body_list_settings", {})
-    context = {}
+    # use the global frame declared at the body-list level. These two values are
+    # therefore injected into every nested body_settings call as context instead
+    # of duplicating them in each body JSON document.
+    arguments = document.get("body_list_settings", {}) if isinstance(document, dict) else {}
     if isinstance(arguments, dict):
         origin = arguments.get("global_frame_origin")
         orientation = arguments.get("global_frame_orientation")
         if isinstance(origin, str) and isinstance(orientation, str):
-            context = {
+            return {
                 "body_settings": {
                     "base_frame_origin": origin,
                     "base_frame_orientation": orientation,
                 }
             }
-
-    # The second read is intentional: load_settings owns the complete generic
-    # validation/construction path, while the first read above only determines
-    # wrapper-specific runtime context.
-    return load_settings(settings_path, contract_path, factory_context=context)
+    return {}

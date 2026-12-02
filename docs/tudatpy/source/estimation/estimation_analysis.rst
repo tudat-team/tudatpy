@@ -21,6 +21,8 @@ Functions
 
    propagate_formal_errors
 
+   estimate
+
    estimation_convergence_checker
 
    carpino_outlier_rejection_settings
@@ -49,6 +51,8 @@ Functions
 .. autofunction:: tudatpy.estimation.estimation_analysis.propagate_covariance_from_analysis_objects
 
 .. autofunction:: tudatpy.estimation.estimation_analysis.propagate_formal_errors
+
+.. autofunction:: tudatpy.estimation.estimation_analysis.estimate
 
 .. autofunction:: tudatpy.estimation.estimation_analysis.estimation_convergence_checker
 

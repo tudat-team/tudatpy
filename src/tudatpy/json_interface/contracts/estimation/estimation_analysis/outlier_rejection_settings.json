@@ -1,0 +1,16 @@
+{
+  "carpino_outlier_rejection_settings": {
+    "properties": {
+      "chi2_rejection_threshold": "float",
+      "chi2_recovery_threshold": "float",
+      "maximum_rejected_fraction": "float",
+      "first_iteration_with_rejection": "int"
+    },
+    "optional": {
+      "chi2_rejection_threshold": 9.0,
+      "chi2_recovery_threshold": 8.0,
+      "maximum_rejected_fraction": 0.25,
+      "first_iteration_with_rejection": 1
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "read_odf_data": {
+    "properties": {
+      "odf_file_names": "string[]",
+      "spacecraft_name": "string",
+      "earth_name": "string",
+      "verbose_output": "bool"
+    },
+    "optional": {
+      "earth_name": "Earth",
+      "verbose_output": true
+    }
+  }
+}

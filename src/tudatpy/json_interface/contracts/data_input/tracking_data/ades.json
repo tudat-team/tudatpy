@@ -1,0 +1,23 @@
+{
+  "read_ades_data": {
+    "properties": {
+      "file_path": "string",
+      "frame": "string",
+      "custom_name": "string",
+      "add_star_catalog_corrections": "bool",
+      "add_ancillary_data": "bool",
+      "ades_weights": "bool",
+      "vfcc17_weights": "bool",
+      "nightly_deweighting": "bool"
+    },
+    "optional": {
+      "frame": "J2000",
+      "custom_name": null,
+      "add_star_catalog_corrections": false,
+      "add_ancillary_data": false,
+      "ades_weights": false,
+      "vfcc17_weights": false,
+      "nightly_deweighting": false
+    }
+  }
+}

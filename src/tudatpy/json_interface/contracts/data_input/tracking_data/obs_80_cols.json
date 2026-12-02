@@ -1,0 +1,19 @@
+{
+  "read_80_column_data": {
+    "properties": {
+      "file_names": "string[]",
+      "frame": "string",
+      "custom_name": "string",
+      "add_star_catalog_corrections": "bool",
+      "add_ancillary_data": "bool",
+      "weighing_scheme": "string"
+    },
+    "optional": {
+      "frame": "J2000",
+      "custom_name": null,
+      "add_star_catalog_corrections": false,
+      "add_ancillary_data": false,
+      "weighing_scheme": ""
+    }
+  }
+}

@@ -20,7 +20,7 @@ into Tudat-compatible objects.
 
 .. currentmodule:: tudatpy.data_input.tracking_data.odf
 
-.. autofunction:: read_odf_data
+.. autofunction:: tudatpy.data_input.tracking_data.odf.read_odf_data
 
 Supporting API
 --------------

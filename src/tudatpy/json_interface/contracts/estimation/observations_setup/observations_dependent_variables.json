@@ -136,7 +136,7 @@
       "observable_type": "ObservableType"
     },
     "optional": {
-      "observable_type": "undefined_observation_model"
+      "observable_type": null
     }
   },
   "retransmission_delays_dependent_variable": {
@@ -144,7 +144,7 @@
       "observable_type": "ObservableType"
     },
     "optional": {
-      "observable_type": "undefined_observation_model"
+      "observable_type": null
     }
   },
   "link_end_epochs_dependent_variable": {
@@ -152,7 +152,7 @@
       "observable_type": "ObservableType"
     },
     "optional": {
-      "observable_type": "undefined_observation_model"
+      "observable_type": null
     }
   },
   "light_time_correction_components_dependent_variable": {

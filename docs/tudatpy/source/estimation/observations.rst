@@ -31,6 +31,8 @@ Functions
 
    create_observation_dataset_from_tracking_data
 
+   load_observation_dataset
+
    set_tracking_supplementary_data_in_bodies
 
    compute_residuals_and_dependent_variables
@@ -53,6 +55,8 @@ Functions
 .. autofunction:: tudatpy.estimation.observations.simulate_observation_dataset
 
 .. autofunction:: tudatpy.estimation.observations.create_observation_dataset_from_tracking_data
+
+.. autofunction:: tudatpy.estimation.observations.load_observation_dataset
 
 .. autofunction:: tudatpy.estimation.observations.set_tracking_supplementary_data_in_bodies
 

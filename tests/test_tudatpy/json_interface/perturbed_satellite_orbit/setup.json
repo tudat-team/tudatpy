@@ -1,0 +1,25 @@
+{
+  "steps": [
+    "load_spice_kernels",
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
+      "create_propagator_settings": {
+        "output": "propagator_settings",
+        "bodies": "bodies",
+        "settings": {"$ref": "propagator_settings.json"}
+      }
+    },
+    {
+      "propagate": {
+        "output": "propagation",
+        "bodies": "bodies",
+        "propagator_settings": "propagator_settings"
+      }
+    }
+  ]
+}

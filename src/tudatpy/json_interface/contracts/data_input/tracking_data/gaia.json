@@ -1,0 +1,19 @@
+{
+  "read_gaia_astrometry_data": {
+    "properties": {
+      "target": "string|int",
+      "target_body_name": "string",
+      "parquet_path": "string",
+      "epoch_start": "float",
+      "epoch_end": "float",
+      "time_scale": "TimeScales"
+    },
+    "optional": {
+      "target_body_name": null,
+      "parquet_path": null,
+      "epoch_start": null,
+      "epoch_end": null,
+      "time_scale": "tdb_scale"
+    }
+  }
+}

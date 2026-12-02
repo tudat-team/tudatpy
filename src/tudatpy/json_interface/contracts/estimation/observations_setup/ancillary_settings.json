@@ -9,7 +9,7 @@
       "use_stellar_aberration": "bool"
     },
     "optional": {
-      "reference_frame": "j2000_position_angle_reference_frame",
+      "reference_frame": "j2000",
       "reference_epoch": null,
       "use_stellar_aberration": false
     }

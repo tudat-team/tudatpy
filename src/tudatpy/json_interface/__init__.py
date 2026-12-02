@@ -7,6 +7,7 @@ from ._propagator import (
     load_single_arc_propagator_settings,
     load_translational_propagator_settings,
 )
+from .runner import RUNNER_CONTRACT_PATH, run_setup
 from ._contract import (
     CONTRACT_ROOT,
     JSONSettingsValidationError,
@@ -26,6 +27,8 @@ __all__ = [
     "load_settings",
     "load_single_arc_propagator_settings",
     "load_translational_propagator_settings",
+    "RUNNER_CONTRACT_PATH",
+    "run_setup",
     "validate_all_contracts",
     "validate_contract_against_module",
 ]

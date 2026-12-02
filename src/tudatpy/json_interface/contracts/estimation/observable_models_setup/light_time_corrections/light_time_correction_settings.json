@@ -32,7 +32,7 @@
   },
   "measured_tropospheric_light_time_correction": {
     "properties": {
-      "zenith_delays_per_station": "any{}{}",
+      "zenith_delays_per_station": "float[]{float}{string}",
       "fallback_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings",
       "maximum_interpolation_gap": "float",
       "use_measured_dry_delay": "bool",
@@ -45,8 +45,7 @@
       "body_with_atmosphere_name": "Earth",
       "mapping_model": "niell",
       "interpolator_settings": null
-    },
-    "unsupported": ["zenith_delays_per_station"]
+    }
   },
   "saastamoinen_tropospheric_light_time_correction": {
     "properties": {
@@ -63,8 +62,8 @@
   "dsn_tabulated_ionospheric_light_time_correction": {
     "properties": {
       "file_names": "string[]",
-      "spacecraft_name_per_id": "any{}",
-      "quasar_name_per_id": "any{}",
+      "spacecraft_name_per_id": "string{int}",
+      "quasar_name_per_id": "string{int}",
       "reference_frequency": "float",
       "body_with_atmosphere_name": "string"
     },
@@ -73,8 +72,7 @@
       "quasar_name_per_id": null,
       "reference_frequency": 2295000000.0,
       "body_with_atmosphere_name": "Earth"
-    },
-    "unsupported": ["spacecraft_name_per_id", "quasar_name_per_id"]
+    }
   },
   "jakowski_ionospheric_light_time_correction": {
     "properties": {
