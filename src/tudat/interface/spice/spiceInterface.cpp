@@ -156,24 +156,20 @@ Eigen::Vector6d getBodyCartesianStateFromNaifIdsAtEpoch( const int targetBodyId,
     {
         throw std::invalid_argument( "Error when retrieving Cartesian state from Spice, input time is " + std::to_string( ephemerisTime ) );
     }
+    // Declare variables for cartesian state and light-time to be determined by Spice.
     double stateAtEpoch[ 6 ];
     double lightTime;
-    if( aberrationCorrections == "NONE" )
-    {
-        // Geometric state, as computed by spkez_c for this case, without parsing the aberration corrections
-        spkgeo_c( targetBodyId, ephemerisTime, referenceFrameName.c_str( ), observerBodyId, stateAtEpoch, &lightTime );
-    }
-    else
-    {
-        spkez_c( targetBodyId,
-                 ephemerisTime,
-                 referenceFrameName.c_str( ),
-                 aberrationCorrections.c_str( ),
-                 observerBodyId,
-                 stateAtEpoch,
-                 &lightTime );
-    }
 
+    // Call Spice function to calculate state and light-time.
+    spkez_c( targetBodyId,
+             ephemerisTime,
+             referenceFrameName.c_str( ),
+             aberrationCorrections.c_str( ),
+             observerBodyId,
+             stateAtEpoch,
+             &lightTime );
+
+    // Put result in Eigen Vector.
     Eigen::Vector6d cartesianStateVector;
     if( !failed_c( ) )
     {
