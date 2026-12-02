@@ -219,7 +219,7 @@ void expose_estimation_analysis( py::module& m )
  ----------
  supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
      Tracking supplementary data, for example as returned by
-     :func:`~tudatpy.data_input.tracking_data.sum_lmk.read_sum_lmk_data`.
+     :func:`~tudatpy.data_input.tracking_data.landmarks.read_sum_lmk_data`.
 
  Returns
  -------
@@ -246,7 +246,7 @@ void expose_estimation_analysis( py::module& m )
  ----------
  supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
      Tracking supplementary data, for example as returned by
-     :func:`~tudatpy.data_input.tracking_data.sum_lmk.read_sum_lmk_data`.
+     :func:`~tudatpy.data_input.tracking_data.landmarks.read_sum_lmk_data`.
 
  Returns
  -------
@@ -270,7 +270,7 @@ void expose_estimation_analysis( py::module& m )
  ----------
  supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
      Tracking supplementary data, for example as returned by
-     :func:`~tudatpy.data_input.tracking_data.sum_lmk.read_sum_lmk_data`.
+     :func:`~tudatpy.data_input.tracking_data.landmarks.read_sum_lmk_data`.
 
  Returns
  -------
