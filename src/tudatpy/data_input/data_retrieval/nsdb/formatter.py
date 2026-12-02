@@ -724,10 +724,19 @@ def format_frame(
         ):
             series = data[source]
             # Each satellite's pair carries its own declared sentinel, so the
-            # column the value came from is what names it.
-            declared = data[origin].iloc[0] if origin in data.columns else source
-            mask = _sentinel_mask(series, _column_for(record, declared), override)
-            values = _scaled(series, declared, override)
+            # column the value came from is what names it.  The origin varies by
+            # row, so it is resolved per row rather than from the first one.
+            declared = (
+                data[origin] if origin in data.columns else pd.Series(source, index=data.index)
+            )
+            mask = pd.Series(False, index=data.index)
+            for column, positions in declared.groupby(declared).groups.items():
+                mask.loc[positions] = _sentinel_mask(
+                    series.loc[positions], _column_for(record, column), override
+                )
+            values = _scaled(
+                series, declared.iloc[0] if origin in data.columns else source, override
+            )
             values[mask] = NOT_GIVEN
             frame[target] = values
     else:
