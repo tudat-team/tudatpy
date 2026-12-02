@@ -281,6 +281,9 @@ def _normalise_label(label: str) -> str:
     text = re.sub(r"\([^)]*\)", " ", text)
     text = text.lower().replace(".", " ").replace(",", " ").replace("/", " ")
     text = text.replace("=", " ")
+    # The corpus misspells "standard" as "standart", as in um0041's "Central
+    # Standart Time", which would otherwise miss the zone table.
+    text = text.replace("standart", "standard")
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
@@ -385,17 +388,20 @@ def resolve_timescale(label: str) -> TimescaleResolution:
                 original_label_normalised=normalised,
             )
 
-    # A bare "mean time" with no named meridian: station-dependent.
-    if "mean time" in normalised or "m t" in normalised or "mt" in squashed:
+    # A sidereal label names the kind of time, not a meridian, so it is checked
+    # before the bare "mean time" fallback: "Sideric Time" (um0072) would
+    # otherwise match "mt" inside "Mt. Hamilton" and be read as mean time.
+    if "sidereal" in normalised or "sideric" in normalised or "sideral" in normalised:
         return TimescaleResolution(
-            InputTimeScale.LOCAL_MEAN_TIME,
+            InputTimeScale.LOCAL_SIDEREAL_TIME,
             raw_label=str(label),
             original_label_normalised=normalised,
         )
 
-    if "sidereal" in normalised:
+    # A bare "mean time" with no named meridian: station-dependent.
+    if "mean time" in normalised or "m t" in normalised or "mt" in squashed:
         return TimescaleResolution(
-            InputTimeScale.LOCAL_SIDEREAL_TIME,
+            InputTimeScale.LOCAL_MEAN_TIME,
             raw_label=str(label),
             original_label_normalised=normalised,
         )

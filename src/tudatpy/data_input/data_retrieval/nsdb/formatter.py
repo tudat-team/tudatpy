@@ -965,6 +965,10 @@ def _reference_body(relative_to: str, record: DatasetRecord) -> str:
     text = (relative_to or "").strip()
     if not text:
         return planet
+    # "planet, U4-Oberon" names two references, so the per-row column decides
+    # which applies; only a single named reference is the default for every row.
+    if "planet" in text.lower():
+        return planet
     matches = _RELATIVE_TO.findall(text)
     if len(matches) == 1:
         return matches[0][1].strip()
