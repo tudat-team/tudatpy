@@ -93,4 +93,12 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         "to about 5 arcsec and no other body to better than 400.",
         satellites={"19": "Setebos", "21": "Trinculo"},
     ),
+    DatasetOverride(
+        "uo0024",
+        note="The descriptor counts 6 positions but the file carries 12: each "
+        "epoch appears twice, about 0.02 s apart in right ascension.  Both rows "
+        "match Francisco and no other body, so the second is a repeat "
+        "measurement rather than a second satellite.  The residuals are the "
+        "source's own scatter.",
+    ),
 )
