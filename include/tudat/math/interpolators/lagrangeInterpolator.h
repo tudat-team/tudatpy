@@ -373,6 +373,13 @@ private:
             lowerEntry = std::min( std::max( lowerEntry, lowerReliableIntervalIndex ), upperReliableIntervalIndex - 1 );
         }
 
+        // A target at the upper node of the last interval with a centred polynomial is interpolated with this polynomial (as is
+        // a target at the lower node of the first such interval), consistent with getValidInterpolationInterval
+        if( lowerEntry == upperReliableIntervalIndex && targetIndependentVariableValue == independentValues_[ lowerEntry ] )
+        {
+            lowerEntry = upperReliableIntervalIndex - 1;
+        }
+
         if( lowerEntry < lowerReliableIntervalIndex )
         {
             interpolatedValue = performLagrangeBoundaryInterpolation( beginInterpolator_,

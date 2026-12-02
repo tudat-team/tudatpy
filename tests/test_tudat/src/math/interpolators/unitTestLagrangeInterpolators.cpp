@@ -244,10 +244,17 @@ void testPolynomialInterpolation( const IndependentVariableType baseEpoch )
                 }
             }
 
-            // Last node, and extrapolation with the polynomial through the first/last nodes
+            // Node at the upper end of the range in which an interpolating polynomial is used (the last node for the shifted
+            // interval option)
+            BOOST_CHECK_EQUAL( interpolator.interpolate( nodes.at( lastIndex + 1 ) ), values.at( lastIndex + 1 ) );
+            BOOST_CHECK_CLOSE_FRACTION(
+                    interpolator.interpolateDerivative( nodes.at( lastIndex + 1 ) ),
+                    evaluatePolynomialDerivative( coefficients, offsets.at( lastIndex + 1 ) / offsetScale ) / offsetScale,
+                    1.0E-10 );
+
+            // Extrapolation with the polynomial through the first/last nodes
             if( isShiftedInterval )
             {
-                BOOST_CHECK_EQUAL( interpolator.interpolate( nodes.back( ) ), values.back( ) );
                 for( const double offset : { -75.0, 9975.25 } )
                 {
                     BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolate( baseEpoch + offset ),
@@ -516,7 +523,7 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
                 for( unsigned int j = 0; j < 10; j++ )
                 {
                     double currentTestIndependentVariable =
-                            independentVariableVector.at( i ) + static_cast< double >( i ) * currentStepSize;
+                            independentVariableVector.at( i ) + static_cast< double >( j ) * currentStepSize;
                     double interpolatedValue = lagrangeInterpolator.interpolate( currentTestIndependentVariable );
                     if( testCase < 2 )
                     {
@@ -547,8 +554,8 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
                         10.0;
                 for( unsigned int j = 0; j < 10; j++ )
                 {
-                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 2 ) +
-                            static_cast< double >( i ) * currentStepSize;
+                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 1 ) -
+                            static_cast< double >( j ) * currentStepSize;
                     double interpolatedValue = lagrangeInterpolator.interpolate( currentTestIndependentVariable );
 
                     if( testCase < 2 )
@@ -627,7 +634,7 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
                         3.0;
                 for( unsigned int j = 0; j < 3; j++ )
                 {
-                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 2 ) +
+                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 1 ) -
                             static_cast< double >( j ) * currentStepSize;
                     BOOST_CHECK_THROW( lagrangeInterpolator.interpolate( currentTestIndependentVariable ),
                                        tudat::exceptions::LagrangeInterpolationOutOfBoundsError< double > );
