@@ -266,6 +266,34 @@ public:
         }
     }
 
+    //! Function to get object that calculates polar motion.
+    /*!
+     *  Function to get object that calculates polar motion.
+     */
+    std::shared_ptr< PolarMotionCalculator > getPolarMotionCalculator( )
+    {
+        return polarMotionCalculator_;
+    }
+
+    //! Function to get object that calculates precession/nutation.
+    /*!
+     *  Function to get object that calculates precession/nutation.
+     */
+    std::shared_ptr< PrecessionNutationCalculator > getPrecessionNutationCalculator( )
+    {
+        return precessionNutationCalculator_;
+    }
+
+    //! Function to get object that converts between time scales.
+    /*!
+     *  Function to get object that converts between time scales.
+     */
+    std::shared_ptr< TerrestrialTimeScaleConverter > getTerrestrialTimeScaleConverter( )
+    {
+        return terrestrialTimeScaleConverter_;
+    }
+
+private:
     //! Calculate rotation angles from ITRS to GCRS at given time value, without reusing recent values
     template< typename TimeType >
     std::pair< Eigen::Vector5d, TimeType > computeRotationAnglesFromItrsToGcrs( const TimeType timeValue,
@@ -314,34 +342,6 @@ public:
         return std::make_pair( rotationAngles, ut1 );
     }
 
-    //! Function to get object that calculates polar motion.
-    /*!
-     *  Function to get object that calculates polar motion.
-     */
-    std::shared_ptr< PolarMotionCalculator > getPolarMotionCalculator( )
-    {
-        return polarMotionCalculator_;
-    }
-
-    //! Function to get object that calculates precession/nutation.
-    /*!
-     *  Function to get object that calculates precession/nutation.
-     */
-    std::shared_ptr< PrecessionNutationCalculator > getPrecessionNutationCalculator( )
-    {
-        return precessionNutationCalculator_;
-    }
-
-    //! Function to get object that converts between time scales.
-    /*!
-     *  Function to get object that converts between time scales.
-     */
-    std::shared_ptr< TerrestrialTimeScaleConverter > getTerrestrialTimeScaleConverter( )
-    {
-        return terrestrialTimeScaleConverter_;
-    }
-
-private:
     //! Pointer to object for calculating position of pole in ITRS (polarm motion).
     /*!
      *  Pointer to object for calculating position of pole in ITRS (polarm motion).
