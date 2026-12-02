@@ -745,10 +745,16 @@ def format_frame(
             second = _find(columns, _SEPARATION)
             # Some descriptors split the position angle into degrees and minutes,
             # each with its own sentinel, so the pair has to be composed.
-            # "Minutes of P", "P (position angle) arcmin", "P, arcmin".
+            # "Minutes of P", "P (position angle) arcmin", "P, arcmin", and
+            # um0074's "Arcmin of P (position angle) in degrees".
             minutes = _find(
                 columns,
-                ("minutes of p", "position angle) arcmin", "position angle, arcmin"),
+                (
+                    "minutes of p",
+                    "arcmin of p",
+                    "position angle) arcmin",
+                    "position angle, arcmin",
+                ),
                 exclude=_SEPARATION,
             )
             if first is not None and minutes is not None:
