@@ -22,7 +22,7 @@ For example applications of the MPC interface, see the `estimation examples usin
 
 .. currentmodule:: tudatpy.data_input.tracking_data.mpc
 
-.. autofunction:: read_mpc_data
+.. autofunction:: tudatpy.data_input.tracking_data.mpc.read_mpc_data
 
 Supporting API
 --------------

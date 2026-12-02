@@ -1,0 +1,17 @@
+{
+  "translational_from_acceleration_settings": {
+    "central_bodies": ["Ganymede"],
+    "acceleration_settings": {"$ref": "acceleration_settings.json"},
+    "bodies_to_integrate": ["JUICE"],
+    "initial_states": "${initial_state}",
+    "initial_time": "${initial_time}",
+    "integrator_settings": {"$ref": "integrator_settings.json"},
+    "termination_settings": {
+      "non_sequential_termination": {
+        "forward_termination_settings": {"time_termination": {"termination_time": "${end_time}"}},
+        "backward_termination_settings": {"time_termination": {"termination_time": "${start_time}"}}
+      }
+    },
+    "output_variables": {"$ref": "dependent_variable_settings.json"}
+  }
+}

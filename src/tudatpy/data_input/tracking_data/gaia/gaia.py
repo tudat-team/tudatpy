@@ -598,8 +598,11 @@ class GaiaAstrometry:
         ]
         table.loc[:, velocity_labels] *= ASTRONOMICAL_UNIT / JULIAN_DAY
 
-        # Sort
-        table = table.sort_values(by=["number_mp", "source_id", "epoch"]).reset_index(drop=True)
+        # Sort; the observations of a transit are contiguous (see _get_observation_covariance); transit IDs need not
+        # follow the order of the epochs
+        table = table.sort_values(by=["number_mp", "source_id", "transit_id", "epoch"]).reset_index(
+            drop=True
+        )
 
         return table
 

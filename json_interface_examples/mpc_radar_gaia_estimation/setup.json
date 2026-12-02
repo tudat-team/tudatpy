@@ -1,31 +1,26 @@
 {
-  "variables": {"$ref": "variables.json"},
+  "variables": {
+    "target": "16",
+    "observation_start": -43200.0,
+    "observation_end": 836136000.0
+  },
   "steps": [
     "load_spice_kernels",
-    {
-      "create_bodies": {
-        "output": "bodies",
-        "settings": {"$ref": "body_list_settings.json"}
-      }
-    },
     {
       "read_tracking_data": {
         "output": ["tracking_data", "supplementary_data"],
         "tracking_data": [
           {
-            "read_80_column_data": {
-              "file_names": ["mpc_${target}_observations.txt"],
+            "read_mpc_data": {
+              "MPCcodes": ["${target}"],
+              "use_mpc80_format": true,
+              "epoch_start": "${observation_start}",
+              "epoch_end": "${observation_end}",
+              "observatories_exclude": ["C57", "C51", "786", "258", "704", "S04", "C53", "E54", "R39", "V55", "X26"],
+              "add_weights": true,
               "add_star_catalog_corrections": true,
               "add_ancillary_data": true,
-              "weighing_scheme": "VFCC17"
-            }
-          },
-          {
-            "read_ades_data": {
-              "file_path": "mpc_${target}_occultations.xml",
-              "add_star_catalog_corrections": true,
-              "add_ancillary_data": true,
-              "ades_weights": true
+              "observatory_uncertainties": {"275": 0.005}
             }
           },
           {
@@ -49,6 +44,26 @@
       }
     },
     {
+      "get_tracking_data_interval": {
+        "output": ["arc_start", "initial_time", "arc_end"],
+        "tracking_data": "tracking_data",
+        "buffer": 5356800.0
+      }
+    },
+    {
+      "get_tracking_data_interval": {
+        "output": ["perturber_ephemeris_start", null, "perturber_ephemeris_end"],
+        "tracking_data": "tracking_data",
+        "buffer": 36914400.0
+      }
+    },
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
       "create_observation_dataset": {
         "output": "observations",
         "bodies": "bodies",
@@ -59,19 +74,49 @@
     },
     {
       "create_observation_models": {
-        "output": "observation_models",
-        "settings": {"$ref": "observation_models.json"},
+        "output": "angular_position_models",
+        "settings": {"angular_position": {"light_time_correction_settings": {"$ref": "light_time_corrections.json"}}},
         "observations": "observations",
         "observable_type": "angular_position_type"
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "range_models",
+        "settings": {
+          "n_way_range": {
+            "light_time_correction_settings": {"$ref": "light_time_corrections.json"},
+            "time_scale_for_observable": "utc_scale"
+          }
+        },
+        "observations": "observations",
+        "observable_type": "n_way_range_type"
+      }
+    },
+    {
+      "create_observation_models": {
+        "output": "doppler_models",
+        "settings": {"doppler_measured_frequency": {"light_time_correction_settings": {"$ref": "light_time_corrections.json"}}},
+        "observations": "observations",
+        "observable_type": "doppler_measured_frequency_type"
       }
     },
     {
       "reject_outliers": {
         "observations": "observations",
         "bodies": "bodies",
-        "observation_models": "observation_models",
+        "observation_models": ["angular_position_models", "range_models", "doppler_models"],
         "sigma_limit": 5.0,
         "excluded_link_ends": {"receiver": {"body_origin_link_end_id": {"body_name": "Gaia"}}}
+      }
+    },
+    {
+      "get_initial_states": {
+        "output": "initial_state",
+        "bodies": "bodies",
+        "bodies_to_propagate": ["${target}"],
+        "central_bodies": ["Sun"],
+        "epoch": "${initial_time}"
       }
     },
     {
@@ -98,7 +143,7 @@
         "bodies": "bodies",
         "parameters": "parameters",
         "propagator_settings": "propagator_settings",
-        "observation_models": "observation_models"
+        "observation_models": ["angular_position_models", "range_models", "doppler_models"]
       }
     },
     {

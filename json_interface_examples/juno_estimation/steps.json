@@ -1,0 +1,9 @@
+{
+  "get_spin_doppler_biases": {
+    "properties": {
+      "observations": "ObservationDataset",
+      "arc_start_times": "float[]",
+      "turnaround_ratio": "float"
+    }
+  }
+}

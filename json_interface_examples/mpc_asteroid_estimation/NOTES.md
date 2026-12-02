@@ -5,44 +5,49 @@ Initial-state estimation of asteroid 303 (Josephina) from MPC astrometry of
 (Eros): point masses of the Sun, planets and Moon, Schwarzschild term of the Sun,
 RKF7(8) with a 72000 s step, propagation from the first observation minus 31 days
 to the last observation plus 31 days, VFCC17 weights, star-catalog corrections,
-initial guess = SPICE state plus the example's random offset (seed 1), 6 iterations.
+initial guess = Horizons state plus the example's random offset (seed 1), 6 iterations.
 
 ## Asteroid choice
 `np.random.default_rng(seed=905).choice(candidates)`, with `candidates` the 299
 numbered asteroids of `codes_300ast_20100725.bsp` other than 433 (Eros), gives 303.
-The selection is the first block of `preprocess.py`; the static JSON files use the
-body name `"303"`, the SPICE ID for the comparison is 2000303.
+The setup variable `target` (MPC number) selects the asteroid; it is the only input
+that changes for another object (checked with 433, the original's Eros: 1381
+observations, residual rms 1.74e-6 rad, estimate 35.2 km from the SPICE state,
+formal errors 69.1 km, 32.1 km, 31.2 km).
 
-## Manual steps
-1. `python preprocess.py` (internet; astroquery caches the MPC query). It writes
-   `mpc_303_observations.txt` (the 2245 MPC 80-column records of the period),
-   and `variables.json` (target, propagation epochs and initial-state guess, used as `${name}` in the
-   JSON files). The observation models are created at run time for each observatory in the loaded data
-   (step `create_observation_models` with `observations` and `observable_type`).
-2. `run_setup("setup.json")`; the estimation output goes to `output/`.
-
-Pre-download rather than online retrieval: `read_mpc_data` has no epoch filter, so
-the online reader would use the full 1891-2025 record (5294 Earth-based
-observations instead of 2245), not the example's period. The propagation epochs and
-initial guess have to be computed from the data beforehand anyway, so
-`preprocess.py` is needed in both cases; the file also fixes the data set.
+## Running
+`run_setup("setup.json")` (internet: MPC through astroquery, which caches the query, and
+JPL Horizons); the estimation output goes to `output/`. No pre-processing:
+- `read_mpc_data` reads the MPC astrometry of the target online, with the period of the
+  example (`epoch_start`, `epoch_end`: 2018-01-01 and 2023-07-01 00:00 UTC as UTC seconds
+  since J2000), VFCC17 weights and star-catalog corrections, as `BatchMPC` in the original.
+- `get_tracking_data_interval` gives the propagation epochs: first observation minus 31 days
+  and last observation plus 31 days (TDB). A second call with 32 days gives the interval of
+  the target's Horizons ephemeris, which then contains the initial epoch (the Horizons
+  table starts at a rounded epoch).
+- `get_initial_states` takes the initial state from the target's Horizons ephemeris
+  (body settings, `jpl_horizons`); `perturb_parameters` adds the example's random offset
+  (seed 1), written as values.
+- The observation models are created for each observatory in the data
+  (`create_observation_models` with `observations` and `observable_type`).
 
 ## Deviations from the original example
-- The observations are read with `read_80_column_data` from the raw MPC records of
-  the same astroquery query, with the same Note 2 filter and period as `BatchMPC`.
-  Observations and weights are identical; the epochs differ by up to 2.0e-5 s
-  (the astroquery table goes through a Julian date) and right ascension is in
-  [0, 2pi) rad instead of [-pi, pi) rad (residuals unchanged).
+- Initial guess: Horizons state (instead of the SPICE state of `codes_300ast_20100725.bsp`,
+  which only has 300 asteroids) plus the same offset. The Horizons state differs from the
+  SPICE state by -199277 m, -150046 m, -92852 m and 7.9e-3 m/s, -2.9e-3 m/s, -4.5e-3 m/s
+  (the offset is about 1e9 m); the estimate is the same (see Verification).
 - `runge_kutta_variable_step_size` (deprecated) is written as `runge_kutta_variable_step`
   with the equivalent step-size control and validation settings.
-- The observation models are listed per observatory (generated), since no JSON
-  factory creates them from the observation collection.
-- SBDB lookup replaced by SPK ID = 2000000 + number. Plots, the covariance and
+- SBDB lookup not needed (the Horizons query uses the MPC number). Plots, the covariance and
   correlation analysis are post-processing and not reproduced.
 
 ## Verification
 `estimation_with_mpc_original.py` is the original example with
 `target_mpc_code = 303` and its key numbers saved to `output/original_results.json`.
+The table is from the earlier version of the setup (80-column file of the same MPC records,
+SPICE initial guess); the current setup differs from it by at most 8.1e-8 formal errors
+(5 mm, 1.4e-10 m/s) and 5.6e-13 relative in the formal errors, and from the original by
+2.4e-6 formal errors, with identical propagation epochs (0.0 s).
 
 | Quantity | Original | JSON | Difference |
 |---|---|---|---|

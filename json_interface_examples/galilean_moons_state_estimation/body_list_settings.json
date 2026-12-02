@@ -13,8 +13,8 @@
                   "frame_orientation": "ECLIPJ2000"
                 }
               },
-              "start_time": 994032000.0,
-              "end_time": 1113955200.0,
+              "start_time": "${start_epoch}",
+              "end_time": "${end_epoch}",
               "time_step": 300.0
             }
           },
@@ -39,8 +39,8 @@
                   "frame_orientation": "ECLIPJ2000"
                 }
               },
-              "start_time": 994032000.0,
-              "end_time": 1113955200.0,
+              "start_time": "${start_epoch}",
+              "end_time": "${end_epoch}",
               "time_step": 300.0
             }
           },
@@ -65,8 +65,8 @@
                   "frame_orientation": "ECLIPJ2000"
                 }
               },
-              "start_time": 994032000.0,
-              "end_time": 1113955200.0,
+              "start_time": "${start_epoch}",
+              "end_time": "${end_epoch}",
               "time_step": 300.0
             }
           },
@@ -91,8 +91,8 @@
                   "frame_orientation": "ECLIPJ2000"
                 }
               },
-              "start_time": 994032000.0,
-              "end_time": 1113955200.0,
+              "start_time": "${start_epoch}",
+              "end_time": "${end_epoch}",
               "time_step": 300.0
             }
           },

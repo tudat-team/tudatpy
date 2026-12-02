@@ -1,0 +1,12 @@
+{
+  "find_flyby_arcs": {
+    "properties": {
+      "spacecraft": "string",
+      "flyby_moon": "string",
+      "start_epoch": "float",
+      "end_epoch": "float",
+      "maximum_distance": "float",
+      "arc_half_length": "float"
+    }
+  }
+}

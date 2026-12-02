@@ -17,7 +17,24 @@
       "Saturn": {"body_settings": {"body_name": "Saturn", "use_default_settings": true}},
       "Uranus": {"body_settings": {"body_name": "Uranus", "use_default_settings": true}},
       "Neptune": {"body_settings": {"body_name": "Neptune", "use_default_settings": true}},
-      "${target}": {"body_settings": {"body_name": "${target}", "use_default_settings": false}}
+      "${target}": {
+        "body_settings": {
+          "body_name": "${target}",
+          "use_default_settings": false,
+          "ephemeris_settings": {
+            "jpl_horizons": {
+              "horizons_query": "${target};",
+              "horizons_location": "500@0",
+              "frame_origin": "SSB",
+              "frame_orientation": "J2000",
+              "epoch_start": "${ephemeris_start}",
+              "epoch_end": "${ephemeris_end}",
+              "epoch_step": "1d",
+              "extended_query": true
+            }
+          }
+        }
+      }
     },
     "global_frame_origin": "SSB",
     "global_frame_orientation": "J2000"

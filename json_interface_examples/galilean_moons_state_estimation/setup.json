@@ -1,10 +1,31 @@
 {
+  "variables": {
+    "start_epoch": 994032000.0,
+    "end_epoch": 1113955200.0
+  },
   "steps": [
     "load_spice_kernels",
     {
       "create_bodies": {
         "output": "bodies",
         "settings": {"$ref": "body_list_settings.json"}
+      }
+    },
+    {
+      "get_initial_states": {
+        "output": "initial_states",
+        "bodies": "bodies",
+        "bodies_to_propagate": ["Io", "Europa", "Ganymede", "Callisto"],
+        "central_bodies": ["Jupiter", "Jupiter", "Jupiter", "Jupiter"],
+        "epoch": "${start_epoch}"
+      }
+    },
+    {
+      "get_regular_epochs": {
+        "output": "observation_times",
+        "start_epoch": "${start_epoch}",
+        "end_epoch": "${end_epoch}",
+        "step": 10800.0
       }
     },
     {

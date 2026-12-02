@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import pickle
 from importlib import import_module
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -25,6 +26,7 @@ from ._contract import (
     convert_settings,
     create_settings_object,
     load_contract,
+    read_json_document,
     read_json_object,
     substitute_variables,
 )
@@ -131,6 +133,35 @@ def create_propagator_settings(bodies: SystemOfBodies, settings: Any) -> Propaga
 
     return convert_settings(
         settings, _PROPAGATOR_SETTINGS_TYPE, "settings", propagator_settings_context(bodies)
+    )
+
+
+def create_multi_arc_propagator_settings(
+    bodies: SystemOfBodies, arc_settings: str, arc_variables: dict[str, list[Any]]
+) -> PropagatorSettings:
+    """Create multi-arc propagator settings with one arc per entry of the lists in ``arc_variables``, from the
+    single-arc settings in the JSON file ``arc_settings``, in which ``${name}`` is replaced by entry i of
+    ``arc_variables[name]`` for arc i (for instance the initial time and state of each arc)."""
+
+    from tudatpy.dynamics.propagation_setup import propagator
+
+    numbers_of_arcs = {len(values) for values in arc_variables.values()}
+    if len(numbers_of_arcs) != 1:
+        raise JSONSettingsValidationError("The lists in 'arc_variables' must have the same length")
+    template = read_json_document(arc_settings)
+    return propagator.multi_arc(
+        [
+            create_propagator_settings(
+                bodies,
+                substitute_variables(
+                    template,
+                    {name: values[index] for name, values in arc_variables.items()},
+                    f"{arc_settings} (arc {index})",
+                    strict=True,
+                ),
+            )
+            for index in range(numbers_of_arcs.pop())
+        ]
     )
 
 
@@ -278,6 +309,22 @@ def read_tracking_data(
     return data, supplementary_data
 
 
+def get_tracking_data_interval(
+    tracking_data: list[TrackingData | list[TrackingData]], buffer: float = 0.0
+) -> tuple[float, float, float]:
+    """Return the first observation epoch of the tracking data minus ``buffer``, the middle of the observation
+    interval, and the last observation epoch plus ``buffer``, in TDB seconds since J2000 (see
+    :func:`~tudatpy.data_input.tracking_data.get_tracking_data_epoch_bounds`), for instance as the epochs of
+    a propagation."""
+
+    from tudatpy.data_input.tracking_data import get_tracking_data_epoch_bounds
+
+    first_epoch, last_epoch = (
+        float(epoch) for epoch in get_tracking_data_epoch_bounds(_flatten(tracking_data))
+    )
+    return first_epoch - buffer, 0.5 * (first_epoch + last_epoch), last_epoch + buffer
+
+
 def create_observation_dataset(
     bodies: SystemOfBodies,
     tracking_data: list[TrackingData | list[TrackingData]],
@@ -294,6 +341,49 @@ def create_observation_dataset(
     return observations.create_observation_dataset_from_tracking_data(
         _flatten(tracking_data), bodies, apply_corrections
     )
+
+
+def compress_doppler_data(
+    observations: ObservationDataset,
+    bodies: SystemOfBodies,
+    count_time: float,
+    minimum_number_of_observations: int = 10,
+    max_arc_gap: float = 300.0,
+) -> ObservationDataset:
+    """Return an observation dataset with the DSN averaged Doppler observations compressed to the given count time
+    (see :func:`~tudatpy.estimation.observations.create_count_time_compressed_doppler_dataset`); the other
+    observations are copied."""
+
+    from tudatpy.estimation.observations import create_count_time_compressed_doppler_dataset
+
+    return create_count_time_compressed_doppler_dataset(
+        observations, bodies, count_time, minimum_number_of_observations, max_arc_gap
+    )
+
+
+def read_dsn_amc_zenith_delays(
+    file_names: dict[str, list[str]],
+) -> dict[str, dict[float, list[float]]]:
+    """Read the valid zenith [dry, wet] path delays [m] of DSN Advanced Media Calibration (AMC) files, given per
+    station (see :func:`~tudatpy.data_input.environment_data.get_valid_dsn_amc_zenith_delays`), for instance for
+    :func:`~tudatpy.estimation.observable_models_setup.light_time_corrections.measured_tropospheric_light_time_correction`.
+    """
+
+    from tudatpy.data_input.environment_data import (
+        get_valid_dsn_amc_zenith_delays,
+        read_dsn_amc_file,
+    )
+
+    return {
+        station: {
+            time: delays.flatten().tolist()
+            for file_name in station_file_names
+            for time, delays in get_valid_dsn_amc_zenith_delays(
+                read_dsn_amc_file(file_name)
+            ).items()
+        }
+        for station, station_file_names in file_names.items()
+    }
 
 
 def get_ephemeris_state(
@@ -421,7 +511,11 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
         a step, by that step's result when the step using it runs; a name may
         not be both. ``variables`` is optional. ``$ref``
         objects are resolved relative to the file containing them, and relative
-        file paths used by the steps relative to the setup file.
+        file paths used by the steps relative to the setup file. The optional
+        ``"custom_steps": {"module": "steps.py", "contract": "steps.json"}``
+        adds the step functions of a Python file, with their contract in the
+        format of the runner contract; their names may not be those of
+        built-in steps.
 
     Returns
     -------
@@ -437,13 +531,21 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
 
     setup_path = Path(setup_path).resolve()
     document = read_json_object(setup_path, "setup")
+    custom_steps = document.get("custom_steps")
     if (
-        not document.keys() <= {"variables", "steps"}
+        not document.keys() <= {"variables", "custom_steps", "steps"}
         or not isinstance(document.get("steps"), list)
         or not isinstance(document.get("variables", {}), dict)
+        or custom_steps is not None
+        and (
+            not isinstance(custom_steps, dict)
+            or custom_steps.keys() != {"module", "contract"}
+            or not all(isinstance(value, str) for value in custom_steps.values())
+        )
     ):
         raise JSONSettingsValidationError(
-            "setup must contain a 'steps' array and optionally a 'variables' object"
+            "setup must contain a 'steps' array and optionally a 'variables' object and a "
+            "'custom_steps' object with the file names 'module' and 'contract'"
         )
     variables = document.get("variables", {})
     steps = substitute_variables(document["steps"], variables, "setup.steps")
@@ -474,6 +576,21 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
     runner_module = import_module(__name__)
     type_modules = tuple(import_module(name) for name in DEFAULT_TYPE_MODULE_NAMES)
     contract = load_contract(RUNNER_CONTRACT_PATH, runner_module, type_modules)
+    # Module and contract of each step
+    step_sources = dict.fromkeys(contract, (runner_module, contract))
+    if custom_steps is not None:
+        spec = spec_from_file_location("custom_steps", setup_path.parent / custom_steps["module"])
+        custom_module = module_from_spec(spec)
+        spec.loader.exec_module(custom_module)
+        custom_contract = load_contract(
+            setup_path.parent / custom_steps["contract"], custom_module, type_modules
+        )
+        clashes = custom_contract.keys() & contract.keys()
+        if clashes:
+            raise JSONSettingsValidationError(
+                f"custom steps {sorted(clashes)} have the names of built-in steps"
+            )
+        step_sources.update(dict.fromkeys(custom_contract, (custom_module, custom_contract)))
     workspace: dict[str, Any] = {}
     context = {OBJECTS_CONTEXT_KEY: workspace, "save_results": {"workspace": workspace}}
 
@@ -511,11 +628,12 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
                 raise JSONSettingsValidationError(
                     f"{path}.{step_name}.output must contain new names, got {output!r}"
                 )
+            step_module, step_contract = step_sources.get(step_name, (runner_module, contract))
             try:
                 result = create_settings_object(
                     {step_name: arguments},
-                    contract,
-                    runner_module,
+                    step_contract,
+                    step_module,
                     type_modules,
                     path,
                     factory_context=context,

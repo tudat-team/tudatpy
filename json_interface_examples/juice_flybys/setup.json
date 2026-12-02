@@ -1,8 +1,20 @@
 {
+  "custom_steps": {"module": "steps.py", "contract": "steps.json"},
   "steps": [
     {
       "load_spice_kernels": {
         "kernel_files": ["kernels/kernel_juice.bsp", "kernels/kernel_noe.bsp"]
+      }
+    },
+    {
+      "find_flyby_arcs": {
+        "output": "flyby_arcs",
+        "spacecraft": "-28",
+        "flyby_moon": "Ganymede",
+        "start_epoch": 1009843200.0,
+        "end_epoch": 1088737200.0,
+        "maximum_distance": 2.0e7,
+        "arc_half_length": 3600.0
       }
     },
     {
@@ -12,10 +24,11 @@
       }
     },
     {
-      "create_propagator_settings": {
+      "create_multi_arc_propagator_settings": {
         "output": "propagator_settings",
         "bodies": "bodies",
-        "settings": {"$ref": "propagator_settings.json"}
+        "arc_settings": "arc_settings.json",
+        "arc_variables": "${flyby_arcs}"
       }
     },
     {

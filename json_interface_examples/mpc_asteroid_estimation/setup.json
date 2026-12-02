@@ -1,23 +1,43 @@
 {
-  "variables": {"$ref": "variables.json"},
+  "variables": {
+    "target": "303",
+    "observation_start": 568036800.0,
+    "observation_end": 741441600.0
+  },
   "steps": [
     "load_spice_kernels",
-    {
-      "create_bodies": {
-        "output": "bodies",
-        "settings": {"$ref": "body_list_settings.json"}
-      }
-    },
     {
       "read_tracking_data": {
         "output": ["tracking_data", "supplementary_data"],
         "tracking_data": {
-          "read_80_column_data": {
-            "file_names": ["mpc_${target}_observations.txt"],
-            "add_star_catalog_corrections": true,
-            "weighing_scheme": "VFCC17"
+          "read_mpc_data": {
+            "MPCcodes": ["${target}"],
+            "epoch_start": "${observation_start}",
+            "epoch_end": "${observation_end}",
+            "add_weights": true,
+            "add_star_catalog_corrections": true
           }
         }
+      }
+    },
+    {
+      "get_tracking_data_interval": {
+        "output": ["initial_time", null, "final_time"],
+        "tracking_data": "tracking_data",
+        "buffer": 2678400.0
+      }
+    },
+    {
+      "get_tracking_data_interval": {
+        "output": ["ephemeris_start", null, "ephemeris_end"],
+        "tracking_data": "tracking_data",
+        "buffer": 2764800.0
+      }
+    },
+    {
+      "create_bodies": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"}
       }
     },
     {
@@ -27,6 +47,15 @@
         "tracking_data": "tracking_data",
         "supplementary_data": "supplementary_data",
         "apply_corrections": true
+      }
+    },
+    {
+      "get_initial_states": {
+        "output": "initial_state",
+        "bodies": "bodies",
+        "bodies_to_propagate": ["${target}"],
+        "central_bodies": ["SSB"],
+        "epoch": "${initial_time}"
       }
     },
     {
@@ -42,6 +71,15 @@
         "bodies": "bodies",
         "propagator_settings": "propagator_settings",
         "settings": "initial_states"
+      }
+    },
+    {
+      "perturb_parameters": {
+        "parameters": "parameters",
+        "offsets": [
+          23643249.400513433, 900927392.6518706, -711680774.5607325,
+          89.72988942744877, -37.63370959790291, -15.33471020548487
+        ]
       }
     },
     {

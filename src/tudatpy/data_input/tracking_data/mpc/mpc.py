@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 from astroquery.mpc import MPC
 import copy
+import datetime
 from tudatpy.astro import time_representation
 from tudatpy.data_input.tracking_data.optical_utilities import (
     SPACECRAFT_POSITION_COLUMNS,
@@ -37,6 +38,11 @@ def read_mpc_data(
     add_star_catalog_corrections: bool | None = False,
     add_ancillary_data: bool | None = False,
     use_mpc80_format: bool = False,
+    epoch_start: float | datetime.datetime | None = None,
+    epoch_end: float | datetime.datetime | None = None,
+    observatories: list[str] | None = None,
+    observatories_exclude: list[str] | None = None,
+    observatory_uncertainties: dict[str, float] | None = None,
 ):
     """Retrieve MPC observations and return tracking-data containers.
 
@@ -76,6 +82,15 @@ def read_mpc_data(
         Required for radar (R/r) and space-based (S/s) observations. In this
         mode ``drop_misc_observations`` has no effect: records with Note 2 flags
         x, X, V, v, W, w, Q, q, O, T and t are always dropped.
+    epoch_start, epoch_end : float | datetime.datetime | None, default None
+        Bounds of the epochs of the observations to keep, in UTC seconds since J2000 or as
+        datetimes interpreted as UTC (see :meth:`BatchMPC.filter`).
+    observatories, observatories_exclude : list[str] | None, default None
+        Observatory codes of the observations to keep, or to remove (see :meth:`BatchMPC.filter`).
+    observatory_uncertainties : dict[str, float] | None, default None
+        Uncertainties [arcsec] of right ascension times cos(declination) and of declination for the
+        optical observations of the given observatory codes, used as their weights instead of
+        the weights of ``add_weights``.
 
     Returns
     -------
@@ -95,10 +110,17 @@ def read_mpc_data(
         custom_name=custom_name,
         use_mpc80_format=use_mpc80_format,
     )
+    batch.filter(
+        observatories=observatories,
+        observatories_exclude=observatories_exclude,
+        epoch_start=epoch_start,
+        epoch_end=epoch_end,
+    )
     return batch.to_tracking_dataset(
         add_weights,
         add_star_catalog_corrections,
         add_ancillary_data,
+        observatory_uncertainties,
     )
 
 
@@ -796,6 +818,7 @@ class BatchMPC:
         add_weights: bool | None = False,
         add_star_catalog_corrections: bool | None = False,
         add_ancillary_data: bool | None = False,
+        observatory_uncertainties: dict[str, float] | None = None,
     ):
         """Convert the current MPC batch to tracking-data containers.
 
@@ -807,6 +830,10 @@ class BatchMPC:
             Whether to attach star-catalog bias corrections following :cite:p:`eggl2020`.
         add_ancillary_data : bool, default False
             Whether to attach available optical ancillary metadata.
+        observatory_uncertainties : dict[str, float] | None, default None
+            Uncertainties [arcsec] of right ascension times cos(declination) and of declination
+            for the optical observations of the given observatory codes, used as their weights
+            instead of the weights of ``add_weights``.
 
         Returns
         -------
@@ -826,6 +853,7 @@ class BatchMPC:
                 add_star_catalog_corrections=add_star_catalog_corrections,
                 add_ancillary_data=add_ancillary_data,
                 vfcc17_weights=bool(add_weights),
+                observatory_uncertainties=observatory_uncertainties,
             )
         radar_tracking_data, radar_supplementary_data = radar_data_to_tracking_data(
             self._radar_table

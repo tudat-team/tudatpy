@@ -4,11 +4,19 @@
       "odf_file_names": "string[]",
       "spacecraft_name": "string",
       "earth_name": "string",
-      "verbose_output": "bool"
+      "verbose_output": "bool",
+      "observable_types": "string[]",
+      "frequency_bands": "string[]",
+      "epoch_start": "float",
+      "epoch_end": "float"
     },
     "optional": {
       "earth_name": "Earth",
-      "verbose_output": true
+      "verbose_output": true,
+      "observable_types": null,
+      "frequency_bands": null,
+      "epoch_start": null,
+      "epoch_end": null
     }
   }
 }

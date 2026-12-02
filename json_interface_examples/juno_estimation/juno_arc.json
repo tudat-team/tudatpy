@@ -1,0 +1,16 @@
+{
+  "translational_from_acceleration_settings": {
+    "central_bodies": ["Jupiter"],
+    "acceleration_settings": {"$ref": "juno_accelerations.json"},
+    "bodies_to_integrate": ["Juno"],
+    "initial_states": "${initial_state}",
+    "initial_time": "${perijove}",
+    "integrator_settings": {"$ref": "juno_integrator.json"},
+    "termination_settings": {
+      "non_sequential_termination": {
+        "forward_termination_settings": {"time_termination": {"termination_time": "${arc_end}"}},
+        "backward_termination_settings": {"time_termination": {"termination_time": "${arc_start}"}}
+      }
+    }
+  }
+}

@@ -48,9 +48,7 @@
         }
       ]
     },
-    "simulation_times": {
-      "$ref": "observation_times.json"
-    },
+    "simulation_times": "${observation_times}",
     "reference_link_end_type": "observed_body"
   }
 }

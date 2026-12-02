@@ -590,6 +590,7 @@ def optical_table_to_tracking_data(
     ades_weights: bool = False,
     vfcc17_weights: bool = False,
     nightly_deweighting: bool = False,
+    observatory_uncertainties: dict[str, float] | None = None,
 ):
     """Convert an augmented optical table to TrackingData and supplementary data lists.
 
@@ -622,6 +623,10 @@ def optical_table_to_tracking_data(
         :cite:p:`veres2017` (see
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_block_deweighting`).
         Requires ``ades_weights``.
+    observatory_uncertainties : dict[str, float] | None, default None
+        Uncertainties [arcsec] of right ascension times cos(declination) and of declination for
+        the observations of the given observatory codes, used as their weights instead of the
+        other weights.
 
     Returns
     -------
@@ -719,6 +724,11 @@ def optical_table_to_tracking_data(
 
         if ades_weights:
             _set_ades_explicit_weights(tracking_data_object, group)
+        if observatory in (observatory_uncertainties or {}):
+            uncertainty = observatory_uncertainties[observatory]
+            _set_ades_explicit_weights(
+                tracking_data_object, group.assign(rmsRA=uncertainty, rmsDec=uncertainty)
+            )
         if vfcc17_weights:
             tracking_data_object.weight_settings.set_named_weights(NamedWeightingMethod.vfcc17)
         if nightly_deweighting:

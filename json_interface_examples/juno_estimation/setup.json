@@ -1,4 +1,17 @@
 {
+  "variables": {
+    "pj03_epoch": 534747888.848,
+    "pj03_arc_start": 534697488.848,
+    "pj03_arc_end": 534778995.346,
+    "pj06_epoch": 548445716.13,
+    "pj06_arc_start": 548395316.13,
+    "pj06_arc_end": 548476222.575,
+    "barycenter_arc_start": 534618288.848,
+    "barycenter_arc_end": 548555422.575,
+    "ephemeris_start": 534531888.848,
+    "ephemeris_end": 548641822.575
+  },
+  "custom_steps": {"module": "steps.py", "contract": "steps.json"},
   "steps": [
     {
       "load_spice_kernels": {
@@ -11,6 +24,7 @@
           "data/kernels/pck/gm_de440.tpc",
           "data/kernels/spk/de440s.bsp",
           "data/kernels/spk/jup380s.bsp",
+          "data/kernels/spk/juno_rec_orbit.bsp",
           "data/kernels/fk/juno_v12.tf",
           "data/kernels/sclk/JNO_SCLKSCET.00212.tsc",
           "data/kernels/ck/juno_sc_rec_161210_161211_v01.bc",
@@ -28,32 +42,103 @@
         ]
       }
     },
+    {
+      "get_ephemeris_state": {
+        "output": "barycenter_state",
+        "ephemeris_settings": {"direct_spice": {"frame_origin": "SSB", "frame_orientation": "J2000"}},
+        "body": "Jupiter_barycenter",
+        "epoch": "${barycenter_arc_start}"
+      }
+    },
+    {
+      "get_ephemeris_state": {
+        "output": "juno_state_pj03",
+        "ephemeris_settings": {"direct_spice": {"frame_origin": "Jupiter", "frame_orientation": "J2000"}},
+        "body": "Juno",
+        "epoch": "${pj03_epoch}"
+      }
+    },
+    {
+      "get_ephemeris_state": {
+        "output": "juno_state_pj06",
+        "ephemeris_settings": {"direct_spice": {"frame_origin": "Jupiter", "frame_orientation": "J2000"}},
+        "body": "Juno",
+        "epoch": "${pj06_epoch}"
+      }
+    },
     {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
     {
       "read_tracking_data": {
         "output": ["tracking_data", "supplementary_data"],
-        "tracking_data": {
-          "read_odf_data": {
-            "odf_file_names": [
-              "data/odf/GRV_JUGR_2016346_1050M25MC001V01_KA60.ODF",
-              "data/odf/GRV_JUGR_2017138_2346M25MC001V01_KA60.ODF"
-            ],
-            "spacecraft_name": "Juno",
-            "verbose_output": false
+        "tracking_data": [
+          {
+            "read_odf_data": {
+              "odf_file_names": [
+                "data/odf/GRV_JUGR_2016346_1050M25MC001V01.ODF",
+                "data/odf/GRV_JUGR_2016346_1740XMMMC005V01.ODF"
+              ],
+              "spacecraft_name": "Juno",
+              "verbose_output": false,
+              "observable_types": ["DsnNWayAveragedDoppler"],
+              "frequency_bands": ["X-band"],
+              "epoch_start": 534704620.665,
+              "epoch_end": 534771727.163
+            }
+          },
+          {
+            "read_odf_data": {
+              "odf_file_names": [
+                "data/odf/GRV_JUGR_2017138_2346M25MC001V01.ODF",
+                "data/odf/GRV_JUGR_2017139_1621XMMMC005V01.ODF"
+              ],
+              "spacecraft_name": "Juno",
+              "verbose_output": false,
+              "observable_types": ["DsnNWayAveragedDoppler"],
+              "frequency_bands": ["X-band"],
+              "epoch_start": 548402446.945,
+              "epoch_end": 548468953.39
+            }
           }
-        }
+        ]
       }
     },
     {
       "create_observation_dataset": {
-        "output": "observations",
+        "output": "doppler_observations",
         "bodies": "bodies",
         "tracking_data": "tracking_data",
         "supplementary_data": "supplementary_data",
         "apply_corrections": false
       }
     },
+    {
+      "compress_doppler_data": {
+        "output": "observations",
+        "observations": "doppler_observations",
+        "bodies": "bodies",
+        "count_time": 60.0
+      }
+    },
     {"set_observation_weights": {"observations": "observations", "weights": {"dsn_n_way_averaged_doppler_type": 250000.0}}},
+    {
+      "read_dsn_amc_zenith_delays": {
+        "output": "awvr_zenith_delays",
+        "file_names": {
+          "DSS-25": [
+            "data/amc/GRV_JUGR_2016346_2016346_01_V01.AMC",
+            "data/amc/GRV_JUGR_2017139_2017139_01_V03.AMC"
+          ]
+        }
+      }
+    },
+    {
+      "get_spin_doppler_biases": {
+        "output": "spin_biases",
+        "observations": "observations",
+        "arc_start_times": ["${pj03_arc_start}", "${pj06_arc_start}"],
+        "turnaround_ratio": 1.1748998664886516
+      }
+    },
     {
       "create_propagator_settings": {
         "output": "propagator_settings",
@@ -87,12 +172,20 @@
       }
     },
     {
+      "reject_outliers": {
+        "observations": "observations",
+        "bodies": "bodies",
+        "observation_models": "observation_models",
+        "sigma_limit": 250.0
+      }
+    },
+    {
       "estimate": {
         "output": "estimation_output",
         "estimator": "estimator",
         "observations": "observations",
         "maximum_iterations": 5,
-        "apriori_sigmas": {"$ref": "generated/apriori_sigmas.json"}
+        "apriori_sigmas": {"$ref": "apriori_sigmas.json"}
       }
     },
     {"save_results": {"objects": ["observations", "estimation_output"], "directory": "output"}}

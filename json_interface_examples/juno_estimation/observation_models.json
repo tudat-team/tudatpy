@@ -14,9 +14,7 @@
         },
         {
           "measured_tropospheric_light_time_correction": {
-            "zenith_delays_per_station": {
-              "$ref": "generated/awvr_zenith_delays.json"
-            },
+            "zenith_delays_per_station": "${awvr_zenith_delays}",
             "fallback_settings": {
               "dsn_tabulated_tropospheric_light_time_correction": {
                 "file_names": [
@@ -42,7 +40,11 @@
         }
       ],
       "bias_settings": {
-        "$ref": "generated/doppler_spin_bias.json"
+        "arcwise_absolute_bias": {
+          "arc_start_times": ["${pj03_arc_start}", "${pj06_arc_start}"],
+          "bias_values": "${spin_biases}",
+          "reference_link_end_type": "receiver"
+        }
       }
     }
   }

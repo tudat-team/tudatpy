@@ -22,7 +22,7 @@
       }
     },
     "rigid_body_settings": {"constant_rigid_body_properties": {"mass": 2378.0}},
-    "transponder_turnaround_ratios": {"ka_band": {"ka_band": 0.9335926646290637}},
+    "transponder_turnaround_ratios": {"x_band": {"x_band": 1.1748998664886516}},
     "radiation_pressure_target_settings": {
       "cannonball_radiation_target": {
         "reference_area": 60.0,

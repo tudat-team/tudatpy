@@ -1,0 +1,33 @@
+{
+  "read_mpc_data": {
+    "properties": {
+      "MPCcodes": "string[]",
+      "id_types": "string[]",
+      "drop_misc_observations": "bool",
+      "custom_name": "string",
+      "add_weights": "bool",
+      "add_star_catalog_corrections": "bool",
+      "add_ancillary_data": "bool",
+      "use_mpc80_format": "bool",
+      "epoch_start": "float",
+      "epoch_end": "float",
+      "observatories": "string[]",
+      "observatories_exclude": "string[]",
+      "observatory_uncertainties": "float{}"
+    },
+    "optional": {
+      "id_types": null,
+      "drop_misc_observations": true,
+      "custom_name": null,
+      "add_weights": false,
+      "add_star_catalog_corrections": false,
+      "add_ancillary_data": false,
+      "use_mpc80_format": false,
+      "epoch_start": null,
+      "epoch_end": null,
+      "observatories": null,
+      "observatories_exclude": null,
+      "observatory_uncertainties": null
+    }
+  }
+}

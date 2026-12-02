@@ -20,12 +20,37 @@
       "settings": "json_object"
     }
   },
+  "create_multi_arc_propagator_settings": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "arc_settings": "string",
+      "arc_variables": "json_object[]{}"
+    }
+  },
   "get_initial_states": {
     "properties": {
       "bodies": "SystemOfBodies",
       "bodies_to_propagate": "string[]",
       "central_bodies": "string[]",
       "epoch": "float"
+    }
+  },
+  "compress_doppler_data": {
+    "properties": {
+      "observations": "ObservationDataset",
+      "bodies": "SystemOfBodies",
+      "count_time": "float",
+      "minimum_number_of_observations": "int",
+      "max_arc_gap": "float"
+    },
+    "optional": {
+      "minimum_number_of_observations": 10,
+      "max_arc_gap": 300.0
+    }
+  },
+  "read_dsn_amc_zenith_delays": {
+    "properties": {
+      "file_names": "string[]{}"
     }
   },
   "get_ephemeris_state": {
@@ -97,6 +122,15 @@
   "read_tracking_data": {
     "properties": {
       "tracking_data": "json_object"
+    }
+  },
+  "get_tracking_data_interval": {
+    "properties": {
+      "tracking_data": "TrackingData[]",
+      "buffer": "float"
+    },
+    "optional": {
+      "buffer": 0.0
     }
   },
   "create_observation_dataset": {

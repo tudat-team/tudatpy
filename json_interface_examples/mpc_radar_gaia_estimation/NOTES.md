@@ -11,40 +11,56 @@ Sun, planets (barycenters from Mars outward), Moon and 15 asteroid perturbers, R
 tolerances and a 43200 s maximum step, Carpino outlier rejection, 10 iterations, variational equations
 integrated once.
 
-## Manual steps
-1. Set the target in `variables.json` (`"target"`), then `python preprocess.py` (internet; astroquery caches
-   the MPC and Horizons queries). It writes `mpc_<target>_observations.txt` (MPC 80-column records of the
-   period, without the excluded observatories and the occultation records), `mpc_<target>_occultations.xml`
-   (the occultation observations as ADES records with rmsRA = rmsDec = 0.005 arcsec),
-   and the computed values
-   in `variables.json`: SPICE ID, observation period, epochs, initial state (Horizons state at the estimation
-   epoch), perturber ephemeris interval, target radius (SBDB, for the photocenter correction) and the Earth
-   GM converted to TDB. The JSON files use these values as `${name}`. `gaia_16_fpr.parquet` is the existing
-   FPR archive of 16 (`tudat-monorepo/gaia_16_fpr.parquet`); for another target, its archive is needed.
-2. `run_setup("setup.json")` (internet for Horizons, JPL radar and the MPC observatory list); about 70 s.
-   The radar and Gaia epoch bounds (`observation_start`, `observation_end`) are 2000-01-01 and 2026-07-01 as
-   seconds since J2000 (UTC for radar, TDB for Gaia, as in the script).
-   The observation models are created at run time for each link in the loaded data
-   (step `create_observation_models` with `observations` and `observable_type`). Bodies following the same pattern share a template in `bodies/`, used as
-   `{"$ref": "bodies/<template>.json", "variables": {...}}`.
-   The estimation output and observation dataset go to `output/`.
+## Running
+Set the target (MPC number) in the `variables` of `setup.json`; it is the only input that changes for another
+object. `run_setup("setup.json")` (internet: MPC through astroquery, JPL radar, Horizons, and the Gaia AIP archive
+if `gaia_<target>_fpr.parquet` is not there; about 70 s for 16). No pre-processing:
+- `read_mpc_data` reads the MPC 80-column records online (`use_mpc80_format`) for 2000-01-01 to 2026-07-01 UTC
+  (`observation_start`, `observation_end`: seconds since J2000), without the 11 excluded observatories
+  (`observatories_exclude`), with VFCC17 weights, star-catalog corrections and ancillary data; the occultation
+  astrometry (code 275) gets the script's 5 mas uncertainty of RA cos(dec) and Dec
+  (`observatory_uncertainties`, used as weights instead of VFCC17). `read_jpl_radar_data` and
+  `read_gaia_astrometry_data` as before.
+- `get_tracking_data_interval`, on all tracking data: the estimation epoch (middle of the observations) and the
+  propagation interval (two months of 31 days before and after); a second call with one Julian year more gives the
+  interval of the interpolated SPICE ephemerides of the perturbing asteroids.
+- `get_initial_states`: the initial guess from the target's Horizons ephemeris (body settings, `jpl_horizons`).
+- Observation models for each link in the data, for angular position, range (UTC) and Doppler
+  (`create_observation_models` with `observations` and `observable_type`; none for an observable without data).
+- Earth GM: 3.986004415e14 m^3/s^2 (the default Earth field) times (1 - L_B) / (1 - L_G), with
+  L_B = 1.550519768e-8 and L_G = 6.969290134e-10 (TT to TDB, IERS Conventions 2010, Sec. 1.2), written as the value
+  398600435597417.56 m^3/s^2.
+- `gaia_16_fpr.parquet` is the FPR archive of 16 (`tudat-monorepo/gaia_16_fpr.parquet`); for another target the
+  reader downloads its archive.
+Bodies following the same pattern share a template in `bodies/`, used as
+`{"$ref": "bodies/<template>.json", "variables": {...}}`. The estimation output and observation dataset go to
+`output/`.
+
+Other objects: checked with 216 (Kleopatra: 4165 observations, residual rms 1.45e-6 rad, estimate 7.0 km from the
+Horizons state; FPR archive `tudat-monorepo/gaia_216_fpr.parquet`) and 25143 (Itokawa: 1086 observations with JPL
+radar range and Doppler on two links each; its FPR archive has no observations). For a target among the
+perturbing asteroids, remove it from the perturbers (body and acceleration); the perturbers are those of the
+script without 16, so for another target 16 is not a perturber (the script adds it).
 
 ## Deviations from the script
-- MPC selection (period, excluded observatories) is done in `preprocess.py`: `read_80_column_data` has no
-  epoch or observatory filter.
-- The 5 mas weights of the occultation observations (`set_weight_block` with diag(cos^2 dec, 1)/sigma^2 in the
-  script) come from the ADES uncertainties (`read_ades_data` with `ades_weights`, rmsRA is the uncertainty of
-  RA cos(dec)). Same weights to 1.6e-16 (relative).
-- The prefit rejection is the new runner step `reject_outliers` (Gaia excluded with `excluded_link_ends`);
-  Carpino rejection and `reintegrate_variational_equations = false` are new optional properties of `estimate`.
-- The Horizons ephemeris of 16 uses the existing `jpl_horizons` factory (same query as the script).
-- Earth: central gravity field with the GM of the default Earth field (3.986004415e14 m^3/s^2) converted to
-  TDB, instead of the default spherical-harmonic field with that GM and the ITRS frame; only the GM enters
-  (point-mass acceleration).
+- The target has no gravity field. In the script, 16 gets its SPICE GM because it is in the script's list of
+  perturbing asteroids (other targets get none); only this GM depends on the target's SPICE ID. Effect for 16: the GM
+  of 16 (1.59e9 m^3/s^2) is no longer added to the Sun's GM in the central acceleration; the estimate changes by at
+  most 3.9e-3 formal errors (1.3 m, 4.0e-8 m/s, 1.0e-17 m/s^2 in A2).
+- The estimation epoch is the middle of the observations; the script takes J2000 if the middle is earlier, which
+  cannot happen for observations after 2000-01-01.
+- The shape model of the target (SBDB radius) is not set: only the Gaia photocenter correction uses it, which
+  `read_gaia_astrometry_data` does not apply (see the blocker below).
+- The prefit rejection is the runner step `reject_outliers` (Gaia excluded with `excluded_link_ends`);
+  Carpino rejection and `reintegrate_variational_equations = false` are optional properties of `estimate`.
+- The Horizons ephemeris of the target uses the existing `jpl_horizons` factory (same query as the script).
+- Earth: central gravity field with the GM above, instead of the default spherical-harmonic field with that GM and
+  the ITRS frame; only the GM enters (point-mass acceleration).
 - **Blocker, Gaia corrections**: `read_gaia_astrometry_data` applies only the solar light deflection; the
   script also applies Jupiter's light deflection and the photocenter correction. Smallest fix: arguments
   `light_deflection_bodies=("Sun",)` and `photocenter_correction=False` of `read_gaia_astrometry_data`,
-  passed to `GaiaAstrometry.to_tracking_data` (and in the contract `gaia.json`).
+  passed to `GaiaAstrometry.to_tracking_data` (and in the contract `gaia.json`); the photocenter correction then
+  needs the target's shape model (SBDB radius) in the body settings.
 - **Blocker, step-size control**: `step_size_control_custom_blockwise_scalar_tolerance` with
   `standard_cartesian_state_element_blocks` takes a function. The setup uses the fixed blocks
   [[0, 0, 3, 1], [3, 0, 3, 1]], equal for the state-only propagations, but on the first STM column instead of
@@ -53,6 +69,13 @@ integrated once.
 - Plots, the Gaia along-/cross-scan table and the orbit comparison with Horizons are post-processing.
 
 ## Verification
+Against the earlier version with `preprocess.py` (80-column and ADES files, values in `variables.json`): same 2281
+observations after the prefit rejection, same epochs and weights, observation values equal to 8.9e-16 rad (RA of
+5 occultation observations, given in [0, 2pi) in the ADES file); same epochs (0.0 s) and initial guess (0.0 m,
+0.0 m/s). With the target's GM, the estimate differs by at most 4.2e-5 formal errors (rounding: other order of the
+observation sets) and the formal errors by 4.0e-13 (relative); without it (the setup), see the first deviation.
+The table below is from the earlier version.
+
 `mpc_radar_gaia_estimation_original.py` is the script with plots off, its key numbers and residual tables
 saved to `output/` (`original_*`), `ObservationDataset.get_data` adapted to the `ObservationDataField` enum of
 this tudatpy version, and `JSON_GAIA_CORRECTIONS=1` to apply only the solar light deflection to Gaia (as the

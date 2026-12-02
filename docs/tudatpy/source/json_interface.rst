@@ -67,6 +67,13 @@ initial state from :func:`~tudatpy.json_interface.runner.get_initial_states`;
 it is inserted when the step that uses it runs. A name may not be both a
 variable and an output.
 
+Logic that is specific to one setup, and that no built-in step provides, may be
+written as custom steps: ``"custom_steps": {"module": "steps.py", "contract":
+"steps.json"}`` (paths relative to the setup file) adds the functions of
+``steps.py`` named in ``steps.json``, a contract in the format of the runner
+contract. Custom steps are used like built-in steps, whose names they may not
+take. Use them sparingly: built-in steps keep a setup readable by others.
+
 .. code-block:: json
 
    {
@@ -89,6 +96,8 @@ variable and an output.
 
 .. autofunction:: tudatpy.json_interface.runner.create_propagator_settings
 
+.. autofunction:: tudatpy.json_interface.runner.create_multi_arc_propagator_settings
+
 .. autofunction:: tudatpy.json_interface.runner.get_initial_states
 
 .. autofunction:: tudatpy.json_interface.runner.get_ephemeris_state
@@ -109,7 +118,13 @@ variable and an output.
 
 .. autofunction:: tudatpy.json_interface.runner.read_tracking_data
 
+.. autofunction:: tudatpy.json_interface.runner.get_tracking_data_interval
+
 .. autofunction:: tudatpy.json_interface.runner.create_observation_dataset
+
+.. autofunction:: tudatpy.json_interface.runner.compress_doppler_data
+
+.. autofunction:: tudatpy.json_interface.runner.read_dsn_amc_zenith_delays
 
 .. autofunction:: tudatpy.json_interface.runner.set_observation_weights
 

@@ -4,15 +4,19 @@ JSON version of the tudatpy example `juice_flybys.py`: multi-arc propagation of 
 flyby (one arc per flyby, from closest approach one hour backwards and forwards), RKF7(8) with blockwise
 step-size control.
 
-Run: `python preprocess.py` once in this directory, then `run_setup("setup.json")`. Results go to `output/`.
+Run: `python preprocess.py` once in this directory (kernel download), then `run_setup("setup.json")`. Results go
+to `output/`.
 
-## Manual pre-processing (`preprocess.py`)
-- Downloads `kernel_juice.bsp` and `kernel_noe.bsp` (the example's `../kernels/`) from the tudatpy-examples
-  repository into `kernels/`, if they are not there yet.
-- Finds the flybys with the original `find_closest_approaches` (closest approaches below 2.0e7 m between
-  32.0 and 34.5 Julian years after J2000; 7 flybys) and takes the initial states from SPICE.
-- Writes `propagator_settings.json`: one `translational_from_acceleration_settings` arc per flyby with its
-  initial time, initial state and non-sequential time termination; the shared settings are `$ref`s.
+## Steps
+- `preprocess.py` only downloads `kernel_juice.bsp` and `kernel_noe.bsp` (the example's `../kernels/`) from the
+  tudatpy-examples repository into `kernels/`, if they are not there yet: no reader fetches these files.
+- `find_flyby_arcs` (custom step, `steps.py` with its contract `steps.json`): the flyby search of the original
+  (`find_closest_approaches`: closest approaches of JUICE, NAIF ID -28, to Ganymede below 2.0e7 m between 32.0 and
+  34.5 Julian years after J2000; 7 flybys), with per flyby the initial time (closest approach), the SPICE state of
+  JUICE w.r.t. Ganymede (J2000) and the arc ends one hour before and after. A custom step because the search
+  algorithm is the example's own.
+- `create_multi_arc_propagator_settings`: one arc per flyby from the single-arc settings in `arc_settings.json`,
+  whose `${initial_time}`, `${initial_state}`, `${start_time}`, `${end_time}` are the values of each flyby.
 
 ## Deviations from the original
 - Kernels: the original replaces the standard ephemeris kernels by the two JUICE kernels
@@ -29,3 +33,7 @@ Run: `python preprocess.py` once in this directory, then `run_setup("setup.json"
   exactly at every epoch (0.0 m difference).
 - The flyby-altitude printout and the plots are not reproduced (latitude, longitude and altitude are saved
   as dependent variables).
+
+## Verification
+The 7 propagated arcs are identical to those of the earlier version with the arcs written by `preprocess.py`:
+same epochs, state differences 0.0 m and 0.0 m/s.
