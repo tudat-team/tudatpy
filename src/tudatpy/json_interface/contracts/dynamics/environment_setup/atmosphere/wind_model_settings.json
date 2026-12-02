@@ -1,0 +1,21 @@
+{
+  "empty_wind_model": {
+    "properties": {
+      "include_corotation": "bool"
+    },
+    "optional": {
+      "include_corotation": true
+    }
+  },
+  "constant_wind_model": {
+    "properties": {
+      "wind_velocity": "float[3]",
+      "associated_reference_frame": "AerodynamicsReferenceFrames",
+      "include_corotation": "bool"
+    },
+    "optional": {
+      "associated_reference_frame": "vertical_frame",
+      "include_corotation": true
+    }
+  }
+}
