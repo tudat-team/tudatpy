@@ -104,6 +104,124 @@ BPlaneData makeBPlane( const Eigen::Vector6d& relativeState,
                        const double centralBodyGravitationalParameter,
                        const Eigen::Vector3d& referenceDirection = -Eigen::Vector3d::UnitZ( ) );
 
+//! Compute the partial derivatives of the B-plane coordinates (bT, bR) with respect to the relative state.
+/*!
+ *  Partial derivatives of Farnocchia et al. (2019), Sect. 4, of the coordinates bT = B.T and bR = B.R of
+ *  makeBPlane with respect to the relative state, at a fixed epoch. Two options are available:
+ *  - useNominalBPlaneAxes = false (default): the (T, R, S) frame varies with the relative state (Eq. 26), so that
+ *    the partials are those of the coordinates returned by makeBPlane for the varied state, each in
+ *    its own B-plane frame.
+ *  - useNominalBPlaneAxes = true: the (T, R, S) frame is kept fixed to the one of the given state (Eq. 22), so that
+ *    the partials are those of the B vector of the varied state projected on the axes of the given B-plane.
+ *  The reference direction is assumed independent of the relative state (e.g. a fixed axis of the frame, or a
+ *  direction that only depends on the state of the encountered body). The partials do not include the change of the close
+ *  approach epoch with the state (Eqs. 28-30 of Farnocchia et al., 2019).
+ *  \param relativeState Cartesian state of the small body relative to the encountered body [m, m/s].
+ *  \param centralBodyGravitationalParameter Gravitational parameter of the encountered body [m^3/s^2].
+ *  \param referenceDirection Reference direction V that defines the B-plane axes (any norm), as in
+ *  makeBPlane.
+ *  \param useNominalBPlaneAxes Whether the partials are computed on the fixed axes of the B-plane of the given state
+ *  (Eq. 22), instead of on the axes of the varied state (Eq. 26).
+ *  \return Partial derivatives of (bT, bR) (rows) with respect to the relative position and velocity (columns)
+ *  [-, s].
+ */
+Eigen::Matrix< double, 2, 6 > computeBPlaneCoordinatesPartials( const Eigen::Vector6d& relativeState,
+                                                                const double centralBodyGravitationalParameter,
+                                                                const Eigen::Vector3d& referenceDirection = -Eigen::Vector3d::UnitZ( ),
+                                                                const bool useNominalBPlaneAxes = false );
+
+//! Compute the partial derivatives of the close approach epoch with respect to the relative state.
+/*!
+ *  At the close approach, the distance is minimum, so that r . v = 0. A variation (dr, dv) of the relative state at
+ *  the close approach epoch moves the close approach of the varied trajectory to the epoch t_CA + dt_CA, with
+ *  (Eq. 29 of Farnocchia et al., 2019)
+ *      dt_CA = -( v . dr + r . dv ) / D,   D = |v|^2 + r . a,
+ *  obtained by requiring r . v = 0 on the varied trajectory at its own close approach, to first order.
+ *  \param relativeState Cartesian state of the small body relative to the encountered body at the close approach
+ *  epoch [m, m/s].
+ *  \param relativeAcceleration Acceleration of the small body relative to the encountered body at the close approach
+ *  epoch, including all accelerations of the dynamical model (not only the point mass gravity of the encountered
+ *  body) [m/s^2].
+ *  \return Partial derivatives of the close approach epoch with respect to the relative position and velocity
+ *  [s/m, s^2/m].
+ */
+Eigen::Matrix< double, 1, 6 > computeCloseApproachEpochPartials( const Eigen::Vector6d& relativeState,
+                                                                 const Eigen::Vector3d& relativeAcceleration );
+
+//! Compute the matrix M that maps a variation of the relative state to the variation of the close approach state.
+/*!
+ *  A variation dx of the relative state x at the close approach epoch t_CA corresponds, for the varied trajectory,
+ *  to a variation of the state at its own close approach (at t_CA + dt_CA) of (Eq. 28 of Farnocchia et al., 2019)
+ *      dx_CA = dx + x_dot dt_CA = M dx,   M = I + [v; a] g,
+ *  with x_dot = [v; a] the time derivative of the relative state and g the partials of the close approach epoch
+ *  (computeCloseApproachEpochPartials). M is the identity plus a rank-one matrix, and M x_dot = 0: a variation along
+ *  the trajectory does not change the close approach state. The partials of the B-plane coordinates of the varied
+ *  trajectory at its own close approach are J M, with J the partials at a fixed epoch (Eq. 30), e.g. from
+ *  computeBPlaneCoordinatesPartials.
+ *  \param relativeState Cartesian state of the small body relative to the encountered body at the close approach
+ *  epoch [m, m/s].
+ *  \param relativeAcceleration Acceleration of the small body relative to the encountered body at the close approach
+ *  epoch, including all accelerations of the dynamical model [m/s^2]. With only the point mass gravity of the
+ *  encountered body, J M = J for the B-plane coordinates, which are constant along a two-body hyperbola.
+ *  \return Matrix M = d(r_CA, v_CA) / d(r, v) [-].
+ */
+Eigen::Matrix6d computeCloseApproachStateVariationMatrix( const Eigen::Vector6d& relativeState,
+                                                          const Eigen::Vector3d& relativeAcceleration );
+
+//! Compute the partial derivatives of the B-plane coordinates (bT, bR) with respect to the reference direction.
+/*!
+ *  Partial derivatives G = d(bT, bR) / dV of the coordinates of makeBPlane with respect to the reference direction V,
+ *  at a fixed relative state (so that S, h and v_inf are fixed). Following Eqs. 39-41 of Farnocchia et al. (2019)
+ *  with dS = 0: with u = V x S, du = dV x S = -[S]x dV, so that
+ *      dT/dV = -( I - T T^T ) [S]x / |V x S|,   dR/dV = [S]x dT/dV,
+ *      d bT = -h . dR / v_inf,   d bR = h . dT / v_inf.
+ *  The partials are with respect to the reference direction as given, of any norm. Since a change of V along itself
+ *  does not change the B-plane axes, G V = 0. A change of V only rotates the axes about S, so that
+ *  G dV = dphi ( bR, -bT ), with dphi = -T . dV_hat / |V_hat x S| the rotation angle.
+ *  \param relativeState Cartesian state of the small body relative to the encountered body [m, m/s].
+ *  \param centralBodyGravitationalParameter Gravitational parameter of the encountered body [m^3/s^2].
+ *  \param referenceDirection Reference direction V that defines the B-plane axes (any norm), as in makeBPlane.
+ *  \return Partial derivatives of (bT, bR) (rows) with respect to the reference direction (columns) [m per unit of V].
+ */
+Eigen::Matrix< double, 2, 3 > computeBPlaneCoordinatesReferenceDirectionPartials( const Eigen::Vector6d& relativeState,
+                                                                                  const double centralBodyGravitationalParameter,
+                                                                                  const Eigen::Vector3d& referenceDirection );
+
+//! Compute the partial derivatives of the B-plane coordinates of the varied trajectory at its own close approach.
+/*!
+ *  A variation dx of the relative state x at the close approach epoch t_CA moves the close approach of the varied
+ *  trajectory to t_CA + dt_CA, with dt_CA = g dx (computeCloseApproachEpochPartials). Its B-plane coordinates there
+ *  differ from the nominal ones by D dx, with
+ *      D = J M + G V_dot g,
+ *  where J are the partials at a fixed epoch (computeBPlaneCoordinatesPartials), M = I + [v; a] g
+ *  (computeCloseApproachStateVariationMatrix), G the partials with respect to the reference direction
+ *  (computeBPlaneCoordinatesReferenceDirectionPartials) and V_dot the time derivative of the reference direction.
+ *  The second term accounts for the change of the reference direction during dt_CA (Eq. 42 of Farnocchia et al., 2019,
+ *  with dV = V_dot dt_CA). For a fixed reference direction (V_dot = 0, the default) D = J M (Eq. 30). With
+ *  useNominalBPlaneAxes, the B-plane axes are those of the nominal state (Eq. 22) and do not change, so that D = J M
+ *  for any V_dot. The covariance of the B-plane coordinates follows as D P D^T, with P the covariance of the relative
+ *  state at the close approach epoch.
+ *  \param relativeState Cartesian state of the small body relative to the encountered body at the close approach
+ *  epoch [m, m/s].
+ *  \param relativeAcceleration Acceleration of the small body relative to the encountered body at the close approach
+ *  epoch, including all accelerations of the dynamical model [m/s^2].
+ *  \param centralBodyGravitationalParameter Gravitational parameter of the encountered body [m^3/s^2].
+ *  \param referenceDirection Reference direction V that defines the B-plane axes (any norm), as in makeBPlane.
+ *  \param referenceDirectionRate Time derivative of the reference direction, as given (not normalised), at the close
+ *  approach epoch [unit of V per s].
+ *  \param useNominalBPlaneAxes Whether the partials are computed on the fixed axes of the B-plane of the given state
+ *  (Eq. 22), instead of on the axes of the varied state (Eq. 26).
+ *  \return Partial derivatives of (bT, bR) (rows) of the varied trajectory at its own close approach with respect to
+ *  the relative position and velocity at the nominal close approach epoch (columns) [-, s].
+ */
+Eigen::Matrix< double, 2, 6 > computeCloseApproachBPlaneCoordinatesPartials(
+        const Eigen::Vector6d& relativeState,
+        const Eigen::Vector3d& relativeAcceleration,
+        const double centralBodyGravitationalParameter,
+        const Eigen::Vector3d& referenceDirection = -Eigen::Vector3d::UnitZ( ),
+        const Eigen::Vector3d& referenceDirectionRate = Eigen::Vector3d::Zero( ),
+        const bool useNominalBPlaneAxes = false );
+
 //! Compute the radius of the capture cross section of a body on the B-plane.
 /*!
  *  Due to gravitational focusing, any trajectory with impact parameter smaller than this radius impacts the body.
