@@ -8,8 +8,12 @@
  *    http://tudat.tudelft.nl/LICENSE.
  */
 
+#include "tudat/astro/aerodynamics/aerodynamicAcceleration.h"
 #include "tudat/astro/basic_astro/accelerationModelTypes.h"
 #include "tudat/astro/basic_astro/torqueModelTypes.h"
+#include "tudat/astro/ephemerides/frameManager.h"
+#include "tudat/astro/gravitation/thirdBodyPerturbation.h"
+#include "tudat/astro/propulsion/thrustAccelerationModel.h"
 #include "tudat/simulation/propagation_setup/createEnvironmentUpdater.h"
 #include "tudat/simulation/environment_setup/createFlightConditions.h"
 #include "tudat/astro/aerodynamics/panelledAerodynamicCoefficientInterface.h"
@@ -268,6 +272,40 @@ void removePropagatedStatesFomEnvironmentUpdates(
     }
 }
 
+//! Function that adds the ephemeris origins between updated bodies and a propagated body to the updated environment variables
+void addEphemerisOriginsOfUpdatedStates(
+        std::map< propagators::EnvironmentModelsToUpdate, std::vector< std::string > >& environmentModelsToUpdate,
+        const std::map< IntegratedStateType, std::vector< std::tuple< std::string, std::string, PropagatorType > > >& integratedStateList,
+        const simulation_setup::SystemOfBodies& bodies )
+{
+    if( integratedStateList.count( translational_state ) == 0 || environmentModelsToUpdate.count( body_translational_state_update ) == 0 )
+    {
+        return;
+    }
+
+    std::map< std::string, std::string > ephemerisOrigins = simulation_setup::getEphemerisOrigins( bodies );
+    std::map< std::string, std::string > ephemerisDependentBodies = ephemerides::getEphemerisDependentBodies(
+            ephemerisOrigins, utilities::getFirstTupleEntryVector( integratedStateList.at( translational_state ) ) );
+
+    // The state of these origins depends on the propagated state, so it must be recomputed at each update (not only at each new time)
+    std::vector< std::string >& bodiesToUpdate = environmentModelsToUpdate.at( body_translational_state_update );
+    for( unsigned int i = 0; i < bodiesToUpdate.size( ); i++ )
+    {
+        if( ephemerisDependentBodies.count( bodiesToUpdate.at( i ) ) > 0 )
+        {
+            std::string currentOrigin = ephemerisOrigins.at( bodiesToUpdate.at( i ) );
+            while( currentOrigin != ephemerisDependentBodies.at( bodiesToUpdate.at( i ) ) )
+            {
+                if( std::find( bodiesToUpdate.begin( ), bodiesToUpdate.end( ), currentOrigin ) == bodiesToUpdate.end( ) )
+                {
+                    bodiesToUpdate.push_back( currentOrigin );
+                }
+                currentOrigin = ephemerisOrigins.at( currentOrigin );
+            }
+        }
+    }
+}
+
 //! Get list of required environment model update settings from torque models.
 std::map< propagators::EnvironmentModelsToUpdate, std::vector< std::string > > createRotationalEquationsOfMotionEnvironmentUpdaterSettings(
         const basic_astrodynamics::TorqueModelMap& torqueModels,
@@ -315,6 +353,8 @@ std::map< propagators::EnvironmentModelsToUpdate, std::vector< std::string > > c
                         singleTorqueUpdateNeeds[ body_translational_state_update ].push_back( acceleratedBodyIterator->first );
                         singleTorqueUpdateNeeds[ body_rotational_state_update ].push_back( torqueModelIterator->first );
                         singleTorqueUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
+                        singleTorqueUpdateNeeds[ body_mass_update ].push_back( torqueModelIterator->first );
+                        singleTorqueUpdateNeeds[ body_mass_update ].push_back( acceleratedBodyIterator->first );
                         singleTorqueUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back( torqueModelIterator->first );
                         singleTorqueUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back( acceleratedBodyIterator->first );
                         break;
@@ -570,8 +610,7 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                                 std::dynamic_pointer_cast< aerodynamics::AerodynamicAcceleration >(
                                         accelerationModelIterator->second.at( i ) );
                         auto panelledAerodynamicCoefficientInterface =
-                                std::dynamic_pointer_cast< aerodynamics::PanelledAerodynamicCoefficientInterface >(
-                                        aerodynamicAcceleration->getCoefficientInterface( ) );
+                                aerodynamics::getPanelledCoefficientInterface( aerodynamicAcceleration->getCoefficientInterface( ) );
                         if( panelledAerodynamicCoefficientInterface != nullptr )
                         {
                             singleAccelerationUpdateNeeds[ body_segment_orientation_update ].push_back( acceleratedBodyIterator->first );
@@ -669,7 +708,7 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                             {
                                 std::string bodyTrackedByPanel =
                                         paneledRadiationPressureTargetModel->getBodyFixedPanels( ).at( j )->getTrackedBody( );
-                                if( bodyTrackedByPanel != bodyTrackedByPanel )
+                                if( bodyTrackedByPanel != "" )
                                 {
                                     singleAccelerationUpdateNeeds[ body_translational_state_update ].push_back( bodyTrackedByPanel );
                                 }
@@ -684,7 +723,7 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                                 for( unsigned int j = 0; j < it.second.size( ); j++ )
                                 {
                                     std::string bodyTrackedByPanel = it.second.at( j )->getTrackedBody( );
-                                    if( bodyTrackedByPanel != bodyTrackedByPanel )
+                                    if( bodyTrackedByPanel != "" )
                                     {
                                         singleAccelerationUpdateNeeds[ body_translational_state_update ].push_back( bodyTrackedByPanel );
                                     }
@@ -966,6 +1005,8 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                     case momentum_wheel_desaturation_acceleration:
                         break;
                     case yarkovsky_acceleration:
+                        break;
+                    case gravitational_parameter_rate_acceleration:
                         break;
                     case custom_acceleration:
                         break;

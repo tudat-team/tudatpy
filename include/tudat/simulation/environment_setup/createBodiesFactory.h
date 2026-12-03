@@ -293,7 +293,8 @@ SystemOfBodies createSystemOfBodies( const BodyListSettings& bodySettings )
         for( unsigned int j = 0; j < orderedBodySettings.at( i ).second->groundStationSettings.size( ); j++ )
         {
             createGroundStation( bodyList.at( orderedBodySettings.at( i ).first ),
-                                 orderedBodySettings.at( i ).second->groundStationSettings.at( j ) );
+                                 orderedBodySettings.at( i ).second->groundStationSettings.at( j ),
+                                 bodyList );
         }
 
         for( unsigned int j = 0; j < orderedBodySettings.at( i ).second->cameraSettings.size( ); j++ )
@@ -321,6 +322,10 @@ SystemOfBodies createSystemOfBodies( const BodyListSettings& bodySettings )
  * @return List of bodies created
  */
 simulation_setup::SystemOfBodies createSimplifiedSystemOfBodies( const double secondsSinceJ2000 = 0 );
+
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
+extern template SystemOfBodies createSystemOfBodies< double, double >( const BodyListSettings& bodySettings );
+#endif
 
 }  // namespace simulation_setup
 

@@ -23,31 +23,8 @@
 #include <pybind11/stl.h>
 #include <tudat/simulation/environment_setup/thrustSettings.h>
 
-#include "tudat/simulation/propagation_setup/accelerationSettings.h"
-#include "tudat/simulation/propagation_setup/createAccelerationModels.h"
-#include "tudat/simulation/propagation_setup/createEnvironmentUpdater.h"
-#include "tudat/simulation/propagation_setup/createMassRateModels.h"
-#include "tudat/simulation/propagation_setup/createStateDerivativeModel.h"
-#include "tudat/simulation/propagation_setup/createTorqueModel.h"
-#include "tudat/simulation/propagation_setup/dynamicsSimulator.h"
-#include "tudat/simulation/propagation_setup/environmentUpdater.h"
-#include "tudat/simulation/propagation_setup/propagationOutput.h"
-#include "tudat/simulation/propagation_setup/propagationOutputSettings.h"
-#include "tudat/simulation/propagation_setup/propagationSettings.h"
-#include "tudat/simulation/propagation_setup/propagationTermination.h"
-#include "tudat/simulation/propagation_setup/propagationTerminationSettings.h"
-#include "tudat/simulation/propagation_setup/setNumericallyIntegratedStates.h"
-#include "tudat/simulation/propagation_setup/torqueSettings.h"
-
 namespace py = pybind11;
-namespace tba = tudat::basic_astrodynamics;
 namespace tss = tudat::simulation_setup;
-namespace tp = tudat::propagators;
-namespace tinterp = tudat::interpolators;
-namespace te = tudat::ephemerides;
-namespace tni = tudat::numerical_integrators;
-namespace trf = tudat::reference_frames;
-namespace tmrf = tudat::root_finders;
 
 namespace tudatpy
 {
@@ -87,16 +64,6 @@ void expose_thrust_setup( py::module& m )
          Functional base class to define settings for the thrust magnitude.
 
 
-         Attributes
-         ----------
-         thrust_magnitude_type : ThrustMagnitudeType
-             Thrust magnitude type object.
-         thrust_origin_id : str
-             Reference ID of the thrust origin that should be used (empty if N/A).
-
-
-
-
       )doc" )
             .def_readonly( "thrust_magnitude_type",
                            &tss::ThrustMagnitudeSettings::thrustMagnitudeType_,
@@ -131,17 +98,6 @@ void expose_thrust_setup( py::module& m )
 
          Derived class to provide settings for the thrust magnitude. This class should be used to define a constant thrust
          magnitude.
-
-
-         Attributes
-         ----------
-         thrust_magnitude : float
-             Value of the constant thrust magnitude.
-         specific_impulse : float
-             Value of the constant specific impulse.
-
-
-
 
       )doc" )
             .def_readonly( "thrust_magnitude",

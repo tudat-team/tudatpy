@@ -13,6 +13,7 @@
 
 #include "tudat/simulation/estimation_setup/createEstimatableParametersInterface.h"
 
+#include "tudat/astro/ground_stations/groundStation.h"
 #include "tudat/astro/basic_astro/accelerationModelTypes.h"
 #include "tudat/astro/basic_astro/accelerationModel.h"
 
@@ -21,6 +22,9 @@
 #include "tudat/astro/orbit_determination/estimatable_parameters/initialTranslationalState.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/initialRotationalState.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/initialMassState.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/groundStationLinearVelocity.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/displacementLoveNumber.h"
+#include "tudat/astro/ground_stations/iers2010SolidTidalBodyDeformation.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/constantDragCoefficient.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/constantRotationRate.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/constantRotationalOrientation.h"
@@ -48,13 +52,20 @@
 #include "tudat/astro/orbit_determination/estimatable_parameters/polynomialClockCorrections.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/constantThrust.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/yarkovskyParameter.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/relativeGravitationalParameterRate.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/referencePointPosition.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/cameraPointingCorrection.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/gravityFieldVariationParameters.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/iauRotationModelParameters.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/rtgForceVector.h"
 #include "tudat/astro/relativity/metric.h"
+#include "tudat/astro/gravitation/sphericalHarmonicsGravityField.h"
+#include "tudat/astro/gravitation/timeDependentSphericalHarmonicsGravityField.h"
 #include "tudat/simulation/estimation_setup/estimatableParameterSettings.h"
-#include "tudat/simulation/propagation_setup/dynamicsSimulatorBase.h"
+#include "tudat/simulation/estimation_setup/getAssociatedMultiArcParameter.h"
+#include "tudat/simulation/estimation_setup/setInitialStateVectorFromParameterSet.h"
+#include "tudat/simulation/propagation_setup/getInitialStateOfBody.h"
+#include "tudat/simulation/propagation_setup/propagationSettings.h"
 #include "tudat/simulation/environment_setup/body.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/specularDiffuseReflectivity.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/panelMaterialProperty.h"
@@ -247,6 +258,24 @@ std::vector< std::shared_ptr< basic_astrodynamics::AccelerationModel3d > > getAc
             }
             break;
         }
+        // All gravitational parameter rate accelerations exerted by the body
+        case relative_gravitational_parameter_rate: {
+            for( const auto& accelerationsOnBody : accelerationModelMap )
+            {
+                if( accelerationsOnBody.second.count( parameterSettings->parameterType_.second.first ) != 0 )
+                {
+                    for( const auto& accelerationModel : accelerationsOnBody.second.at( parameterSettings->parameterType_.second.first ) )
+                    {
+                        if( basic_astrodynamics::getAccelerationModelType( accelerationModel ) ==
+                            basic_astrodynamics::gravitational_parameter_rate_acceleration )
+                        {
+                            accelerationModelList.push_back( accelerationModel );
+                        }
+                    }
+                }
+            }
+            break;
+        }
         case yarkovsky_parameter: {
             if( parameterSettings == nullptr )
             {
@@ -284,8 +313,10 @@ std::vector< std::shared_ptr< basic_astrodynamics::AccelerationModel3d > > getAc
             }
             else
             {
-                if( accelerationModelMap.at( parameterSettings->parameterType_.second.first )
-                            .count( parameterSettings->parameterType_.second.second ) != 0 )
+                // The body need not be propagated in this (e.g. single-arc part of a hybrid-arc) propagation
+                if( accelerationModelMap.count( parameterSettings->parameterType_.second.first ) != 0 &&
+                    accelerationModelMap.at( parameterSettings->parameterType_.second.first )
+                                    .count( parameterSettings->parameterType_.second.second ) != 0 )
 
                 {
                     // Retrieve acceleration model.
@@ -1797,6 +1828,22 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > create
                         associatedYarkovskyAccelerationModels.at( 0 ), currentBodyName, doubleParameterName->parameterType_.second.second );
                 break;
             }
+            case relative_gravitational_parameter_rate: {
+                if( propagatorSettings == nullptr )
+                {
+                    throw std::runtime_error(
+                            "Error when creating relative_gravitational_parameter_rate parameter, no propagatorSettings provided." );
+                }
+                std::vector< std::shared_ptr< gravitation::GravitationalParameterRateAcceleration > > rateAccelerations;
+                for( const auto& accelerationModel : getAccelerationModelsListForParametersFromBase< InitialStateParameterType, TimeType >(
+                             propagatorSettings, doubleParameterName ) )
+                {
+                    rateAccelerations.push_back(
+                            std::dynamic_pointer_cast< gravitation::GravitationalParameterRateAcceleration >( accelerationModel ) );
+                }
+                doubleParameterToEstimate = std::make_shared< RelativeGravitationalParameterRate >( rateAccelerations, currentBodyName );
+                break;
+            }
             case source_direction_radiation_pressure_scaling_factor:
             case source_perpendicular_direction_radiation_pressure_scaling_factor: {
                 if( propagatorSettings == nullptr )
@@ -2002,7 +2049,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                                                                    std::function< Eigen::VectorXd( ) >( ),
                                                                                    std::function< void( const Eigen::VectorXd& ) >( ),
                                                                                    biasSettings->linkEnds_.linkEnds_,
-                                                                                   biasSettings->observableType_ );
+                                                                                   biasSettings->observableType_,
+                                                                                   biasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2020,7 +2068,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                                                                    std::function< Eigen::VectorXd( ) >( ),
                                                                                    std::function< void( const Eigen::VectorXd& ) >( ),
                                                                                    biasSettings->linkEnds_.linkEnds_,
-                                                                                   biasSettings->observableType_ );
+                                                                                   biasSettings->observableType_,
+                                                                                   biasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2042,7 +2091,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                     biasSettings->observableType_, biasSettings->linkEndForTime_, biasSettings->linkEnds_.size( ) )
                                     .at( 0 ),
                             biasSettings->linkEnds_.linkEnds_,
-                            biasSettings->observableType_ );
+                            biasSettings->observableType_,
+                            biasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2064,7 +2114,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                     biasSettings->observableType_, biasSettings->linkEndForTime_, biasSettings->linkEnds_.size( ) )
                                     .at( 0 ),
                             biasSettings->linkEnds_.linkEnds_,
-                            biasSettings->observableType_ );
+                            biasSettings->observableType_,
+                            biasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2086,7 +2137,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                     .at( 0 ),
                             biasSettings->linkEnds_,
                             biasSettings->observableType_,
-                            biasSettings->referenceEpoch_ );
+                            biasSettings->referenceEpoch_,
+                            biasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2110,7 +2162,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                     .at( 0 ),
                             timeBiasSettings->linkEnds_,
                             timeBiasSettings->observableType_,
-                            timeBiasSettings->referenceEpochs_ );
+                            timeBiasSettings->referenceEpochs_,
+                            timeBiasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2129,7 +2182,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                                                                             std::function< void( const Eigen::VectorXd& ) >( ),
                                                                             biasSettings->linkEndForTime_,
                                                                             biasSettings->linkEnds_,
-                                                                            biasSettings->observableType_ );
+                                                                            biasSettings->observableType_,
+                                                                            biasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2149,7 +2203,8 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                             std::function< void( const std::vector< Eigen::VectorXd >& ) >( ),
                             timeBiasSettings->linkEndForTime_,
                             timeBiasSettings->linkEnds_,
-                            timeBiasSettings->observableType_ );
+                            timeBiasSettings->observableType_,
+                            timeBiasSettings->parameterType_.second.second );
                 }
                 break;
             }
@@ -2307,6 +2362,64 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                 }
                 break;
             }
+            case ground_station_linear_velocity: {
+                const std::string stationName = vectorParameterName->parameterType_.second.second;
+                if( currentBody->getGroundStationMap( ).count( stationName ) == 0 )
+                {
+                    throw std::runtime_error( "Error, requested linear velocity of ground station " + stationName +
+                                              ", which was not found" );
+                }
+                std::shared_ptr< ground_stations::CombinedStationMotionModel > combinedModel =
+                        std::dynamic_pointer_cast< ground_stations::CombinedStationMotionModel >(
+                                currentBody->getGroundStation( stationName )->getNominalStationState( )->getStationMotionModel( ) );
+                std::vector< std::shared_ptr< ground_stations::LinearStationMotionModel > > linearModels;
+                if( combinedModel != nullptr )
+                {
+                    for( const std::shared_ptr< ground_stations::StationMotionModel >& motionModel : combinedModel->getModelList( ) )
+                    {
+                        std::shared_ptr< ground_stations::LinearStationMotionModel > linearModel =
+                                std::dynamic_pointer_cast< ground_stations::LinearStationMotionModel >( motionModel );
+                        if( linearModel != nullptr )
+                        {
+                            linearModels.push_back( linearModel );
+                        }
+                    }
+                }
+                if( linearModels.size( ) != 1 )
+                {
+                    throw std::runtime_error( "Error, requested linear velocity of ground station " + stationName + ", which has " +
+                                              std::to_string( linearModels.size( ) ) + " linear motion models; exactly one is required" );
+                }
+                vectorParameterToEstimate = std::make_shared< GroundStationLinearVelocity >(
+                        linearModels.at( 0 ), vectorParameterName->parameterType_.second.first, stationName );
+                break;
+            }
+            case displacement_love_number:
+            case displacement_shida_number: {
+                std::shared_ptr< DisplacementLoveNumberEstimatableParameterSettings > loveNumberSettings =
+                        std::dynamic_pointer_cast< DisplacementLoveNumberEstimatableParameterSettings >( vectorParameterName );
+                if( loveNumberSettings == nullptr )
+                {
+                    throw std::runtime_error( "Error, expected displacement Love or Shida number parameter settings" );
+                }
+                std::vector< std::shared_ptr< basic_astrodynamics::BasicTidalBodyDeformation > > deformationModels;
+                for( const auto& deformationModel : currentBody->getBodyDeformationModels( ) )
+                {
+                    // The IERS 2010 model, which is derived from the basic tidal deformation model, is not supported
+                    if( std::dynamic_pointer_cast< basic_astrodynamics::BasicTidalBodyDeformation >( deformationModel ) != nullptr &&
+                        std::dynamic_pointer_cast< basic_astrodynamics::Iers2010EarthDeformation >( deformationModel ) == nullptr )
+                    {
+                        deformationModels.push_back(
+                                std::dynamic_pointer_cast< basic_astrodynamics::BasicTidalBodyDeformation >( deformationModel ) );
+                    }
+                }
+                vectorParameterToEstimate =
+                        std::make_shared< DisplacementLoveNumber >( deformationModels,
+                                                                    loveNumberSettings->degrees_,
+                                                                    vectorParameterName->parameterType_.first == displacement_shida_number,
+                                                                    vectorParameterName->parameterType_.second.first );
+                break;
+            }
             case reference_point_position: {
                 if( currentBody->getVehicleSystems( ) == nullptr )
                 {
@@ -2321,6 +2434,31 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                             std::make_shared< ReferencePointPosition >( currentBody->getVehicleSystems( ),
                                                                         vectorParameterName->parameterType_.second.first,
                                                                         vectorParameterName->parameterType_.second.second );
+                }
+                break;
+            }
+            case camera_pointing_correction: {
+                if( currentBody->getVehicleSystems( ) == nullptr )
+                {
+                    std::string errorMessage = "Error, requested camera pointing correction parameter of " +
+                            vectorParameterName->parameterType_.second.first + " " + vectorParameterName->parameterType_.second.second +
+                            " , but no system models found";
+                    throw std::runtime_error( errorMessage );
+                }
+                else if( currentBody->getVehicleSystems( )->getCameraMap( ).count( vectorParameterName->parameterType_.second.second ) ==
+                         0 )
+                {
+                    std::string errorMessage = "Error, requested camera pointing correction parameter of " +
+                            vectorParameterName->parameterType_.second.first + " " + vectorParameterName->parameterType_.second.second +
+                            " , but camera was not found";
+                    throw std::runtime_error( errorMessage );
+                }
+                else
+                {
+                    vectorParameterToEstimate =
+                            std::make_shared< CameraPointingCorrection >( currentBody->getVehicleSystems( ),
+                                                                          vectorParameterName->parameterType_.second.first,
+                                                                          vectorParameterName->parameterType_.second.second );
                 }
                 break;
             }
@@ -3318,6 +3456,7 @@ std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStatePa
         {
             doubleParametersToEstimate.push_back( createDoubleParameterToEstimate< InitialStateParameterType, TimeType >(
                     parameterNames[ i ], bodies, propagatorSettings ) );
+            checkParameterTimeIntervalsOfInfluence( doubleParametersToEstimate.back( ) );
             if( vectorParameterIsFound == true && parameterOrderWarningPrinted == false )
             {
                 if( printParameterOrderWarning == true )
@@ -3339,6 +3478,7 @@ std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStatePa
         {
             vectorParametersToEstimate.push_back( createVectorParameterToEstimate< InitialStateParameterType, TimeType >(
                     parameterNames[ i ], bodies, propagatorSettings ) );
+            checkParameterTimeIntervalsOfInfluence( vectorParametersToEstimate.back( ) );
             vectorParameterIsFound = true;
         }
         else
@@ -3362,236 +3502,25 @@ std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStatePa
             doubleParametersToEstimate, vectorParametersToEstimate, initialDynamicalParametersToEstimate, considerParameters );
 }
 
-//! Function to get the multi-arc parameter equivalent of a single-arc initial state parameter
-/*!
- *  Function to get the multi-arc parameter equivalent of a single-arc initial state parameter. The initial state arcs are
- *  provided as input to this function.
- *  \param singleArcParameter Single-arc parameter object for which the multi-arc equivalent is to be created.
- *  \param arcStartTimes Vector of start times for separate arcs.
- *  \return Multi-arc parameter equivalent of single-arc initial state parameter input
- */
-template< typename StateScalarType >
-std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::Matrix< StateScalarType, Eigen::Dynamic, 1 > > >
-getAssociatedMultiArcParameter(
-        const std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::Matrix< StateScalarType, Eigen::Dynamic, 1 > > >
-                singleArcParameter,
-        const std::vector< double >& arcStartTimes )
-{
-    std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::Matrix< StateScalarType, Eigen::Dynamic, 1 > > >
-            multiArcParameter;
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
+extern template std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameterSettings > >
+getInitialStateParameterSettings< double, double >( const std::shared_ptr< propagators::PropagatorSettings< double > > propagatorSettings,
+                                                    const SystemOfBodies& bodies,
+                                                    const std::vector< double > arcStartTimes );
 
-    // Check state type
-    switch( singleArcParameter->getParameterName( ).first )
-    {
-        case estimatable_parameters::initial_body_state: {
-            // Check input consistency
-            std::shared_ptr< estimatable_parameters::InitialTranslationalStateParameter< StateScalarType > >
-                    singleArcTranslationalStateParameter =
-                            std::dynamic_pointer_cast< estimatable_parameters::InitialTranslationalStateParameter< StateScalarType > >(
-                                    singleArcParameter );
-            if( singleArcTranslationalStateParameter == nullptr )
-            {
-                throw std::runtime_error(
-                        "Error when getting multi-arc parameter from single-arc equivalent, single-arc translational state is "
-                        "inconsistent " );
-            }
+extern template std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameterSettings > >
+getInitialMultiArcParameterSettings< double, double >(
+        const std::shared_ptr< propagators::MultiArcPropagatorSettings< double, double > > propagatorSettings,
+        const SystemOfBodies& bodies,
+        const std::vector< double > arcStartTimes );
 
-            // Retrieve single-arc initial state
-            Eigen::Matrix< StateScalarType, Eigen::Dynamic, 1 > singleArcInitialState =
-                    singleArcTranslationalStateParameter->getParameterValue( );
-
-            // Create multi-arc initial states. First arc initial state is taken from single-arc, other initial states set to zero.
-            Eigen::Matrix< StateScalarType, Eigen::Dynamic, 1 > multiArcInitialStates =
-                    Eigen::Matrix< StateScalarType, Eigen::Dynamic, 1 >::Zero( 6 * arcStartTimes.size( ) );
-            multiArcInitialStates.segment( 0, 6 ) = singleArcInitialState;
-
-            // Creater multi-arc parameter
-            std::vector< std::string > centralBodyList;
-            for( unsigned int i = 0; i < arcStartTimes.size( ); i++ )
-            {
-                centralBodyList.push_back( singleArcTranslationalStateParameter->getCentralBody( ) );
-            }
-            multiArcParameter = std::make_shared< estimatable_parameters::ArcWiseInitialTranslationalStateParameter< StateScalarType > >(
-                    singleArcTranslationalStateParameter->getParameterName( ).second.first,
-                    arcStartTimes,
-                    multiArcInitialStates,
-                    centralBodyList,
-                    singleArcTranslationalStateParameter->getFrameOrientation( ) );
-            break;
-        }
-        default:
-            throw std::runtime_error( "Error when getting multi-arc parameter from single-arc equivalent, parameter type " +
-                                      getParameterTypeString( singleArcParameter->getParameterName( ).first ) + " not recognized." );
-    }
-    return multiArcParameter;
-}
-
-//! Function to get initial state vector of estimated dynamical states.
-/*!
- *  Function to get initial state vector of estimated dynamical states (i.e. presently estimated state at propagation
- *  start time.
- *  \param estimatableParameters Object containing all parameters that are to be estimated.
- *  \param propagatorSettings Object containing propagation settings to be used
- *  \return State vector of estimated dynamics at propagation start time.
- */
-template< typename InitialStateParameterType = double, typename TimeType = double >
-void setInitialStateVectorFromParameterSet(
-        const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStateParameterType > > estimatableParameters,
-        const std::shared_ptr< propagators::PropagatorSettings< InitialStateParameterType > > propagatorSettings )
-{
-    typedef Eigen::Matrix< InitialStateParameterType, Eigen::Dynamic, 1 > VectorType;
-
-    // Retrieve initial dynamical parameters.
-    std::vector< std::shared_ptr<
-            estimatable_parameters::EstimatableParameter< Eigen::Matrix< InitialStateParameterType, Eigen::Dynamic, 1 > > > >
-            initialDynamicalParameters = estimatableParameters->getEstimatedInitialStateParameters( );
-
-    // Initialize state vector.
-    Eigen::Matrix< InitialStateParameterType, Eigen::Dynamic, 1 > initialStateVector =
-            Eigen::Matrix< InitialStateParameterType, Eigen::Dynamic, 1 >::Zero(
-                    estimatableParameters->getInitialDynamicalStateParameterSize( ), 1 );
-
-    if( std::dynamic_pointer_cast< propagators::SingleArcPropagatorSettings< InitialStateParameterType, TimeType > >(
-                propagatorSettings ) != nullptr )
-    {
-        int vectorSize = 0;
-        // Iterate over list of bodies of which the partials of the accelerations acting on them are required.
-        for( unsigned int i = 0; i < initialDynamicalParameters.size( ); i++ )
-        {
-            if( isParameterDynamicalPropertyInitialState( initialDynamicalParameters.at( i )->getParameterName( ).first ) )
-            {
-                int currentParameterSize = initialDynamicalParameters.at( i )->getParameterSize( );
-                initialStateVector.block( vectorSize, 0, currentParameterSize, 1 ) =
-                        initialDynamicalParameters.at( i )->getParameterValue( );
-
-                vectorSize += currentParameterSize;
-            }
-        }
-
-        propagatorSettings->resetInitialStates( initialStateVector.block( 0, 0, vectorSize, 1 ) );
-    }
-    else if( std::dynamic_pointer_cast< propagators::MultiArcPropagatorSettings< InitialStateParameterType, TimeType > >(
-                     propagatorSettings ) )
-    {
-        std::shared_ptr< propagators::MultiArcPropagatorSettings< InitialStateParameterType, TimeType > > multiArcSettings =
-                std::dynamic_pointer_cast< propagators::MultiArcPropagatorSettings< InitialStateParameterType, TimeType > >(
-                        propagatorSettings );
-
-        std::vector< std::shared_ptr< propagators::SingleArcPropagatorSettings< InitialStateParameterType, TimeType > > >
-                singleArcSettings = multiArcSettings->getSingleArcSettings( );
-        int numberOfArcs = singleArcSettings.size( );
-
-        // Counting in how many arcs each body has already been propagated/estimated.
-        std::map< propagators::IntegratedStateType, std::map< std::string, unsigned int > > initialStatesBodiesCounter;
-
-        for( int i = 0; i < numberOfArcs; i++ )
-        {
-            std::map< propagators::IntegratedStateType, std::map< std::pair< std::string, std::string >, VectorType > >
-                    currentArcInitialStates;
-
-            std::shared_ptr< propagators::TranslationalStatePropagatorSettings< InitialStateParameterType, TimeType > >
-                    singleArcTranslationalStatePropagatorSettings = std::dynamic_pointer_cast<
-                            propagators::TranslationalStatePropagatorSettings< InitialStateParameterType, TimeType > >(
-                            singleArcSettings.at( i ) );
-
-            if( singleArcTranslationalStatePropagatorSettings == nullptr )
-            {
-                throw std::runtime_error( "Propagator settings for arc " + std::to_string( i ) +
-                                          " are not translational state propagator settings. "
-                                          " Other propagator settings not supported (yet) for multi-arc propagation." );
-            }
-            else
-            {
-                for( unsigned int j = 0; j < initialDynamicalParameters.size( ); j++ )
-                {
-                    VectorType currentParameterValue = initialDynamicalParameters.at( j )->getParameterValue( );
-                    int currentParameterSize = initialDynamicalParameters.at( j )->getParameterSize( );
-                    std::pair< std::string, std::string > bodyIdentifier = initialDynamicalParameters.at( j )->getParameterName( ).second;
-                    //                    std::cout << "body identifier: " << bodyIdentifier.first << " & " << bodyIdentifier.second <<
-                    //                    "\n\n";
-
-                    auto itr = std::find( singleArcTranslationalStatePropagatorSettings->bodiesToIntegrate_.begin( ),
-                                          singleArcTranslationalStatePropagatorSettings->bodiesToIntegrate_.end( ),
-                                          bodyIdentifier.first );
-                    if( itr != singleArcTranslationalStatePropagatorSettings->bodiesToIntegrate_.cend( ) )
-                    {
-                        //                        std::cout << "body " << bodyIdentifier.first << " - detected for arc " << i << "\n\n";
-
-                        switch( initialDynamicalParameters.at( j )->getParameterName( ).first )
-                        {
-                            case estimatable_parameters::arc_wise_initial_body_state: {
-                                //                                std::cout << "current parameter size: " << currentParameterSize << "\n\n";
-
-                                if( ( initialStatesBodiesCounter.count( propagators::translational_state ) == 0 ) ||
-                                    initialStatesBodiesCounter.at( propagators::translational_state ).count( bodyIdentifier.first ) == 0 )
-                                {
-                                    initialStatesBodiesCounter[ propagators::translational_state ][ bodyIdentifier.first ] = 0;
-                                }
-                                int index = initialStatesBodiesCounter.at( propagators::translational_state ).at( bodyIdentifier.first );
-                                //                                std::cout << "index: " << index << "\n\n";
-
-                                //                                if ( currentParameterSize / numberOfArcs != 6 )
-                                //                                {
-                                //                                    throw std::runtime_error("Error when moving initial states from
-                                //                                    parameters to propagator settings. Incompatible multi-arc
-                                //                                    translational state size found");
-                                //                                }
-                                //                                std::cout << "full parameters values: " <<
-                                //                                currentParameterValue.transpose( ) << "\n\n"; std::cout << "subset
-                                //                                parameters values: " << currentParameterValue.segment( index * 6, 6
-                                //                                ).transpose( ) << "\n\n";
-                                currentArcInitialStates[ propagators::translational_state ][ bodyIdentifier ] =
-                                        currentParameterValue.segment( index * 6, 6 );
-
-                                // update counter of propagated/estimated bodies
-                                initialStatesBodiesCounter.at( propagators::translational_state ).at( bodyIdentifier.first )++;
-
-                                break;
-                            }
-                            default:
-                                throw std::runtime_error(
-                                        "Error when moving initial states from parameters to propagator settings. Multi-arc parameter type "
-                                        "not recognized" );
-                        }
-                    }
-                }
-            }
-            propagators::resetSingleArcInitialStates( singleArcSettings.at( i ), currentArcInitialStates );
-            multiArcSettings->updateInitialState( );
-        }
-    }
-    else if( std::dynamic_pointer_cast< propagators::HybridArcPropagatorSettings< InitialStateParameterType, TimeType > >(
-                     propagatorSettings ) )
-    {
-        std::shared_ptr< propagators::HybridArcPropagatorSettings< InitialStateParameterType, TimeType > > hybridArcSettings =
-                std::dynamic_pointer_cast< propagators::HybridArcPropagatorSettings< InitialStateParameterType, TimeType > >(
-                        propagatorSettings );
-
-        std::shared_ptr< propagators::SingleArcPropagatorSettings< InitialStateParameterType, TimeType > > singleArcSettings =
-                hybridArcSettings->getSingleArcPropagatorSettings( );
-        std::shared_ptr< propagators::MultiArcPropagatorSettings< InitialStateParameterType, TimeType > > multiArcSettings =
-                hybridArcSettings->getMultiArcPropagatorSettings( );
-
-        setInitialStateVectorFromParameterSet< InitialStateParameterType, TimeType >(
-                std::make_shared< estimatable_parameters::EstimatableParameterSet< InitialStateParameterType > >(
-                        std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > >( ),
-                        std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > >( ),
-                        estimatableParameters->getEstimatedSingleArcInitialStateParameters( ) ),
-                singleArcSettings );
-        setInitialStateVectorFromParameterSet< InitialStateParameterType, TimeType >(
-                std::make_shared< estimatable_parameters::EstimatableParameterSet< InitialStateParameterType > >(
-                        std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > >( ),
-                        std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > >( ),
-                        estimatableParameters->getEstimatedMultiArcInitialStateParameters( ) ),
-                multiArcSettings );
-
-        hybridArcSettings->updateInitialState( );
-    }
-    else
-    {
-        throw std::runtime_error( "Error when setting initial state vector from parameter set; type not identified" );
-    }
-}
+extern template std::shared_ptr< estimatable_parameters::EstimatableParameterSet< double > > createParametersToEstimate< double, double >(
+        const std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameterSettings > >& parameterNames,
+        const SystemOfBodies& bodies,
+        const std::shared_ptr< propagators::PropagatorSettings< double > > propagatorSettings,
+        const std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameterSettings > >& considerParameterNames,
+        bool printParameterOrderWarning );
+#endif
 
 }  // namespace simulation_setup
 

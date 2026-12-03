@@ -11,6 +11,7 @@
 #ifndef TUDAT_AERODYNAMICSCALINGCOEFFICIENT_H
 #define TUDAT_AERODYNAMICSCALINGCOEFFICIENT_H
 
+#include "tudat/astro/aerodynamics/aerodynamicAcceleration.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/estimatableParameter.h"
 
 namespace tudat
@@ -208,7 +209,7 @@ public:
      * radiation pressure coefficient that is to be estimated.
      */
 
-    void setParameterValue( Eigen::VectorXd parameterValue )
+    void setParameterValue( Eigen::VectorXd parameterValue ) override
     {
         if( static_cast< int >( componentScalingCoefficients_.size( ) ) != static_cast< int >( parameterValue.rows( ) ) )
         {
@@ -231,12 +232,12 @@ public:
      * \return Current value of the arcwise component scaling coefficient that is to be estimated.
      */
 
-    Eigen::VectorXd getParameterValue( )
+    Eigen::VectorXd getParameterValue( ) override
     {
         return utilities::convertStlVectorToEigenVector( componentScalingCoefficients_ );
     }
 
-    int getParameterSize( )
+    int getParameterSize( ) override
     {
         return componentScalingCoefficients_.size( );
     }
@@ -254,6 +255,12 @@ public:
     std::shared_ptr< interpolators::LookUpScheme< double > > getArcTimeLookupScheme( )
     {
         return coefficientInterpolator_->getLookUpScheme( );
+    }
+
+    //! Function to retrieve the time intervals in which each parameter entry can influence the dynamics
+    std::vector< std::pair< double, double > > getTimeIntervalsOfInfluencePerEntry( ) override
+    {
+        return getArcWiseParameterTimeIntervalsOfInfluence( timeLimits_, getNumberOfArcs( ) );
     }
 
 protected:

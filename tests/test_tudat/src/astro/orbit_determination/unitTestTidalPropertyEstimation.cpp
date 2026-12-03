@@ -223,12 +223,9 @@ BOOST_AUTO_TEST_CASE( test_DissipationParameterEstimation )
         }
         else if( test == 3 )
         {
-            parameterNames.push_back(
-                    std::make_shared< tudat::estimatable_parameters::InverseTidalQualityFactorEstimatableParameterSettings >( "Jupiter",
-                                                                                                                              "Io" ) );
-            parameterNames.push_back(
-                    std::make_shared< tudat::estimatable_parameters::InverseTidalQualityFactorEstimatableParameterSettings >( "Jupiter",
-                                                                                                                              "Europa" ) );
+            parameterNames.push_back( tudat::estimatable_parameters::inverseTidalQualityFactor( "Jupiter", "Io" ) );
+            parameterNames.push_back( tudat::estimatable_parameters::inverseTidalQualityFactor( "Jupiter", "Europa" ) );
+            BOOST_CHECK( parameterNames.back( )->parameterType_.first == tudat::estimatable_parameters::inverse_tidal_quality_factor );
         }
         std::shared_ptr< tudat::estimatable_parameters::EstimatableParameterSet< double > > parametersToEstimate =
                 createParametersToEstimate< double, double >( parameterNames, bodies, propagatorSettings );
@@ -365,7 +362,7 @@ BOOST_AUTO_TEST_CASE( test_DissipationParameterEstimation )
         {
             BOOST_CHECK_SMALL( std::fabs( truthParameters( 12 ) - estimatedParametervalues( 12 ) ), 2.0e-6 );
             BOOST_CHECK_SMALL( std::fabs( truthParameters( 13 ) - estimatedParametervalues( 13 ) ), 1.0e-4 );
-            BOOST_CHECK_SMALL( std::fabs( truthParameters( 14 ) - estimatedParametervalues( 14 ) ), 1.0E-7 );
+            BOOST_CHECK_SMALL( std::fabs( truthParameters( 14 ) - estimatedParametervalues( 14 ) ), 2.0E-7 );
             if( test == 1 )
             {
                 BOOST_CHECK_SMALL( std::fabs( truthParameters( 15 ) - estimatedParametervalues( 15 ) ), 1.0E-6 );

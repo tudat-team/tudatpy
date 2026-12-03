@@ -17,6 +17,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <tudat/astro/ephemerides/rotationalEphemeris.h>
+#include <tudat/astro/observation_models/celestialReferenceFrames.h>
 #include <tudat/astro/reference_frames/referenceFrameTransformations.h>
 
 namespace trf = tudat::reference_frames;
@@ -298,6 +299,54 @@ void expose_frame_conversion( py::module& m )
 
      )doc" );
 
+    m.def( "calculate_rotation_angles_from_matrix",
+           &trf::calculateInertialToPlanetFixedRotationAnglesFromMatrix,
+           py::arg( "inertial_to_body_fixed_rotation_matrix" ),
+           R"doc(
+
+ Computes pole right ascension, pole declination and prime meridian longitude from a rotation matrix.
+
+
+ Function to compute the pole right ascension (:math:`\alpha`),
+ pole declination (:math:`\delta`), and prime meridian longitude
+ (:math:`W`) angles from the rotation matrix from inertial to body-fixed
+ frame. This is the inverse of
+ :func:`~tudatpy.astro.frame_conversion.inertial_to_body_fixed_rotation_matrix`.
+
+
+ Parameters
+ ----------
+ inertial_to_body_fixed_rotation_matrix : numpy.ndarray
+     Rotation matrix from inertial to body-fixed frame.
+
+ Returns
+ -------
+ numpy.ndarray
+     Vector with pole right ascension (:math:`\alpha`, in :math:`[0, 2\pi)`),
+     pole declination (:math:`\delta`), and prime meridian longitude
+     (:math:`W`), in that order [rad].
+
+
+ Notes
+ -----
+ The order of the returned angles (:math:`\alpha`, :math:`\delta`, :math:`W`) differs from
+ the argument order of :func:`~tudatpy.astro.frame_conversion.inertial_to_body_fixed_rotation_matrix`
+ (:math:`\delta`, :math:`\alpha`, :math:`W`).
+
+
+ Examples
+ --------
+ .. code-block:: python
+
+     from tudatpy.interface import spice
+     from tudatpy.astro import frame_conversion
+
+     rotation_matrix = spice.compute_rotation_matrix_between_frames("J2000", "IAU_Jupiter", ephemeris_time=0.0)
+     ra, dec, W = frame_conversion.calculate_rotation_angles_from_matrix(rotation_matrix)
+
+
+     )doc" );
+
     m.def( "rotate_state_to_frame",
            py::overload_cast< const Eigen::Vector6d&, const Eigen::Matrix3d&, const Eigen::Matrix3d& >(
                    &te::transformStateToFrameFromRotations< double > ),
@@ -331,6 +380,41 @@ void expose_frame_conversion( py::module& m )
      )doc" );
 
     m.attr( "transform_cartesian_state_to_frame" ) = m.attr( "rotate_state_to_frame" );
+
+    m.def( "fk4_b1950_to_icrf_right_ascension_declination",
+           &tudat::observation_models::convertFk4B1950ToIcrfRightAscensionDeclination,
+           py::arg( "right_ascension" ),
+           py::arg( "declination" ),
+           py::arg( "observation_time" ),
+           R"doc(
+
+ Converts an observed FK4 B1950.0 right ascension and declination to the ICRF.
+
+ Converts a right ascension and declination observed in the FK4 B1950.0 system (for instance, historical astrometry reduced with
+ FK4 reference stars) to the ICRF, which is the frame called J2000 in Tudat. The conversion uses the standard SOFA functions
+ ``iauFk45z`` (FK4 B1950.0 to FK5 J2000.0, following :cite:t:`aoki1983`, which removes the E-terms of aberration and accounts for the
+ FK4 equinox and proper-motion system, assuming zero proper motion in FK5), followed by ``iauFk5hz`` (FK5 to the Hipparcos/ICRS
+ system, assuming zero proper motion in Hipparcos). Both steps depend on the epoch of the observation.
+
+ This conversion is applied to the observations. In contrast, the B1950 option of
+ :func:`~tudatpy.estimation.observations_setup.ancillary_settings.position_angle_ancillary_settings` applies a single constant
+ rotation in the observation model, which does not include these effects.
+
+ Parameters
+ ----------
+ right_ascension : float
+     FK4 B1950.0 right ascension at the epoch of observation [rad]
+ declination : float
+     FK4 B1950.0 declination at the epoch of observation [rad]
+ observation_time : float
+     Epoch of observation, in TT seconds since J2000 (TDB may be used, as the difference is negligible)
+
+ Returns
+ -------
+ numpy.ndarray
+     ICRF right ascension and declination [rad]
+
+     )doc" );
 }
 
 }  // namespace frame_conversion

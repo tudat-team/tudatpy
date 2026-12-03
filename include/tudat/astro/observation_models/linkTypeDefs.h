@@ -16,7 +16,10 @@
 #include <string>
 #include <vector>
 
-#include "tudat/io/serialization/core.h"
+#include <cereal/access.hpp>
+#include <cereal/cereal.hpp>
+#include <cereal/types/map.hpp>
+#include <cereal/types/string.hpp>
 #include "tudat/io/serialization/file_io_declarations.h"
 
 namespace tudat
@@ -170,6 +173,14 @@ inline LinkEndId linkEndId( const std::string& bodyName )
  * \return String identifier for a link end type
  */
 std::string getLinkEndTypeString( const LinkEndType linkEndType );
+
+//! Function to get a link end type from a string identifier
+/*!
+ * Function to get a link end type from a string identifier
+ * \param linkEndName String identifier for a link end type
+ * \return Link end type for a string identifier
+ */
+LinkEndType getLinkEndTypeFromString( const std::string& linkEndName );
 
 //! Typedef for list of link ends, with associated role, used for a single observation (model).
 typedef std::map< LinkEndType, LinkEndId > LinkEnds;
