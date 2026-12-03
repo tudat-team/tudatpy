@@ -34,8 +34,6 @@ namespace tudat
 namespace simulation_setup
 {
 
-using ObservableType = tudat::observation_models::ObservableType;
-
 //! Data from a single estimation iteration that is provided to an outlier rejection algorithm.
 /*!
  * Bundles information from the estimation that may be used in the outlier rejection algorithms, such as the observation data,
@@ -69,6 +67,13 @@ struct OutlierRejectionInput {
     {
         const std::pair< int, unsigned int > rowRange = getRowRange( observationId );
         return residuals_.segment( rowRange.first, rowRange.second );
+    }
+
+    //! First order approximation of post-fit residuals from pre-fit residuals
+    Eigen::VectorXd getPostFitResidualBlock( const unsigned int observationId ) const
+    {
+        return getResidualBlock( observationId ).template cast< double >( ) -
+                getDesignMatrixBlock( observationId ) * parameterCorrection_.template cast< double >( );
     }
 
     //! Return the covariance of a single observation (of size observable size by observable size).
@@ -380,6 +385,27 @@ public:
                          "default). Set the weights, unless an uncertainty of 1 is intended."
                       << std::endl;
         }
+        // If one set of thresholds are given, but mixed size observables are used, fire a warning since chi-squared
+        // is also a function of observable size
+        using ConditionTypes = typename observation_models::ObservationSelectionCondition< ObservationScalarType, TimeType >::Type;
+        const auto firstCondition = outlierRejectionSettings->getThresholdsPerCondition( ).at( 0 ).first;
+        const bool usesAllCondition = firstCondition.getType( ) == ConditionTypes::all;
+        if( usesAllCondition )
+        {
+            const auto setMetadataVector = observationDataset->getObservationSetMetadata( );
+            std::vector< unsigned int > observableSizes;
+            for( int i = 0; i < setMetadataVector.size( ); i++ )
+            {
+                observableSizes.push_back( setMetadataVector.at( i ).observableSize_ );
+            }
+            const auto numberOfObservableSizes = std::unordered_set( observableSizes.begin( ), observableSizes.end( ) ).size( );
+            if( numberOfObservableSizes > 1 )
+            {
+                std::cerr << "Warning in outlier rejection: mixed observable sizes used, but only one pair of thresholds was given. Because"
+                             " chi-squared varies with the dimension, this can cause unexpected results"
+                          << std::endl;
+            }
+        }
     }
 
 protected:
@@ -400,8 +426,7 @@ protected:
             const unsigned int observationId = this->observationIds_.at( observationIndex );
             chiSquaredPerObservation.at( observationIndex ) =
                     computeChiSquared( outlierRejectionInput.getDesignMatrixBlock( observationId ),
-                                       outlierRejectionInput.getResidualBlock( observationId ).template cast< double >( ),
-                                       outlierRejectionInput.parameterCorrection_.template cast< double >( ),
+                                       outlierRejectionInput.getPostFitResidualBlock( observationId ),
                                        outlierRejectionInput.parameterCovariance_,
                                        outlierRejectionInput.getObservationCovariance( observationId ),
                                        this->getRejectionStatus( ).at( observationIndex ) );
@@ -582,15 +607,11 @@ protected:
 
     //! Compute Chi2 for one observation. See Carpino (2003) for details
     double computeChiSquared( const Eigen::MatrixXd& partialsForObservation,
-                              const Eigen::VectorXd& residualVector,
-                              const Eigen::VectorXd& parameterCorrection,
+                              const Eigen::VectorXd& residualsVectorPostFit,
                               const Eigen::MatrixXd& parameterCovariance,
                               const Eigen::MatrixXd& singleObservationCovariance,
                               const bool isRejected ) const
     {
-        // Get linear approximation of post-fit residuals
-        const Eigen::VectorXd residualsVectorPostFit = residualVector - partialsForObservation * parameterCorrection;
-
         // Residual covariance. Note this is different from pure observation covariance
         Eigen::MatrixXd residualCovariance;
         if( isRejected )
@@ -622,7 +643,28 @@ public:
             const std::shared_ptr< SimpleOutlierRejectionSettings< ObservationScalarType, TimeType > >& outlierRejectionSettings,
             const std::shared_ptr< observation_models::ObservationDataset< ObservationScalarType, TimeType > >& observationDataset ):
         OutlierRejection< ObservationScalarType, TimeType >( outlierRejectionSettings, observationDataset )
-    {}
+    {
+        // Fire warning when one pair of thresholds is used for mixed observable types because they can have different units.
+        using ConditionTypes = typename observation_models::ObservationSelectionCondition< ObservationScalarType, TimeType >::Type;
+        const auto firstCondition = outlierRejectionSettings->getThresholdsPerCondition( ).at( 0 ).first;
+        const bool usesAllCondition = firstCondition.getType( ) == ConditionTypes::all;
+        if( usesAllCondition )
+        {
+            const auto setMetadataVector = observationDataset->getObservationSetMetadata( );
+            std::vector< ObservableType > observableTypes;
+            for( int i = 0; i < setMetadataVector.size( ); i++ )
+            {
+                observableTypes.push_back( setMetadataVector.at( i ).observableType_ );
+            }
+            const auto numberOfObservableTypes = std::unordered_set( observableTypes.begin( ), observableTypes.end( ) ).size( );
+            if( numberOfObservableTypes > 1 )
+            {
+                std::cerr << "Warning for outlier rejection: a single pair of thresholds applied on mixed observable types may produce"
+                             " unexpected output"
+                          << std::endl;
+            }
+        }
+    }
 
 protected:
     void computeRejectionStatus( const OutlierRejectionInput< ObservationScalarType, TimeType >& outlierRejectionInput ) override
@@ -640,8 +682,7 @@ protected:
             const std::pair< double, double >& residualThresholds =
                     this->outlierRejectionSettings_->getThresholds( this->thresholdGroupIndex_.at( observationIndex ) );
 
-            const double maximumAbsoluteResidual =
-                    outlierRejectionInput.getResidualBlock( observationId ).template cast< double >( ).cwiseAbs( ).maxCoeff( );
+            const double maximumAbsoluteResidual = outlierRejectionInput.getPostFitResidualBlock( observationId ).cwiseAbs( ).maxCoeff( );
             if( this->isRejected_.at( observationIndex ) )
             {
                 if( maximumAbsoluteResidual < residualThresholds.first )

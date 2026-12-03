@@ -892,16 +892,19 @@ BOOST_AUTO_TEST_CASE( test_ChiSquaredCalculation )
     Eigen::VectorXd parameterCorrection = Eigen::VectorXd::Ones( 6 ) * 1E-5;
     parameterCorrection( 0 ) = 2E-5;
 
+    // Linear approximation of the post-fit residuals, as provided by OutlierRejectionInput::getPostFitResidualBlock
+    const Eigen::VectorXd postFitResiduals = residuals - partialsMatrix * parameterCorrection;
+
     // Check case where observation is rejected
     const double chiSquaredRejectedObservation =
-            outlierRejection.computeChiSquared( partialsMatrix, residuals, parameterCorrection, parameterCovariance, covariance, true );
+            outlierRejection.computeChiSquared( partialsMatrix, postFitResiduals, parameterCovariance, covariance, true );
     const double expectedChiSquaredRejectedObservation = 1.246383124908181e-09;
 
     BOOST_CHECK_CLOSE_FRACTION( chiSquaredRejectedObservation, expectedChiSquaredRejectedObservation, 1E-12 );
 
     // check case where observation is accepted
     const double chiSquaredAcceptedObservation =
-            outlierRejection.computeChiSquared( partialsMatrix, residuals, parameterCorrection, parameterCovariance, covariance, false );
+            outlierRejection.computeChiSquared( partialsMatrix, postFitResiduals, parameterCovariance, covariance, false );
 
     const double expectedChiSquaredAcceptedObservation = 1.246546181332082e-09;
     BOOST_CHECK_CLOSE_FRACTION( chiSquaredAcceptedObservation, expectedChiSquaredAcceptedObservation, 1E-12 );
