@@ -101,7 +101,7 @@ std::pair< SingleLinkObservationPartialList, std::shared_ptr< PositionPartialSca
                         const std::vector< Eigen::Vector6d >& states,
                         const std::vector< double >& times,
                         const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings > ancillarySettings ) {
-                    observation_models::getMeasuredFrequencyDopplerScalingFactor(
+                    return observation_models::getMeasuredFrequencyDopplerScalingFactor(
                             receivedFrequencyFunction, timeScaleConverter, referenceLinkEnd, states, times, ancillarySettings );
                 };
     }
