@@ -1367,7 +1367,7 @@ public:
                 // Link-end motion, so that the change of the light time over the count is computed without differencing two
                 // light times (only for body centers and ground stations; otherwise the light times are differenced)
                 std::vector< std::function< Eigen::Vector6d( const double ) > > bodyStateFunctions;
-                std::vector< std::function< Eigen::Vector3d( const double ) > > stationPositionFunctions;
+                std::vector< std::function< Eigen::Vector3d( const Time& ) > > stationPositionFunctions;
                 for( unsigned int i = 0; i < linkEnds.size( ); i++ )
                 {
                     LinkEndId linkEnd = linkEnds.at( getNWayLinkEnumFromIndex( i, linkEnds.size( ) ) );
@@ -1388,9 +1388,12 @@ public:
                     {
                         std::shared_ptr< ground_stations::GroundStation > station = body->getGroundStation( referencePoint );
                         std::string frameOrigin = bodies.getFrameOrigin( );
-                        stationPositionFunctions.push_back( [ = ]( const double time ) {
-                            return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, double >(
-                                                            station->getStateInPlanetFixedFrame< double, double >( time, frameOrigin ),
+                        // Rotation evaluated at a Time epoch: with a double epoch the Earth rotation angle is computed from days
+                        // since J2000 in double, with a resolution that gives micrometre jitter of the station's inertial position
+                        stationPositionFunctions.push_back( [ = ]( const Time& time ) {
+                            return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
+                                                            station->getStateInPlanetFixedFrame< double, double >(
+                                                                    static_cast< double >( time ), frameOrigin ),
                                                             time,
                                                             body->getRotationalEphemeris( ) )
                                                             .segment( 0, 3 ) );

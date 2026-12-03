@@ -400,7 +400,7 @@ public:
      * of differencing the two light times, whose rounding dominates the numerical error at short count times.
      */
     void setLinkEndMotionFunctions( const std::vector< std::function< Eigen::Vector6d( const double ) > >& linkEndBodyStateFunctions,
-                                    const std::vector< std::function< Eigen::Vector3d( const double ) > >& linkEndStationPositionFunctions )
+                                    const std::vector< std::function< Eigen::Vector3d( const Time& ) > >& linkEndStationPositionFunctions )
     {
         linkEndBodyStateFunctions_ = linkEndBodyStateFunctions;
         linkEndStationPositionFunctions_ = linkEndStationPositionFunctions;
@@ -523,13 +523,15 @@ private:
                 return TUDAT_NAN;
             }
 
-            // Change of the position w.r.t. the body (small, so differenced directly; scaled for the rounding of endTime)
-            if( linkEndStationPositionFunctions_.at( i ) != nullptr && endTime != startTime )
+            // Change of the position w.r.t. the body (small, so differenced directly). Both ends are Time epochs, so that the
+            // rotation of the body (e.g. GCRS to ITRS) is evaluated without the resolution loss of a double epoch
+            if( linkEndStationPositionFunctions_.at( i ) != nullptr )
             {
-                displacements.at( i ) +=
-                        ( ( linkEndStationPositionFunctions_.at( i )( endTime ) - linkEndStationPositionFunctions_.at( i )( startTime ) ) *
-                          ( static_cast< double >( intervalLengths.at( i ) ) / ( endTime - startTime ) ) )
-                                .template cast< ObservationScalarType >( );
+                const Time startTimeExtended = Time( startTime );
+                const Time endTimeExtended = startTimeExtended + static_cast< long double >( intervalLengths.at( i ) );
+                displacements.at( i ) += ( linkEndStationPositionFunctions_.at( i )( endTimeExtended ) -
+                                           linkEndStationPositionFunctions_.at( i )( startTimeExtended ) )
+                                                 .template cast< ObservationScalarType >( );
             }
         }
 
@@ -562,7 +564,7 @@ private:
 
     // Link-end motion (see setLinkEndMotionFunctions)
     std::vector< std::function< Eigen::Vector6d( const double ) > > linkEndBodyStateFunctions_;
-    std::vector< std::function< Eigen::Vector3d( const double ) > > linkEndStationPositionFunctions_;
+    std::vector< std::function< Eigen::Vector3d( const Time& ) > > linkEndStationPositionFunctions_;
 
     // N-way range observation model associated with the start of the Doppler integration time.
     std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcStartObservationModel_;
