@@ -1389,14 +1389,17 @@ public:
                         std::shared_ptr< ground_stations::GroundStation > station = body->getGroundStation( referencePoint );
                         std::string frameOrigin = bodies.getFrameOrigin( );
                         // Rotation evaluated at a Time epoch: with a double epoch the Earth rotation angle is computed from days
-                        // since J2000 in double, with a resolution that gives micrometre jitter of the station's inertial position
+                        // since J2000 in double, with a resolution that gives micrometre jitter of the station's inertial position.
+                        // The state is evaluated at the epoch rounded to double (exact for rotation models without a Time path)
+                        // and corrected to first order with the station velocity for the rounding.
                         stationPositionFunctions.push_back( [ = ]( const Time& time ) {
-                            return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
-                                                            station->getStateInPlanetFixedFrame< double, double >(
-                                                                    static_cast< double >( time ), frameOrigin ),
-                                                            time,
-                                                            body->getRotationalEphemeris( ) )
-                                                            .segment( 0, 3 ) );
+                            const double roundedTime = static_cast< double >( time );
+                            const Eigen::Vector6d inertialState = ephemerides::transformStateToInertialOrientation< double, Time >(
+                                    station->getStateInPlanetFixedFrame< double, double >( roundedTime, frameOrigin ),
+                                    Time( roundedTime ),
+                                    body->getRotationalEphemeris( ) );
+                            return Eigen::Vector3d( inertialState.segment( 0, 3 ) +
+                                                    inertialState.segment( 3, 3 ) * static_cast< double >( time - Time( roundedTime ) ) );
                         } );
                     }
                 }
