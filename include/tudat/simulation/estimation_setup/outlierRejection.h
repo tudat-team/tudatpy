@@ -394,7 +394,7 @@ public:
         {
             const auto setMetadataVector = observationDataset->getObservationSetMetadata( );
             std::vector< unsigned int > observableSizes;
-            for( int i = 0; i < setMetadataVector.size( ); i++ )
+            for( std::size_t i = 0; i < setMetadataVector.size( ); i++ )
             {
                 observableSizes.push_back( setMetadataVector.at( i ).observableSize_ );
             }
@@ -652,7 +652,7 @@ public:
         {
             const auto setMetadataVector = observationDataset->getObservationSetMetadata( );
             std::vector< ObservableType > observableTypes;
-            for( int i = 0; i < setMetadataVector.size( ); i++ )
+            for( std::size_t i = 0; i < setMetadataVector.size( ); i++ )
             {
                 observableTypes.push_back( setMetadataVector.at( i ).observableType_ );
             }
