@@ -56,12 +56,12 @@ inline double getDsnNWayAveragedDopplerScalingFactor(
         const std::function< double( std::vector< basic_astrodynamics::FrequencyBands > frequencyBands, double time ) >
                 receivedFrequencyFunction,
         const bool subtractDopplerSignature,
+        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter,
         const observation_models::LinkEndType referenceLinkEnd,
         const std::vector< Eigen::Vector6d >& linkEndStates,
         const std::vector< double >& linkEndTimes,
         const std::shared_ptr< ObservationAncillarySimulationSettings > ancillarySettings,
-        const bool isFirstPartial,
-        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter )
+        const bool isFirstPartial )
 {
     double integrationTime;
     std::vector< basic_astrodynamics::FrequencyBands > frequencyBands;

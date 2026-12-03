@@ -93,12 +93,17 @@ std::pair< SingleLinkObservationPartialList, std::shared_ptr< PositionPartialSca
         const std::function< double( std::vector< basic_astrodynamics::FrequencyBands >, double ) > receivedFrequencyFunction =
                 createLinkFrequencyFunction(
                         bodies, twoWayDopplerLinkEnds, observation_models::retransmitter, observation_models::receiver );
-        scalingFactorFunction = std::bind( observation_models::getMeasuredFrequencyDopplerScalingFactor,
-                                           receivedFrequencyFunction,
-                                           std::placeholders::_1,
-                                           std::placeholders::_2,
-                                           std::placeholders::_3,
-                                           std::placeholders::_4 );
+        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter =
+                observationModel->getTimeScaleConverter( );
+        scalingFactorFunction =
+                [ receivedFrequencyFunction, timeScaleConverter ](
+                        const observation_models::LinkEndType referenceLinkEnd,
+                        const std::vector< Eigen::Vector6d >& states,
+                        const std::vector< double >& times,
+                        const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings > ancillarySettings ) {
+                    observation_models::getMeasuredFrequencyDopplerScalingFactor(
+                            receivedFrequencyFunction, timeScaleConverter, referenceLinkEnd, states, times, ancillarySettings );
+                };
     }
 
     // Define list of constituent one-way partials.

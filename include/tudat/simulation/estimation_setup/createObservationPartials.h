@@ -721,12 +721,12 @@ public:
                                                         const bool isFirstPartial ) -> double {
                     return observation_models::getDsnNWayAveragedDopplerScalingFactor< ScalarType >( receivedFrequencyFunction,
                                                                                                      subtractDopplerSignature,
+                                                                                                     timeScaleConverter,
                                                                                                      linkEnd,
                                                                                                      states,
                                                                                                      times,
                                                                                                      ancillarySettings,
-                                                                                                     isFirstPartial,
-                                                                                                     timeScaleConverter );
+                                                                                                     isFirstPartial );
                 };
                 differencedPartial = std::make_shared< DifferencedObservablePartial< 1 > >(
                         firstPartial,
