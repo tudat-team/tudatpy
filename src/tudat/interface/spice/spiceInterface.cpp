@@ -143,6 +143,50 @@ Eigen::Vector6d getBodyCartesianStateAtEpoch( const std::string& targetBodyName,
     return unit_conversions::convertKilometersToMeters< Eigen::Vector6d >( cartesianStateVector );
 }
 
+//! Get Cartesian state of a body, as observed from another body, with both bodies identified by their NAIF ids
+Eigen::Vector6d getBodyCartesianStateFromNaifIdsAtEpoch( const int targetBodyId,
+                                                         const int observerBodyId,
+                                                         const std::string& referenceFrameName,
+                                                         const std::string& aberrationCorrections,
+                                                         const double ephemerisTime )
+{
+    ensureSpiceErrorHandling( );
+
+    if( !( ephemerisTime == ephemerisTime ) )
+    {
+        throw std::invalid_argument( "Error when retrieving Cartesian state from Spice, input time is " + std::to_string( ephemerisTime ) );
+    }
+    // Declare variables for cartesian state and light-time to be determined by Spice.
+    double stateAtEpoch[ 6 ];
+    double lightTime;
+
+    // Call Spice function to calculate state and light-time.
+    spkez_c( targetBodyId,
+             ephemerisTime,
+             referenceFrameName.c_str( ),
+             aberrationCorrections.c_str( ),
+             observerBodyId,
+             stateAtEpoch,
+             &lightTime );
+
+    // Put result in Eigen Vector.
+    Eigen::Vector6d cartesianStateVector;
+    if( !failed_c( ) )
+    {
+        for( unsigned int i = 0; i < 6; i++ )
+        {
+            cartesianStateVector( i ) = stateAtEpoch[ i ];
+        }
+    }
+    else
+    {
+        handleSpiceException( );
+    }
+
+    // Convert from km(/s) to m(/s).
+    return unit_conversions::convertKilometersToMeters< Eigen::Vector6d >( cartesianStateVector );
+}
+
 //! Get Cartesian position of a body, as observed from another body.
 Eigen::Vector3d getBodyCartesianPositionAtEpoch( const std::string& targetBodyName,
                                                  const std::string& observerBodyName,
@@ -558,14 +602,14 @@ double getPolarRadius( const std::string& body )
 }
 
 //! Convert a body name to its NAIF identification number.
-int convertBodyNameToNaifId( const std::string& bodyName )
+bool getBodyNaifId( const std::string& bodyName, int& bodyNaifId )
 {
     ensureSpiceErrorHandling( );
 
     // Convert body name to NAIF ID number.
-    SpiceInt bodyNaifId;
+    SpiceInt spiceBodyNaifId;
     SpiceBoolean isIdFound;
-    bods2c_c( bodyName.c_str( ), &bodyNaifId, &isIdFound );
+    bods2c_c( bodyName.c_str( ), &spiceBodyNaifId, &isIdFound );
 
     if( failed_c( ) )
     {
@@ -573,7 +617,15 @@ int convertBodyNameToNaifId( const std::string& bodyName )
     }
 
     // Convert SpiceInt (typedef for long) to int and return.
-    return static_cast< int >( bodyNaifId );
+    bodyNaifId = static_cast< int >( spiceBodyNaifId );
+    return isIdFound;
+}
+
+int convertBodyNameToNaifId( const std::string& bodyName )
+{
+    int bodyNaifId;
+    getBodyNaifId( bodyName, bodyNaifId );
+    return bodyNaifId;
 }
 
 //! Convert a NAIF identification number to its body name.
