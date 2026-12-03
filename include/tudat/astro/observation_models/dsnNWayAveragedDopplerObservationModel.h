@@ -60,7 +60,8 @@ inline double getDsnNWayAveragedDopplerScalingFactor(
         const std::vector< Eigen::Vector6d >& linkEndStates,
         const std::vector< double >& linkEndTimes,
         const std::shared_ptr< ObservationAncillarySimulationSettings > ancillarySettings,
-        const bool isFirstPartial )
+        const bool isFirstPartial,
+        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter )
 {
     double integrationTime;
     std::vector< basic_astrodynamics::FrequencyBands > frequencyBands;
@@ -104,8 +105,9 @@ inline double getDsnNWayAveragedDopplerScalingFactor(
         throw std::runtime_error( "Error when getting DSN N-way Doppler partials scaling factor: the selected reference link end (" +
                                   getLinkEndTypeString( referenceLinkEnd ) + ") is not valid." );
     }
-
-    double frequency = receivedFrequencyFunction( frequencyBands, transmissionTime );
+    const double utcTransmissionTime = timeScaleConverter->getCurrentTime< double >(
+            basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTime, Eigen::Vector3d::Zero( ) );
+    double frequency = receivedFrequencyFunction( frequencyBands, utcTransmissionTime );
 
     // Moyer (2000), eq. 13-59
     return ( subtractDopplerSignature ? mathematical_constants::getFloatingInteger< ObservationScalarType >( 1.0 )
