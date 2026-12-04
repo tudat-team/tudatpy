@@ -79,7 +79,7 @@ public:
     void wrtPositionOfAcceleratedBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
                                        const bool addContribution = 1,
                                        const int startRow = 0,
-                                       const int startColumn = 0 )
+                                       const int startColumn = 0 ) override
     {
         if( addContribution )
         {
@@ -95,7 +95,7 @@ public:
     void wrtPositionOfAcceleratingBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
                                         const bool addContribution = 1,
                                         const int startRow = 0,
-                                        const int startColumn = 0 )
+                                        const int startColumn = 0 ) override
     {
         if( addContribution )
         {
@@ -111,7 +111,7 @@ public:
     void wrtVelocityOfAcceleratedBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
                                        const bool addContribution = 1,
                                        const int startRow = 0,
-                                       const int startColumn = 0 )
+                                       const int startColumn = 0 ) override
     {
         if( addContribution )
         {
@@ -127,7 +127,7 @@ public:
     void wrtVelocityOfAcceleratingBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
                                         const bool addContribution = 1,
                                         const int startRow = 0,
-                                        const int startColumn = 0 )
+                                        const int startColumn = 0 ) override
     {
         if( addContribution )
         {
@@ -141,18 +141,18 @@ public:
 
     //! No dependency on non-translational integrated states is implemented.
     bool isStateDerivativeDependentOnIntegratedAdditionalStateTypes( const std::pair< std::string, std::string >& stateReferencePoint,
-                                                                     const propagators::IntegratedStateType integratedStateType )
+                                                                     const propagators::IntegratedStateType integratedStateType ) override
     {
         return 0;
     }
 
     //! Function for setting up and retrieving a function returning a partial w.r.t. a double parameter (tau).
     std::pair< std::function< void( Eigen::MatrixXd& ) >, int > getParameterPartialFunctionDerivedAcceleration(
-            std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter );
+            std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter ) override;
 
     //! Function for setting up and retrieving a function returning a partial w.r.t. a vector parameter (A1, A2, A3).
     std::pair< std::function< void( Eigen::MatrixXd& ) >, int > getParameterPartialFunctionDerivedAcceleration(
-            std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter );
+            std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter ) override;
 
     //! Function for updating the state partials to the current time.
     void update( const double currentTime = TUDAT_NAN ) override;
