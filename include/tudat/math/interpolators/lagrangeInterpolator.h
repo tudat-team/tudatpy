@@ -424,14 +424,6 @@ private:
                 }
             }
 
-            // Tolerance (10 ULP) for target to coincide with a node. Since the absolute value of a node is at most the absolute value of
-            // the target plus the absolute difference between the two, a match is only possible if this difference is below matchBound
-            const ScalarType targetValue = static_cast< ScalarType >( targetIndependentVariableValue );
-            const ScalarType toleranceFactor =
-                    std::numeric_limits< ScalarType >::epsilon( ) * mathematical_constants::getFloatingInteger< ScalarType >( 10 );
-            const ScalarType matchBound = mathematical_constants::getFloatingInteger< ScalarType >( 10 ) * toleranceFactor *
-                    ( std::abs( targetValue ) + mathematical_constants::getFloatingInteger< ScalarType >( 1 ) );
-
             for( int i = 0; i < numberOfStages_; i++ )
             {
                 int j = i + lowerEntry - offsetEntries_;
@@ -442,24 +434,22 @@ private:
                 // - Bitwise identical values
                 // - Values differing due to float/double/long double conversions
                 // - Values with small differences due to cross-platform rounding (Mac Silicon vs x86)
-                // The tolerance is only computed if the match is possible at all (see matchBound)
-                bool isMatch = false;
-                if( std::abs( diff ) <= matchBound )
-                {
-                    ScalarType gridValue = static_cast< ScalarType >( independentValues_[ j ] );
+                ScalarType gridValue = static_cast< ScalarType >( independentValues_[ j ] );
+                ScalarType targetValue = static_cast< ScalarType >( targetIndependentVariableValue );
 
-                    // Compute relative tolerance based on the larger magnitude (symmetric comparison)
-                    ScalarType largest = std::max( std::abs( gridValue ), std::abs( targetValue ) );
-                    ScalarType relativeTolerance = largest * std::numeric_limits< ScalarType >::epsilon( ) *
-                            mathematical_constants::getFloatingInteger< ScalarType >( 10 );
+                // Compute relative tolerance based on the larger magnitude (symmetric comparison)
+                ScalarType largest = std::max( std::abs( gridValue ), std::abs( targetValue ) );
+                ScalarType relativeTolerance = largest * std::numeric_limits< ScalarType >::epsilon( ) *
+                        mathematical_constants::getFloatingInteger< ScalarType >( 10 );
 
-                    // Provide minimum absolute tolerance for near-zero grid points
-                    // This handles cases where both gridValue and targetValue are close to zero
-                    ScalarType tolerance = std::max( relativeTolerance, toleranceFactor );
-                    isMatch = ( std::abs( diff ) <= tolerance );
-                }
+                // Provide minimum absolute tolerance for near-zero grid points
+                // This handles cases where both gridValue and targetValue are close to zero
+                ScalarType absoluteTolerance =
+                        std::numeric_limits< ScalarType >::epsilon( ) * mathematical_constants::getFloatingInteger< ScalarType >( 10 );
 
-                if( isMatch )
+                ScalarType tolerance = std::max( relativeTolerance, absoluteTolerance );
+
+                if( std::abs( diff ) <= tolerance )
                 {
                     // Target coincides with grid point within tolerance: return exact tabulated value
                     // This avoids division by zero and potential numerical issues in barycentric formula
