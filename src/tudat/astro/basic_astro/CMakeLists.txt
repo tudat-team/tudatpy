@@ -32,6 +32,7 @@ set(basic_astrodynamics_SOURCES
         "torqueModel.cpp"
         "neQuick2Model.cpp"
         "frequencyBands.cpp"
+        "marsdenAcceleration.cpp"
         )
 
 # Set the header files.
@@ -74,6 +75,7 @@ set(basic_astrodynamics_HEADERS
         "unifiedStateModelExponentialMapElementConversions.h"
         "stateRepresentationConversions.h"
         "empiricalAcceleration.h"
+        "marsdenAcceleration.h"
         "torqueModel.h"
         "torqueModelTypes.h"
         "dissipativeTorqueModel.h"

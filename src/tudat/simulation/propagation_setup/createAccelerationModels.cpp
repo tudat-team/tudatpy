@@ -16,6 +16,7 @@
 #include "tudat/astro/aerodynamics/flightConditions.h"
 #include "tudat/astro/basic_astro/customAccelerationModel.h"
 #include "tudat/astro/basic_astro/empiricalAcceleration.h"
+#include "tudat/astro/basic_astro/marsdenAcceleration.h"
 #include "tudat/astro/ephemerides/frameManager.h"
 #include "tudat/astro/ephemerides/directionBasedRotationalEphemeris.h"
 #include "tudat/astro/electromagnetism/radiationPressureAcceleration.h"
@@ -50,6 +51,7 @@
 #include "tudat/simulation/environment_setup/createFlightConditions.h"
 #include "tudat/simulation/environment_setup/createOccultationModel.h"
 #include "tudat/simulation/environment_setup/createRadiationPressureTargetModel.h"
+#include "tudat/astro/basic_astro/marsdenAcceleration.h"
 
 namespace tudat
 {
@@ -1529,6 +1531,40 @@ std::shared_ptr< gravitation::GravitationalParameterRateAcceleration > createGra
             rateSettings->referenceEpoch_ );
 }
 
+//! Function to create the Marsden acceleration model, based on the model of http://adsabs.harvard.edu/cgi-bin/bib_query?1973AJ.....78..211M.
+std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceleration(
+        const std::shared_ptr< Body > bodyUndergoingAcceleration,
+        const std::shared_ptr< Body > bodyExertingAcceleration,
+        const std::string& nameOfBodyUndergoingAcceleration,
+        const std::string& nameOfBodyExertingAcceleration,
+        const std::shared_ptr< AccelerationSettings > accelerationSettings )
+{
+    // Dynamic cast acceleration settings to required type and check consistency.
+    std::shared_ptr< simulation_setup::MarsdenAccelerationSettings > marsdenAccelerationSettings =
+            std::dynamic_pointer_cast< simulation_setup::MarsdenAccelerationSettings >( accelerationSettings );
+
+    if( marsdenAccelerationSettings == nullptr )
+    {
+        throw std::runtime_error( "Error, expected Marsden acceleration settings when making acceleration model on " +
+                                  nameOfBodyUndergoingAcceleration + " due to " + nameOfBodyExertingAcceleration );
+    }
+
+    // function to define the relative state between the body and the Sun
+    std::function< Eigen::Vector6d( ) > relativeStateToSunFunction = [ bodyUndergoingAcceleration,
+                                                                       bodyExertingAcceleration ]( ) -> Eigen::Vector6d {
+        return bodyUndergoingAcceleration->getState( ) - bodyExertingAcceleration->getState( );
+    };
+    return std::make_shared< basic_astrodynamics::MarsdenAcceleration >(
+            Eigen::Vector3d( marsdenAccelerationSettings->A1_, marsdenAccelerationSettings->A2_, marsdenAccelerationSettings->A3_ ),
+            relativeStateToSunFunction,
+            marsdenAccelerationSettings->normalizationConstant_,
+            marsdenAccelerationSettings->scaleDistance_,
+            marsdenAccelerationSettings->exponentM_,
+            marsdenAccelerationSettings->exponentN_,
+            marsdenAccelerationSettings->exponentK_,
+            marsdenAccelerationSettings->timeOffset_ );
+}
+
 std::shared_ptr< basic_astrodynamics::CustomAccelerationModel > createCustomAccelerationModel(
         const std::shared_ptr< AccelerationSettings > accelerationSettings,
         const std::string& nameOfBodyUndergoingAcceleration )
@@ -2173,6 +2209,13 @@ std::shared_ptr< AccelerationModel< Eigen::Vector3d > > createAccelerationModel(
                                                                     nameOfBodyUndergoingAcceleration,
                                                                     nameOfBodyExertingAcceleration,
                                                                     accelerationSettings );
+            break;
+        case marsden_acceleration:
+            accelerationModelPointer = createMarsdenAcceleration( bodyUndergoingAcceleration,
+                                                                  bodyExertingAcceleration,
+                                                                  nameOfBodyUndergoingAcceleration,
+                                                                  nameOfBodyExertingAcceleration,
+                                                                  accelerationSettings );
             break;
         case rtg_acceleration:
             accelerationModelPointer = createRTGAccelerationModel( bodyUndergoingAcceleration,
