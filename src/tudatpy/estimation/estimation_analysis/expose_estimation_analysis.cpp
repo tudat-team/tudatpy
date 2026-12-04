@@ -201,6 +201,125 @@ void expose_estimation_analysis( py::module& m )
 
      )doc" );
 
+    m.def( "get_camera_pointing_inverse_apriori_covariance_entries",
+           &tss::getCameraPointingInverseAprioriCovarianceEntries,
+           py::arg( "supplementary_data" ),
+           R"doc(
+
+ Function to get pointing a-priori entries for cameras.
+
+ Each camera in ``supplementary_data`` with a pointing uncertainty gives one entry for its
+ ``camera_pointing_correction`` parameter. The entry holds the inverse variance of each pointing correction
+ component, for every picture in time order. For SUM/LMK data, the uncertainty is the SUM ``SIGMA_PTG`` value.
+
+ The result can be passed to :func:`create_covariance_from_diagonal_entries` to build an inverse a-priori
+ covariance. Use ``require_all_entries_to_match=False`` there if not all cameras are estimated.
+
+ Parameters
+ ----------
+ supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
+     Tracking supplementary data, for example as returned by
+     :func:`~tudatpy.data_input.tracking_data.landmarks.read_sum_lmk_data`.
+
+ Returns
+ -------
+ list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
+     One ``(parameter_identifier, inverse_variances)`` entry per camera with a pointing uncertainty.
+
+     )doc" );
+
+    m.def( "get_reference_point_position_inverse_apriori_covariance_entries",
+           &tss::getReferencePointPositionInverseAprioriCovarianceEntries,
+           py::arg( "supplementary_data" ),
+           R"doc(
+
+ Function to get position a-priori entries for reference points, such as ground stations or landmarks.
+
+ Each reference point in ``supplementary_data`` with a position uncertainty gives one entry for its
+ ``ground_station_position`` parameter. The entry holds the inverse variance of each body-fixed position
+ component. For SUM/LMK data, the uncertainty is the LMK ``SIGMA_LMK`` value.
+
+ The result can be passed to :func:`create_covariance_from_diagonal_entries` to build an inverse a-priori
+ covariance. Use ``require_all_entries_to_match=False`` there if not all reference points are estimated.
+
+ Parameters
+ ----------
+ supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
+     Tracking supplementary data, for example as returned by
+     :func:`~tudatpy.data_input.tracking_data.landmarks.read_sum_lmk_data`.
+
+ Returns
+ -------
+ list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
+     One ``(parameter_identifier, inverse_variances)`` entry per reference point with a position uncertainty.
+
+     )doc" );
+
+    m.def( "get_reference_point_position_apriori_covariance_entries",
+           &tss::getReferencePointPositionAprioriCovarianceEntries,
+           py::arg( "supplementary_data" ),
+           R"doc(
+
+ Function to get position variance entries for reference points, such as ground stations or landmarks.
+
+ Same as :func:`get_reference_point_position_inverse_apriori_covariance_entries`, but each entry holds the
+ variance of each body-fixed position component instead of its inverse. For SUM/LMK data, the variance is
+ the square of the LMK ``SIGMA_LMK`` value.
+
+ Parameters
+ ----------
+ supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
+     Tracking supplementary data, for example as returned by
+     :func:`~tudatpy.data_input.tracking_data.landmarks.read_sum_lmk_data`.
+
+ Returns
+ -------
+ list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
+     One ``(parameter_identifier, variances)`` entry per reference point with a position uncertainty.
+
+     )doc" );
+
+    m.def( "create_reference_point_consider_covariance",
+           &tss::createReferencePointConsiderCovariance< STATE_SCALAR_TYPE >,
+           py::arg( "supplementary_data" ),
+           py::arg( "parameter_set" ),
+           py::arg( "consider_covariance" ) = Eigen::MatrixXd::Zero( 0, 0 ),
+           py::arg( "require_uncertainty_for_all_reference_points" ) = true,
+           R"doc(
+
+ Function to create the consider covariance for reference points (e.g. landmarks) that are held fixed.
+
+ Use this to keep landmark positions fixed in an estimation, while still including their uncertainty in the
+ covariance of the estimated parameters. Add the landmarks as consider parameters (``consider_parameters_names`` in
+ :func:`~tudatpy.dynamics.parameters_setup.create_parameter_set`) and pass the result as the consider covariance of
+ the estimation or covariance analysis input.
+
+ Each ``ground_station_position`` consider parameter with a position uncertainty in ``supplementary_data`` gets its
+ position variance (for SUM/LMK data, ``SIGMA_LMK`` squared) on the diagonal. Other consider parameters keep their
+ values from ``consider_covariance``.
+
+ Parameters
+ ----------
+ supplementary_data : list[:class:`~tudatpy.data_input.tracking_data.TrackingSupplementaryData`]
+     Tracking supplementary data holding the position uncertainties.
+ parameter_set : :class:`~tudatpy.dynamics.parameters.EstimatableParameterSet`
+     Parameter set that holds the consider parameters.
+ consider_covariance : numpy.ndarray[numpy.float64[m, m]], default = empty
+     Consider covariance to add to. If empty, the function starts from a zero matrix.
+ require_uncertainty_for_all_reference_points : bool, default = True
+     If True, a runtime error is raised when a ``ground_station_position`` consider parameter has no position
+     uncertainty in ``supplementary_data``. If False, such a parameter keeps its values from ``consider_covariance``;
+     if these are zero (for instance when ``consider_covariance`` is empty), it does not contribute to the consider
+     covariance. Set to False to combine, for instance, ground stations with variances in ``consider_covariance`` and
+     landmarks with SUM/LMK uncertainties.
+
+ Returns
+ -------
+ numpy.ndarray[numpy.float64[m, m]]
+     Covariance of the consider parameters, in the order of the consider parameter set.
+
+     )doc" );
+
     m.def( "create_covariance_from_diagonal_entries",
            &tss::createCovarianceFromDiagonalEntries< STATE_SCALAR_TYPE >,
            py::arg( "parameter_set" ),
@@ -232,6 +351,8 @@ void expose_estimation_analysis( py::module& m )
 
  For each matched parameter block, the values from ``covariance_diagonal_entries_vector`` are written directly to
  the corresponding diagonal entries of the output matrix.
+ Consider parameters in ``parameter_set`` are skipped; to build a consider covariance, pass
+ ``parameter_set.consider_parameters`` as ``parameter_set``.
 
  Parameters
  ----------
@@ -240,7 +361,8 @@ void expose_estimation_analysis( py::module& m )
  covariance_diagonal_entries_per_parameter : list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
      List of ``(parameter_identifier, covariance_diagonal_entries_vector)`` entries.
  require_all_entries_to_match : bool, default = True
-     If True, each ``parameter_identifier`` must match at least one parameter block, otherwise a runtime error is raised.
+     If True, each ``parameter_identifier`` must match at least one estimated parameter block, otherwise a runtime
+     error is raised.
      If False, non-matching identifiers are ignored.
 
  Returns
@@ -266,8 +388,10 @@ void expose_estimation_analysis( py::module& m )
  This function is representation-agnostic and can be used for covariance matrices, inverse covariance matrices,
  consider covariance matrices, or any parameter-aligned diagonal matrix.
 
- If ``covariance_matrix`` is provided as a 0x0 matrix, a zero matrix with the correct parameter dimension
+ If ``covariance_matrix`` is provided as a 0x0 matrix, a zero matrix with the estimated parameter dimension
  is created before applying entries.
+ Consider parameters in ``parameter_set`` are skipped; to build a consider covariance, pass
+ ``parameter_set.consider_parameters`` as ``parameter_set``.
 
  The format and interpretation of ``covariance_diagonal_entries_per_parameter`` is identical to
  :func:`~tudatpy.estimation.estimation_analysis.create_covariance_from_diagonal_entries`.
@@ -281,7 +405,8 @@ void expose_estimation_analysis( py::module& m )
  covariance_diagonal_entries_per_parameter : list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
      List of ``(parameter_identifier, covariance_diagonal_entries_vector)`` entries.
  require_all_entries_to_match : bool, default = True
-     If True, each ``parameter_identifier`` must match at least one parameter block, otherwise a runtime error is raised.
+     If True, each ``parameter_identifier`` must match at least one estimated parameter block, otherwise a runtime
+     error is raised.
      If False, non-matching identifiers are ignored.
 
  Returns
