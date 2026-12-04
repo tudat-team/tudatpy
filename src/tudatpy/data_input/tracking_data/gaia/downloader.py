@@ -100,8 +100,6 @@ def _join_parquet_files(
 
 
 def download_gaia_archive(
-    astrometry: bool = True,
-    asteroid_orbits: bool = True,
     destination_path: Path | str | None = None,
     force: bool = False,
     memory_limit_gb: float = 4.0,
@@ -112,14 +110,13 @@ def download_gaia_archive(
 
     This function downloads Gaia DR4 astrometry and orbital data for all objects included in this release.
     It downloads the individual parquet files from https://cdn.gea.esac.esa.int/?prefix=Gaia/, and joins them
-    into a single, sorted (by object) parquet file for faster lookups.
+    into a single, sorted (by object) parquet file for faster lookups. The downloaded astrometry is stored under
+    "SsoObservation.parquet", the source data are stored as "SsoSource.parquet".
+
+    Requires ``duckdb`` to be installed.
 
     Parameters
     ----------
-    astrometry : bool
-        Downloads the astrometric observations. Stored as "SsoObservation.parquet" under ``destination_path``.
-    asteroid_orbits :bool
-        Downloads orbital and covariance data. Stored as "SsoSource.parquet" under ``destination_path``.
     destination_path : Path | str, optional
         Define path to which the output files are written. If None, it is stored under
         ``~/.tudat/resource/gaia/``
@@ -135,15 +132,10 @@ def download_gaia_archive(
             "Gaia DR4 downloader requires DuckDB to be installed. "
             "Run ``conda install duckdb`` from your tudatpy environment."
         )
-    catalogs = []
-    if astrometry:
-        catalogs.append("SsoObservation")
-    if asteroid_orbits:
-        catalogs.append("SsoSource")
     if destination_path is None:
         destination_path = _DEFAULT_GAIA_RESOURCES
     destination_path = Path(destination_path)
-    for catalog in catalogs:
+    for catalog in ("SsoObservation", "SsoSource"):
         parquet_path = destination_path / (catalog + ".parquet")
         if parquet_path.is_file() and not force:
             continue
