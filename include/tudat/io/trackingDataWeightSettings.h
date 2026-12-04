@@ -105,6 +105,48 @@ public:
     std::vector< double > timeUncertainties_;
 };
 
+//! Weights set by the ADES reader
+enum AdesWeightingMethod {
+    no_weights,           //!< No weights
+    uncertainty_weights,  //!< Weights from the uncertainties in the file
+    vfcc17_weights        //!< VFCC17 weights for the observations that use the uncertainties reported by the observer
+};
+
+//! Handling of an ADES observation that has only the fields of the non-preferred kind (observer rms* or orbit computer sig*/bias*)
+enum MissingPreferredAdesFieldsHandling {
+    use_other_fields_with_warning,      //!< Use the fields of the other kind, with a warning
+    treat_as_missing_uncertainty,       //!< Use neither kind of fields, so that the observation has no uncertainties
+    skip_observation,                   //!< Remove the observation, with a warning
+    throw_exception_for_missing_fields  //!< Throw an exception
+};
+
+//! Weights of an ADES observation without usable uncertainties, for the uncertainty_weights method
+enum MissingAdesUncertaintyHandling {
+    use_vfcc17_weights_for_missing_uncertainty,  //!< VFCC17 weights
+    throw_exception_for_missing_uncertainty      //!< Throw an exception
+};
+
+//! Settings with which the ADES reader uses the uncertainties in the file
+struct AdesUncertaintySettings {
+    //! Handling of the observations that have only the fields of the non-preferred kind
+    MissingPreferredAdesFieldsHandling missingPreferredFields_ = use_other_fields_with_warning;
+
+    //! Weights of the observations
+    AdesWeightingMethod weightingMethod_ = uncertainty_weights;
+
+    //! Minimum rmsRA and rmsDec (in arcseconds) for which the uncertainties are used (only for uncertainty_weights)
+    double minimumUncertainty_ = 0.0;
+
+    //! Weights of the observations without usable uncertainties (only for uncertainty_weights)
+    MissingAdesUncertaintyHandling missingUncertainties_ = use_vfcc17_weights_for_missing_uncertainty;
+
+    //! Whether the weights from rmsRA and rmsDec are reduced per local night (only for uncertainty_weights)
+    bool applyNightlyDeweighting_ = false;
+
+    //! Whether rmsTime is added to the covariance of the observations
+    bool addTimeUncertainties_ = false;
+};
+
 //! Settings that define the weights of the observations in a TrackingData object
 class TrackingDataWeightSettings
 {

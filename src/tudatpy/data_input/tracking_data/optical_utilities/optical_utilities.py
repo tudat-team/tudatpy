@@ -662,7 +662,8 @@ def optical_table_to_tracking_data(
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_named_weights`).
     nightly_deweighting : bool, default False
         Whether the weights from the ADES uncertainties (not the VFCC17 weights, which include their
-        own reduction per local night) are divided by the number of observations of the same target,
+        own reduction per local night, nor those of the observations with biases adopted by an orbit
+        computing center) are divided by the number of observations of the same target,
         from the same observatory, in the same local night (see
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_block_deweighting`).
         Requires ``ades_weights``.
@@ -693,8 +694,8 @@ def optical_table_to_tracking_data(
     bias: biasRA (of RA cos(Dec)) and biasDec (in arcseconds) are subtracted as observation
     corrections, and the negative of biasTime (in seconds) is set as time bias (see
     :meth:`~tudatpy.data_input.tracking_data.TrackingDataCorrectionSettings.set_time_biases`).
-    The observations with any of these biases do not get the star-catalog, light deflection and
-    photocenter corrections (with a warning, once per correction type).
+    The observations with any of these biases do not get the star-catalog corrections (with a
+    warning, once).
     """
     table = create_augmented_optical_table(table, in_degrees=False)
 
@@ -752,26 +753,19 @@ def optical_table_to_tracking_data(
         number_without_uncertainties = int(missing[:, :2].all(axis=1).sum())
         if number_without_uncertainties > 0 and not vfcc17_weights:
             raise ValueError(
-                f"{number_without_uncertainties} observation(s) have no rmsRA and rmsDec; set "
-                "vfcc17_weights=True to give them VFCC17 weights"
+                f"{number_without_uncertainties} observation(s) have no rmsRA and rmsDec, and no "
+                "VFCC17 weights are requested for these"
             )
         # use the checked numerical values (NaN if missing) for the weights
         table = table.assign(**dict(zip(ades_columns, values.T)))
 
     # biases adopted by an orbit computing center (ADES biasRA of RA cos(Dec) and biasDec, in arcsec,
-    # and biasTime, in s); the observations with these biases get no star-catalog, light deflection
-    # and photocenter corrections
+    # and biasTime, in s); the observations with these biases get no star-catalog corrections
     adopted_biases = table.reindex(columns=["biasRA", "biasDec", "biasTime"])
     has_adopted_bias = adopted_biases.notna().any(axis=1).to_numpy()
     table = table.assign(_has_adopted_bias=has_adopted_bias)
-    if has_adopted_bias.any():
-        for correction_name, requested in (
-            ("star-catalog", add_star_catalog_corrections),
-            ("light deflection", bool(light_deflection_bodies)),
-            ("photocenter", photocenter_correction),
-        ):
-            if requested:
-                _warn_correction_skipped_for_adopted_biases(correction_name)
+    if add_star_catalog_corrections and has_adopted_bias.any():
+        _warn_correction_skipped_for_adopted_biases("star-catalog")
 
     # the adopted biases replace the star-catalog corrections
     add_corrections = add_star_catalog_corrections or has_adopted_bias.any()
@@ -848,8 +842,13 @@ def optical_table_to_tracking_data(
         if vfcc17_weights:
             tracking_data_object.weight_settings.set_named_weights(NamedWeightingMethod.vfcc17)
         # only the weights from the ADES uncertainties are reduced per local night (the VFCC17
-        # weights include their own reduction per local night)
-        has_ades_weights = group["rmsRA"].notna().to_numpy() if ades_weights else None
+        # weights include their own reduction per local night, and the weights adopted by an orbit
+        # computing center are used as they are)
+        has_ades_weights = (
+            (group["rmsRA"].notna() & ~group["_has_adopted_bias"]).to_numpy()
+            if ades_weights
+            else None
+        )
         if nightly_deweighting and has_ades_weights.any():
             tracking_data_object.weight_settings.set_block_deweighting(
                 ObservationBlockDefinition.local_night,
@@ -869,18 +868,12 @@ def optical_table_to_tracking_data(
                 (-pd.to_numeric(group["biasTime"]).fillna(0.0)).tolist()
             )
 
-        # light deflection and photocenter corrections, for the observations without adopted biases
-        group_has_adopted_bias = group["_has_adopted_bias"].to_numpy()
-        if (light_deflection_bodies or photocenter_correction) and not group_has_adopted_bias.all():
+        # light deflection and photocenter corrections (also for the observations with adopted biases)
+        if light_deflection_bodies or photocenter_correction:
             tracking_data_object.correction_settings.set_observation_correction_settings(
                 AngularObservationCorrectionSettings(
                     light_deflection_bodies=light_deflection_bodies or [],
                     photocenter_correction=photocenter_correction,
-                    observation_indices=(
-                        np.flatnonzero(~group_has_adopted_bias).tolist()
-                        if group_has_adopted_bias.any()
-                        else []
-                    ),
                 )
             )
 
@@ -945,7 +938,8 @@ def read_optical_data(
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_named_weights`).
     nightly_deweighting : bool, default False
         Whether the weights from the ADES uncertainties (not the VFCC17 weights, which include their
-        own reduction per local night) are divided by the number of observations of the same target,
+        own reduction per local night, nor those of the observations with biases adopted by an orbit
+        computing center) are divided by the number of observations of the same target,
         from the same observatory, in the same local night (see
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_block_deweighting`).
         Requires ``ades_weights``.
@@ -1053,7 +1047,8 @@ def read_pandas_optical_data(
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_named_weights`).
     nightly_deweighting : bool, default False
         Whether the weights from the ADES uncertainties (not the VFCC17 weights, which include their
-        own reduction per local night) are divided by the number of observations of the same target,
+        own reduction per local night, nor those of the observations with biases adopted by an orbit
+        computing center) are divided by the number of observations of the same target,
         from the same observatory, in the same local night (see
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_block_deweighting`).
         Requires ``ades_weights``.
@@ -1139,7 +1134,8 @@ def read_astropy_optical_data(
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_named_weights`).
     nightly_deweighting : bool, default False
         Whether the weights from the ADES uncertainties (not the VFCC17 weights, which include their
-        own reduction per local night) are divided by the number of observations of the same target,
+        own reduction per local night, nor those of the observations with biases adopted by an orbit
+        computing center) are divided by the number of observations of the same target,
         from the same observatory, in the same local night (see
         :meth:`~tudatpy.data_input.tracking_data.TrackingDataWeightSettings.set_block_deweighting`).
         Requires ``ades_weights``.

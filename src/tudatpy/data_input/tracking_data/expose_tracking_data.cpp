@@ -271,6 +271,108 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
                     R"doc(Weights divided by the number of observations :math:`N` in the block.)doc" )
             .export_values( );
 
+    py::enum_< tdat::AdesWeightingMethod >(
+            m, "AdesWeightingMethod", R"doc(Weights set by :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data`.)doc" )
+            .value( "no_weights", tdat::AdesWeightingMethod::no_weights, R"doc(No weights.)doc" )
+            .value( "uncertainty_weights",
+                    tdat::AdesWeightingMethod::uncertainty_weights,
+                    R"doc(Weights from the uncertainties in the file.)doc" )
+            .value( "vfcc17_weights",
+                    tdat::AdesWeightingMethod::vfcc17_weights,
+                    R"doc(Weights of :cite:p:`veres2017` for the observations that use the uncertainties reported by the observer
+(the observations that use the residual fields keep the weights from the file).)doc" )
+            .export_values( );
+
+    py::enum_< tdat::MissingPreferredAdesFieldsHandling >(
+            m,
+            "MissingPreferredAdesFieldsHandling",
+            R"doc(Handling of an ADES observation that has only the fields of the non-preferred kind (the uncertainties reported by
+the observer, or the residual fields with the uncertainties and biases adopted by an orbit computing center).)doc" )
+            .value( "use_other_fields_with_warning",
+                    tdat::MissingPreferredAdesFieldsHandling::use_other_fields_with_warning,
+                    R"doc(Use the fields of the other kind, with a warning.)doc" )
+            .value( "treat_as_missing_uncertainty",
+                    tdat::MissingPreferredAdesFieldsHandling::treat_as_missing_uncertainty,
+                    R"doc(Use neither kind of fields, so that the observation has no uncertainties.)doc" )
+            .value( "skip_observation",
+                    tdat::MissingPreferredAdesFieldsHandling::skip_observation,
+                    R"doc(Remove the observation, with a warning.)doc" )
+            .value( "throw_exception_for_missing_fields",
+                    tdat::MissingPreferredAdesFieldsHandling::throw_exception_for_missing_fields,
+                    R"doc(Raise an exception.)doc" )
+            .export_values( );
+
+    py::enum_< tdat::MissingAdesUncertaintyHandling >(
+            m,
+            "MissingAdesUncertaintyHandling",
+            R"doc(Weights of an ADES observation without usable uncertainties, for the ``uncertainty_weights`` weighting method.)doc" )
+            .value( "use_vfcc17_weights_for_missing_uncertainty",
+                    tdat::MissingAdesUncertaintyHandling::use_vfcc17_weights_for_missing_uncertainty,
+                    R"doc(Weights of :cite:p:`veres2017`.)doc" )
+            .value( "throw_exception_for_missing_uncertainty",
+                    tdat::MissingAdesUncertaintyHandling::throw_exception_for_missing_uncertainty,
+                    R"doc(Raise an exception.)doc" )
+            .export_values( );
+
+    py::class_< tdat::AdesUncertaintySettings, std::shared_ptr< tdat::AdesUncertaintySettings > >( m,
+                                                                                                   "AdesUncertaintySettings",
+                                                                                                   R"doc(
+         Settings with which :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data` uses the uncertainties in an ADES file.
+
+         Each observation uses either the uncertainties reported by the observer (rmsRA, rmsDec, rmsCorr and rmsTime), or the
+         residual fields with the uncertainties and biases adopted by an orbit computing center (sigRA, sigDec, sigCorr, sigTime,
+         biasRA, biasDec and biasTime), depending on the ``use_residual_fields`` input of
+         :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data`. The observations that use the residual fields get the
+         weights from sigRA, sigDec and sigCorr and the timing uncertainty sigTime as they are given in the file, unless
+         ``weighting_method`` is ``no_weights``. The other settings apply to the observations that use the uncertainties
+         reported by the observer. The settings are stored in :attr:`TrackingData.ades_uncertainty_settings`.
+      )doc" )
+            .def( py::init( []( const tdat::MissingPreferredAdesFieldsHandling missingPreferredFields,
+                                const tdat::AdesWeightingMethod weightingMethod,
+                                const double minimumUncertainty,
+                                const tdat::MissingAdesUncertaintyHandling missingUncertainties,
+                                const bool applyNightlyDeweighting,
+                                const bool addTimeUncertainties ) {
+                      return tdat::AdesUncertaintySettings{ missingPreferredFields, weightingMethod,         minimumUncertainty,
+                                                            missingUncertainties,   applyNightlyDeweighting, addTimeUncertainties };
+                  } ),
+                  py::arg( "missing_preferred_fields" ) = tdat::use_other_fields_with_warning,
+                  py::arg( "weighting_method" ) = tdat::uncertainty_weights,
+                  py::arg( "minimum_uncertainty" ) = 0.0,
+                  py::arg( "missing_uncertainties" ) = tdat::use_vfcc17_weights_for_missing_uncertainty,
+                  py::arg( "apply_nightly_deweighting" ) = false,
+                  py::arg( "add_time_uncertainties" ) = false,
+                  R"doc(
+         Class constructor.
+
+         Parameters
+         ----------
+         missing_preferred_fields : MissingPreferredAdesFieldsHandling, default = use_other_fields_with_warning
+             Handling of the observations that have only the fields of the non-preferred kind.
+         weighting_method : AdesWeightingMethod, default = uncertainty_weights
+             Weights of the observations.
+         minimum_uncertainty : float, default = 0.0
+             Minimum rmsRA and rmsDec (in arcseconds) for which the uncertainties of an observation are used. For an observation
+             with a smaller value, rmsRA and rmsDec are removed, so that it is handled according to ``missing_uncertainties``.
+             Not applied to stellar occultation observations. Only for the ``uncertainty_weights`` weighting method.
+         missing_uncertainties : MissingAdesUncertaintyHandling, default = use_vfcc17_weights_for_missing_uncertainty
+             Weights of the observations without usable rmsRA and rmsDec. Only for the ``uncertainty_weights`` weighting
+             method.
+         apply_nightly_deweighting : bool, default = False
+             Whether the weights from rmsRA and rmsDec are divided by the number of observations of the same target, from the
+             same observatory, in the same local night (see :meth:`TrackingDataWeightSettings.set_block_deweighting`). Only for
+             the ``uncertainty_weights`` weighting method (the VFCC17 weights include their own reduction per local night).
+         add_time_uncertainties : bool, default = False
+             Whether the timing uncertainties rmsTime (in seconds) are added to the observation covariance (see
+             :meth:`TrackingDataWeightSettings.set_time_uncertainties`). Not for the ``no_weights`` weighting method.
+      )doc" )
+            .def_readonly( "missing_preferred_fields", &tdat::AdesUncertaintySettings::missingPreferredFields_ )
+            .def_readonly( "weighting_method", &tdat::AdesUncertaintySettings::weightingMethod_ )
+            .def_readonly( "minimum_uncertainty", &tdat::AdesUncertaintySettings::minimumUncertainty_ )
+            .def_readonly( "missing_uncertainties", &tdat::AdesUncertaintySettings::missingUncertainties_ )
+            .def_readonly( "apply_nightly_deweighting", &tdat::AdesUncertaintySettings::applyNightlyDeweighting_ )
+            .def_readonly( "add_time_uncertainties", &tdat::AdesUncertaintySettings::addTimeUncertainties_ );
+
     py::class_< tdat::TrackingDataWeightSettings, std::shared_ptr< tdat::TrackingDataWeightSettings > >( m,
                                                                                                          "TrackingDataWeightSettings",
                                                                                                          R"doc(
@@ -710,6 +812,15 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
          ``apply_corrections=True``.
 
          :type: TrackingDataCorrectionSettings
+      )doc" )
+            .def_property( "ades_uncertainty_settings",
+                           &tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >::getAdesUncertaintySettings,
+                           &tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >::setAdesUncertaintySettings,
+                           R"doc(
+         Settings with which :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data` used the uncertainties in the ADES
+         file (``None`` if these are not optical data read from an ADES file). Set by the reader.
+
+         :type: AdesUncertaintySettings | None
       )doc" )
             .def(
                     "set_observation_weights",

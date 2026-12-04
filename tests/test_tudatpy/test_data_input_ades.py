@@ -1,5 +1,6 @@
 import tudatpy.data_input.tracking_data.ades.parsers as parser
 from tudatpy.data_input.tracking_data.ades.parsers import MODE_DICT, CATALOG_DICT
+from tudatpy.data_input.tracking_data import MissingPreferredAdesFieldsHandling
 from tudatpy.data_input.tracking_data.ades.reader import (
     _select_ades_observation_or_residual_fields,
 )
@@ -682,8 +683,8 @@ def test_returns_empty_table_without_known_observations(tmp_path):
     assert len(result) == 0
 
 
-@pytest.mark.parametrize("prefer_residual_fields", [False, True])
-def test_selects_observation_or_residual_fields_per_observation(prefer_residual_fields):
+@pytest.mark.parametrize("use_residual_fields", [False, True])
+def test_selects_observation_or_residual_fields_per_observation(use_residual_fields):
     """Use all fields of the preferred kind if any is available, otherwise all of the other kind."""
     # The observations have both kinds of fields, only observation fields, and only residual fields.
     table = Table(
@@ -695,9 +696,56 @@ def test_selects_observation_or_residual_fields_per_observation(prefer_residual_
             "biasTime": [2.0, np.nan, 3.0],
         }
     )
-    _select_ades_observation_or_residual_fields(table, prefer_residual_fields)
-    first = (0.3, 0.35, np.nan, 2.0) if prefer_residual_fields else (0.1, np.nan, 1.0, np.nan)
-    expected = np.array([first, (0.2, np.nan, np.nan, np.nan), (0.4, 0.45, np.nan, 3.0)])
-    for index, column in enumerate(["rmsRA", "rmsDec", "rmsTime", "biasTime"]):
+    uses_residual_fields = _select_ades_observation_or_residual_fields(
+        table, use_residual_fields, MissingPreferredAdesFieldsHandling.use_other_fields_with_warning
+    )
+    # A biasRA that is not given is zero for the observations that use the residual fields
+    first = (
+        (0.3, 0.35, np.nan, 2.0, 0.0) if use_residual_fields else (0.1, np.nan, 1.0, np.nan, np.nan)
+    )
+    expected = np.array(
+        [first, (0.2, np.nan, np.nan, np.nan, np.nan), (0.4, 0.45, np.nan, 3.0, 0.0)]
+    )
+    for index, column in enumerate(["rmsRA", "rmsDec", "rmsTime", "biasTime", "biasRA"]):
         assert_equal(np.asarray(table[column]), expected[:, index])
+    assert_equal(uses_residual_fields, [use_residual_fields, False, True])
     assert not {"sigRA", "sigDec", "sigCorr", "sigTime"} & set(table.colnames)
+
+
+@pytest.mark.parametrize(
+    "missing_preferred_fields",
+    [
+        MissingPreferredAdesFieldsHandling.treat_as_missing_uncertainty,
+        MissingPreferredAdesFieldsHandling.skip_observation,
+        MissingPreferredAdesFieldsHandling.throw_exception_for_missing_fields,
+    ],
+)
+def test_handles_observations_without_preferred_fields(missing_preferred_fields):
+    """The second observation has only residual fields, while the observation fields are preferred."""
+    table = Table(
+        {
+            "rmsRA": [0.1, np.nan],
+            "rmsDec": [0.1, np.nan],
+            "sigRA": [np.nan, 0.4],
+            "sigDec": [np.nan, 0.45],
+        }
+    )
+    if (
+        missing_preferred_fields
+        == MissingPreferredAdesFieldsHandling.throw_exception_for_missing_fields
+    ):
+        with pytest.raises(ValueError):
+            _select_ades_observation_or_residual_fields(table, False, missing_preferred_fields)
+    else:
+        uses_residual_fields = _select_ades_observation_or_residual_fields(
+            table, False, missing_preferred_fields
+        )
+        expected = (
+            [0.1, np.nan]
+            if missing_preferred_fields
+            == MissingPreferredAdesFieldsHandling.treat_as_missing_uncertainty
+            else [0.1]
+        )
+        for column in ("rmsRA", "rmsDec"):
+            assert_equal(np.asarray(table[column]), expected)
+        assert not uses_residual_fields.any()

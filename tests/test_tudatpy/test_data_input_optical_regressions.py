@@ -13,6 +13,12 @@ from tudatpy.estimation.observations import (
     create_observation_collection_from_tracking_data,
     create_observation_dataset_from_tracking_data,
 )
+from tudatpy.data_input.tracking_data import (
+    AdesUncertaintySettings,
+    AdesWeightingMethod,
+    AngularObservationCorrectionSettings,
+    MissingAdesUncertaintyHandling,
+)
 from tudatpy.data_input.tracking_data.mpc import BatchMPC
 from tudatpy.data_input.tracking_data.obs_80_cols import read_80_column_data
 from tudatpy.data_input.tracking_data.optical_utilities import read_optical_data
@@ -254,9 +260,9 @@ def ades_bodies():
 def test_ades_minimum_uncertainty_time_uncertainties_and_adopted_biases():
     """Read four ADES observations at the same epoch (so with the same rates of right ascension and declination):
     0. CCD with rmsRA, rmsDec and rmsTime: ADES weights, with the timing uncertainty;
-    1. CCD with rmsRA below minimum_ades_uncertainty and rmsTime: VFCC17 weights, with the timing uncertainty;
-    2. stellar occultation with rmsRA and rmsDec below minimum_ades_uncertainty: ADES weights (not removed);
-    3. only residual fields: weights from sigRA and sigDec, and the adopted biases replace the light deflection.
+    1. CCD with rmsRA below minimum_uncertainty and rmsTime: VFCC17 weights, with the timing uncertainty;
+    2. stellar occultation with rmsRA and rmsDec below minimum_uncertainty: ADES weights (not removed);
+    3. only residual fields: weights from sigRA and sigDec, and the adopted biases in addition to the light deflection.
     """
     arcsec = np.deg2rad(1.0 / 3600.0)
     declination = 0.2
@@ -282,21 +288,27 @@ def test_ades_minimum_uncertainty_time_uncertainties_and_adopted_biases():
         }
     )
 
-    def read(time_uncertainties, light_deflection_bodies):
+    def read(time_uncertainties, angular_corrections):
         with patch.object(ades_reader, "parse_ades_file", lambda file_path: parsed_table.copy()):
             data, _ = ades_reader.read_ades_data(
                 "unused.psv",
-                ades_weights=True,
-                vfcc17_weights=True,
-                time_uncertainties=time_uncertainties,
-                minimum_ades_uncertainty=0.1,
-                light_deflection_bodies=light_deflection_bodies,
+                uncertainty_settings=AdesUncertaintySettings(
+                    weighting_method=AdesWeightingMethod.uncertainty_weights,
+                    minimum_uncertainty=0.1,
+                    missing_uncertainties=MissingAdesUncertaintyHandling.use_vfcc17_weights_for_missing_uncertainty,
+                    add_time_uncertainties=time_uncertainties,
+                ),
+                angular_corrections=angular_corrections,
             )
         return data
 
     bodies = ades_bodies()
-    data = read(time_uncertainties=True, light_deflection_bodies=["Sun"])
-    data_without_time_uncertainties = read(time_uncertainties=False, light_deflection_bodies=None)
+    data = read(
+        time_uncertainties=True,
+        angular_corrections=AngularObservationCorrectionSettings(light_deflection_bodies=["Sun"]),
+    )
+    data_without_time_uncertainties = read(time_uncertainties=False, angular_corrections=None)
+    assert data[0].ades_uncertainty_settings.minimum_uncertainty == 0.1
 
     # Positional weights: ADES (with RA uncertainty scaled by 1/cos(Dec)), VFCC17 for CCD data with catalogue U, ADES
     # for the occultation, and the weights from the residual fields
@@ -331,13 +343,8 @@ def test_ades_minimum_uncertainty_time_uncertainties_and_adopted_biases():
     for timing_covariance in timing_covariances[2:]:
         np.testing.assert_allclose(timing_covariance, 0.0, atol=1.0e-8 * scale)
 
-    # The light deflection is only applied to the observations without adopted biases, for which the adopted biases are
-    # subtracted instead
-    assert data[0].correction_settings.observation_correction_settings.observation_indices == [
-        0,
-        1,
-        2,
-    ]
+    # The light deflection is applied to all observations, and the adopted biases are subtracted in addition
+    assert data[0].correction_settings.observation_correction_settings.observation_indices == []
     corrections = (
         np.array(
             create_observation_collection_from_tracking_data(
@@ -351,7 +358,7 @@ def test_ades_minimum_uncertainty_time_uncertainties_and_adopted_biases():
     assert np.abs(corrections[0]).min() > 0.0
     np.testing.assert_allclose(corrections[1:3], corrections[[0, 0]], rtol=0.0, atol=1.0e-15)
     np.testing.assert_allclose(
-        corrections[3],
+        corrections[3] - corrections[0],
         -arcsec * np.array([0.2 / np.cos(declination), -0.1]),
         rtol=0.0,
         atol=1.0e-15,
