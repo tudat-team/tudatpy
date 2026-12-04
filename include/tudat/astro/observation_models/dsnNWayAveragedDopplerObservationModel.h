@@ -251,8 +251,8 @@ public:
         TimeType utcTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, time, nominalReceivingStationState );
 
-        TimeType receptionUtcStartTime = utcTime - integrationTime / 2.0;
-        TimeType receptionUtcEndTime = utcTime + integrationTime / 2.0;
+        TimeType receptionUtcStartTime = roundCountEdgeToMicroseconds( utcTime - integrationTime / 2.0, utcTime, integrationTime );
+        TimeType receptionUtcEndTime = roundCountEdgeToMicroseconds( utcTime + integrationTime / 2.0, utcTime, integrationTime );
 
         TimeType receptionTdbStartTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, receptionUtcStartTime, nominalReceivingStationState );
@@ -379,6 +379,28 @@ public:
     }
 
 private:
+    // Round a UTC count edge to the nearest microsecond, if the count's UTC tag and half the integration time are both on the
+    // microsecond grid (as for DSN data, tagged in whole UTC seconds). The end of one count and the start of the next are then the
+    // same number, so time-representation rounding cancels between neighbouring counts. Otherwise, the edge is returned unchanged.
+    static Time roundCountEdgeToMicroseconds( const Time& edge, const Time& tag, const Time& integrationTime )
+    {
+        const long double tagMicroseconds = tag.getSecondsIntoFullPeriod( ) * 1.0E6L;
+        const long double halfIntegrationMicroseconds = integrationTime.getSeconds< long double >( ) * 0.5E6L;
+        if( std::fabs( tagMicroseconds - std::round( tagMicroseconds ) ) > 0.1L ||
+            std::fabs( halfIntegrationMicroseconds - std::round( halfIntegrationMicroseconds ) ) > 1.0E-3L )
+        {
+            return edge;
+        }
+        return Time( edge.getFullPeriods( ), std::round( edge.getSecondsIntoFullPeriod( ) * 1.0E6L ) / 1.0E6L );
+    }
+
+    // Other time types: edge returned unchanged
+    template< typename OtherTimeType >
+    static OtherTimeType roundCountEdgeToMicroseconds( const OtherTimeType edge, const OtherTimeType, const OtherTimeType )
+    {
+        return edge;
+    }
+
     // Function to compute the light time of the start or end of the Doppler integration time, setting the frequencies (for
     // ionosphere/corona) if needed
     TimeType computeArcLightTime( const std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcObservationModel,
