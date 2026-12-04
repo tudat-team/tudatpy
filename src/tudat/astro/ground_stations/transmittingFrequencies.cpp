@@ -241,12 +241,7 @@ const std::shared_ptr< StationFrequencyInterpolator >& MultiBandFrequencyInterpo
 
 std::vector< basic_astrodynamics::FrequencyBands > MultiBandFrequencyInterpolator::getAvailableBands( ) const
 {
-    std::vector< basic_astrodynamics::FrequencyBands > availableBands;
-    for( auto const& [ frequencyBand, bandInterpolator ] : bandInterpolators_ )
-    {
-        availableBands.push_back( frequencyBand );
-    }
-    return availableBands;
+    return utilities::createVectorFromMapKeys( bandInterpolators_ );
 }
 
 std::shared_ptr< StationFrequencyInterpolator > MultiBandFrequencyInterpolator::getSingleBandInterpolator( ) const

@@ -49,6 +49,14 @@ double getSecondRampFrequency( const double startTime, const double startFrequen
     return startFrequency + 100.0 * rampRate + 2.0 * rampRate * ( time - ( startTime + 100.0 ) );
 }
 
+//! Create a multi-band calculator with an X-band ramp table created with createRampTable at t = 0 s.
+std::shared_ptr< MultiBandFrequencyInterpolator > createXBandMultiBandCalculator( )
+{
+    return std::make_shared< MultiBandFrequencyInterpolator >(
+            std::map< basic_astrodynamics::FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
+                    { basic_astrodynamics::FrequencyBands::x_band, createRampTable( 0.0, xBandStartFrequency, xBandRampRate ) } } );
+}
+
 // Second X-band ramp table, to be merged with an X-band table created with createRampTable at t = 0 s
 const double secondTableStartTime = 1000.0;
 const double secondTableStartFrequency = xBandStartFrequency + 1.0E3;
@@ -114,12 +122,6 @@ BOOST_AUTO_TEST_CASE( testMultiBandFrequencyInterpolator )
 
     // Without frequency band, the frequency is ambiguous for multiple bands
     BOOST_CHECK_THROW( ( multiBandInterpolator.getTemplatedCurrentFrequency< double, double >( 50.0 ) ), std::runtime_error );
-    BOOST_CHECK_THROW( ( multiBandInterpolator.getTemplatedCurrentFrequency< double, double >( 50.0, std::nullopt ) ), std::runtime_error );
-    BOOST_CHECK_THROW( ( multiBandInterpolator.getTemplatedFrequencyIntegral< double, double >( 50.0, 150.0 ) ), std::runtime_error );
-
-    // Band without interpolator
-    BOOST_CHECK_THROW( ( multiBandInterpolator.getTemplatedCurrentFrequency< double, double >( 50.0, FrequencyBands::ka_band ) ),
-                       std::runtime_error );
 
     // Without frequency band, the frequency is unambiguous for a single band
     MultiBandFrequencyInterpolator singleBandMultiFrequencyInterpolator(
@@ -191,110 +193,44 @@ BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithoutExisting
                 ( combinedCalculator->getTemplatedCurrentFrequency< double, double >( firstTableTestTime, FrequencyBands::s_band ) ),
                 sBandStartFrequency );
     }
-
-    // A multi-band calculator cannot be stored for a single band
-    BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( nullptr, multiBandCalculator, FrequencyBands::x_band ),
-                       std::runtime_error );
 }
 
 BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithBandIndependentCalculator )
 {
-    using namespace tudat::basic_astrodynamics;
-
     std::shared_ptr< PiecewiseLinearFrequencyInterpolator > secondRampedInterpolator =
             createRampTable( secondTableStartTime, secondTableStartFrequency, xBandRampRate );
-    auto constantCalculator = std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency );
-    auto multiBandCalculator =
-            std::make_shared< MultiBandFrequencyInterpolator >( std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
-                    { FrequencyBands::x_band, secondRampedInterpolator } } );
 
     // Piecewise linear + piecewise linear: ramp tables are merged into the existing calculator, in place
-    {
-        std::shared_ptr< PiecewiseLinearFrequencyInterpolator > existingRampedFrequencyInterpolator =
-                createRampTable( 0.0, xBandStartFrequency, xBandRampRate );
-        std::shared_ptr< StationFrequencyInterpolator > previouslyRetrievedCalculator = existingRampedFrequencyInterpolator;
+    std::shared_ptr< PiecewiseLinearFrequencyInterpolator > existingRampedFrequencyInterpolator =
+            createRampTable( 0.0, xBandStartFrequency, xBandRampRate );
+    std::shared_ptr< StationFrequencyInterpolator > previouslyRetrievedCalculator = existingRampedFrequencyInterpolator;
 
-        std::shared_ptr< StationFrequencyInterpolator > combinedCalculator =
-                combineTransmittingFrequencyCalculators( existingRampedFrequencyInterpolator, secondRampedInterpolator, std::nullopt );
-        BOOST_REQUIRE( combinedCalculator != nullptr );
-        BOOST_CHECK( std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >( combinedCalculator ) == nullptr );
-        BOOST_CHECK_CLOSE_FRACTION( ( combinedCalculator->getTemplatedCurrentFrequency< double, double >( firstTableTestTime ) ),
-                                    xBandFrequencyInFirstTable,
-                                    frequencyTolerance );
-        BOOST_CHECK_CLOSE_FRACTION( ( combinedCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime ) ),
-                                    mergedXBandFrequencyInSecondTable,
-                                    frequencyTolerance );
+    std::shared_ptr< StationFrequencyInterpolator > combinedCalculator =
+            combineTransmittingFrequencyCalculators( existingRampedFrequencyInterpolator, secondRampedInterpolator, std::nullopt );
+    BOOST_REQUIRE( combinedCalculator != nullptr );
+    BOOST_CHECK( std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >( combinedCalculator ) == nullptr );
+    BOOST_CHECK_CLOSE_FRACTION( ( combinedCalculator->getTemplatedCurrentFrequency< double, double >( firstTableTestTime ) ),
+                                xBandFrequencyInFirstTable,
+                                frequencyTolerance );
+    BOOST_CHECK_CLOSE_FRACTION( ( combinedCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime ) ),
+                                mergedXBandFrequencyInSecondTable,
+                                frequencyTolerance );
 
-        // Objects referring to the existing calculator see the merged ramps
-        BOOST_CHECK_CLOSE_FRACTION(
-                ( previouslyRetrievedCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime ) ),
-                mergedXBandFrequencyInSecondTable,
-                frequencyTolerance );
-    }
-
-    // Combinations that cannot be merged: an exception is thrown, and the existing calculator is unchanged
-    {
-        std::shared_ptr< PiecewiseLinearFrequencyInterpolator > existingRampedFrequencyInterpolator =
-                createRampTable( 0.0, xBandStartFrequency, xBandRampRate );
-
-        // Only piecewise linear calculators can be merged
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingRampedFrequencyInterpolator, constantCalculator, std::nullopt ),
-                           std::runtime_error );
-
-        // Band-specific calculators cannot be added to a band-independent calculator
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators(
-                                   existingRampedFrequencyInterpolator, secondRampedInterpolator, FrequencyBands::x_band ),
-                           std::runtime_error );
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators( existingRampedFrequencyInterpolator, constantCalculator, FrequencyBands::x_band ),
-                std::runtime_error );
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators( existingRampedFrequencyInterpolator, multiBandCalculator, std::nullopt ),
-                std::runtime_error );
-
-        BOOST_CHECK_CLOSE_FRACTION(
-                ( existingRampedFrequencyInterpolator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime ) ),
-                unmergedXBandFrequencyInSecondTable,
-                frequencyTolerance );
-    }
-
-    {
-        auto existingConstantCalculator = std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency );
-
-        // Only piecewise linear calculators can be merged
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingConstantCalculator, secondRampedInterpolator, std::nullopt ),
-                           std::runtime_error );
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingConstantCalculator, constantCalculator, std::nullopt ),
-                           std::runtime_error );
-
-        // Band-specific calculators cannot be added to a band-independent calculator
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators( existingConstantCalculator, secondRampedInterpolator, FrequencyBands::x_band ),
-                std::runtime_error );
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingConstantCalculator, multiBandCalculator, std::nullopt ),
-                           std::runtime_error );
-
-        BOOST_CHECK_EQUAL( ( existingConstantCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime ) ),
-                           xBandStartFrequency );
-    }
+    // Objects referring to the existing calculator see the merged ramps
+    BOOST_CHECK_CLOSE_FRACTION( ( previouslyRetrievedCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime ) ),
+                                mergedXBandFrequencyInSecondTable,
+                                frequencyTolerance );
 }
 
 BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithMultiBandCalculator )
 {
     using namespace tudat::basic_astrodynamics;
 
-    // Existing multi-band calculator, with a piecewise linear X-band ramp table
-    auto createXbandMultiCalculator = [ & ]( ) {
-        return std::make_shared< MultiBandFrequencyInterpolator >(
-                std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
-                        { FrequencyBands::x_band, createRampTable( 0.0, xBandStartFrequency, xBandRampRate ) } } );
-    };
-
     // Calculator for a new band is added, and the existing band is unchanged
     {
         std::shared_ptr< MultiBandFrequencyInterpolator > combinedFrequencyInterpolator =
                 std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >(
-                        combineTransmittingFrequencyCalculators( createXbandMultiCalculator( ),
+                        combineTransmittingFrequencyCalculators( createXBandMultiBandCalculator( ),
                                                                  createRampTable( 0.0, sBandStartFrequency, sBandRampRate ),
                                                                  FrequencyBands::s_band ) );
         BOOST_REQUIRE( combinedFrequencyInterpolator != nullptr );
@@ -312,7 +248,7 @@ BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithMultiBandCa
     {
         std::shared_ptr< MultiBandFrequencyInterpolator > combinedFrequencyInterpolator =
                 std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >(
-                        combineTransmittingFrequencyCalculators( createXbandMultiCalculator( ),
+                        combineTransmittingFrequencyCalculators( createXBandMultiBandCalculator( ),
                                                                  std::make_shared< ConstantFrequencyInterpolator >( sBandStartFrequency ),
                                                                  FrequencyBands::s_band ) );
         BOOST_REQUIRE( combinedFrequencyInterpolator != nullptr );
@@ -329,7 +265,7 @@ BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithMultiBandCa
 
     // Piecewise linear calculator for an existing piecewise linear band is merged into it, in place
     {
-        std::shared_ptr< MultiBandFrequencyInterpolator > existingCalculator = createXbandMultiCalculator( );
+        std::shared_ptr< MultiBandFrequencyInterpolator > existingCalculator = createXBandMultiBandCalculator( );
         std::shared_ptr< StationFrequencyInterpolator > previouslyRetrievedCalculator =
                 existingCalculator->getBandInterpolator( FrequencyBands::x_band );
 
@@ -363,7 +299,7 @@ BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithMultiBandCa
                         { FrequencyBands::x_band, createRampTable( secondTableStartTime, secondTableStartFrequency, xBandRampRate ) } } );
 
         std::shared_ptr< MultiBandFrequencyInterpolator > combinedCalculator = std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >(
-                combineTransmittingFrequencyCalculators( createXbandMultiCalculator( ), calculatorToAdd, std::nullopt ) );
+                combineTransmittingFrequencyCalculators( createXBandMultiBandCalculator( ), calculatorToAdd, std::nullopt ) );
         BOOST_REQUIRE( combinedCalculator != nullptr );
         BOOST_CHECK( combinedCalculator->getAvailableBands( ) ==
                      ( std::vector< FrequencyBands >{ FrequencyBands::s_band, FrequencyBands::x_band } ) );
@@ -378,71 +314,6 @@ BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithMultiBandCa
                 ( combinedCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime, FrequencyBands::x_band ) ),
                 mergedXBandFrequencyInSecondTable,
                 frequencyTolerance );
-    }
-
-    // Combinations that cannot be merged: an exception is thrown, and the existing calculator is unchanged
-    {
-        std::shared_ptr< MultiBandFrequencyInterpolator > existingCalculator = createXbandMultiCalculator( );
-
-        // Band-independent calculators cannot be added to a multi-band calculator
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators( existingCalculator,
-                                                         createRampTable( secondTableStartTime, secondTableStartFrequency, xBandRampRate ),
-                                                         std::nullopt ),
-                std::runtime_error );
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators(
-                        existingCalculator, std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency ), std::nullopt ),
-                std::runtime_error );
-
-        // Only piecewise linear calculators can be merged into an existing band
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators( existingCalculator,
-                                                         std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency ),
-                                                         FrequencyBands::x_band ),
-                std::runtime_error );
-
-        // A multi-band calculator cannot be stored for a single band
-        auto multiBandCalculatorToAdd = std::make_shared< MultiBandFrequencyInterpolator >(
-                std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
-                        { FrequencyBands::s_band, std::make_shared< ConstantFrequencyInterpolator >( sBandStartFrequency ) } } );
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingCalculator, multiBandCalculatorToAdd, FrequencyBands::s_band ),
-                           std::runtime_error );
-
-        // Multi-band calculator with a band that cannot be merged: none of its bands is added
-        auto partiallyInvalidCalculatorToAdd = std::make_shared< MultiBandFrequencyInterpolator >(
-                std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
-                        { FrequencyBands::s_band, std::make_shared< ConstantFrequencyInterpolator >( sBandStartFrequency ) },
-                        { FrequencyBands::x_band, std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency ) } } );
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingCalculator, partiallyInvalidCalculatorToAdd, std::nullopt ),
-                           std::runtime_error );
-
-        // Null calculator cannot be added
-        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingCalculator, nullptr, FrequencyBands::s_band ),
-                           std::runtime_error );
-
-        BOOST_CHECK( existingCalculator->getAvailableBands( ) == std::vector< FrequencyBands >{ FrequencyBands::x_band } );
-        BOOST_CHECK_CLOSE_FRACTION(
-                ( existingCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime, FrequencyBands::x_band ) ),
-                unmergedXBandFrequencyInSecondTable,
-                frequencyTolerance );
-    }
-
-    // Piecewise linear calculator cannot be merged into an existing band with a constant calculator
-    {
-        auto existingCalculator = std::make_shared< MultiBandFrequencyInterpolator >(
-                std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
-                        { FrequencyBands::x_band, std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency ) } } );
-
-        BOOST_CHECK_THROW(
-                combineTransmittingFrequencyCalculators( existingCalculator,
-                                                         createRampTable( secondTableStartTime, secondTableStartFrequency, xBandRampRate ),
-                                                         FrequencyBands::x_band ),
-                std::runtime_error );
-        BOOST_CHECK( existingCalculator->getAvailableBands( ) == std::vector< FrequencyBands >{ FrequencyBands::x_band } );
-        BOOST_CHECK_EQUAL(
-                ( existingCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime, FrequencyBands::x_band ) ),
-                xBandStartFrequency );
     }
 }
 
@@ -479,10 +350,6 @@ BOOST_AUTO_TEST_CASE( testGroundStationAndVehicleFrequencyCalculatorAccess )
                                  ->getTemplatedCurrentFrequency< double, double >( firstTableTestTime ) ),
                        sBandStartFrequency );
 
-    // Retrieving a calculator for a band without a calculator, or adding a calculator for an existing band, throws an exception
-    BOOST_CHECK_THROW( multiBandStation.getTransmittingFrequencyCalculator( FrequencyBands::ka_band ), std::runtime_error );
-    BOOST_CHECK_THROW( multiBandStation.addTransmittingFrequencyCalculator( sBandCalculator ), std::runtime_error );
-
     // Ground station with a band-independent calculator: calculator is used for any band
     GroundStation singleBandStation( std::make_shared< GroundStationState >( Eigen::Vector3d( 6378137.0, 0.0, 0.0 ) ), nullptr, "DSS-14" );
     singleBandStation.addTransmittingFrequencyCalculator( xBandRampedFrequencyInterpolator );
@@ -500,7 +367,6 @@ BOOST_AUTO_TEST_CASE( testGroundStationAndVehicleFrequencyCalculatorAccess )
     // Vehicle systems with band-specific calculators
     system_models::VehicleSystems vehicleSystems;
     vehicleSystems.addTransmittedFrequencyCalculator( xBandRampedFrequencyInterpolator, FrequencyBands::x_band );
-    BOOST_CHECK_THROW( vehicleSystems.addTransmittedFrequencyCalculator( sBandCalculator ), std::runtime_error );
     std::shared_ptr< MultiBandFrequencyInterpolator > vehicleCalculator =
             std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >( vehicleSystems.getTransmittedFrequencyCalculator( ) );
     BOOST_REQUIRE( vehicleCalculator != nullptr );

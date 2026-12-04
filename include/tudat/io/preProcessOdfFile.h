@@ -73,22 +73,7 @@ inline bool odfObservableRequiresFirstReceivingStation( const std::string& obser
  * @return Name of the frequency band (as used by getFrequencyBandFromString), or an empty string if the frequency is not
  * in any of the DSN uplink allocations.
  */
-inline std::string getDsnUplinkFrequencyBandName( const double uplinkFrequency )
-{
-    if( uplinkFrequency >= 2025.0E6 && uplinkFrequency <= 2120.0E6 )
-    {
-        return "S-band";
-    }
-    else if( uplinkFrequency >= 7145.0E6 && uplinkFrequency <= 7235.0E6 )
-    {
-        return "X-band";
-    }
-    else if( uplinkFrequency >= 34200.0E6 && uplinkFrequency <= 34700.0E6 )
-    {
-        return "Ka-band";
-    }
-    return "";
-}
+std::string getDsnUplinkFrequencyBandName( const double uplinkFrequency );
 
 /*! Get the frequency band name associated with a given ODF frequency band ID.
  *
