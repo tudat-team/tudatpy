@@ -72,9 +72,10 @@ void expose_tracking_data( py::module& m )
          :ref:`observation_corrections`. The observed body and the observer are taken from the link ends of the tracking data.
          The observations stored in the tracking data are not modified.
       )doc" )
-            .def( py::init< const std::vector< std::string >&, const bool >( ),
+            .def( py::init< const std::vector< std::string >&, const bool, const std::vector< unsigned int >& >( ),
                   py::arg( "light_deflection_bodies" ) = std::vector< std::string >( ),
                   py::arg( "photocenter_correction" ) = false,
+                  py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
                   R"doc(
          Class constructor.
 
@@ -87,9 +88,12 @@ void expose_tracking_data( py::module& m )
              Request a photocenter correction. The photocenter correction takes the target's size from its shape model,
              which must be a spherical or tri-axial ellipsoid shape model. A tri-axial ellipsoid also requires a rotation model,
              whose body-fixed axes are aligned with the semi-axes of the ellipsoid.
+         observation_indices : list[int], default = []
+             Indices of the observations that are corrected (empty for all observations).
       )doc" )
             .def_readonly( "light_deflection_bodies", &tdat::AngularObservationCorrectionSettings::lightDeflectionBodies_ )
-            .def_readonly( "photocenter_correction", &tdat::AngularObservationCorrectionSettings::photocenterCorrection_ );
+            .def_readonly( "photocenter_correction", &tdat::AngularObservationCorrectionSettings::photocenterCorrection_ )
+            .def_readonly( "observation_indices", &tdat::AngularObservationCorrectionSettings::observationIndices_ );
 
     py::class_< tom::ObservationWeightSettings, std::shared_ptr< tom::ObservationWeightSettings > >( m,
                                                                                                      "ObservationWeightSettings",
@@ -102,11 +106,21 @@ void expose_tracking_data( py::module& m )
          defined as a single value for all observations, as one value per observation or per observation component, as a matrix
          per observation (including correlations between its components), or as a single matrix for all observations (including
          correlations between different observations). The values are checked when the settings are created.
+      )doc" )
+            .def_property_readonly( "observation_indices",
+                                    &tom::ObservationWeightSettings::getObservationIndices,
+                                    R"doc(
+         **read-only**
+
+         Indices of the observations for which the weights are given (empty for all observations).
+
+         :type: list[int]
       )doc" );
 
     m.def( "constant_scalar_weights",
            &tom::constantScalarWeights,
            py::arg( "weight" ),
+           py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
            R"doc(
          Function to create settings with the same weight for all components of all observations.
 
@@ -114,6 +128,10 @@ void expose_tracking_data( py::module& m )
          ----------
          weight : float
              Weight of each observation component.
+         observation_indices : list[int], default []
+             Indices of the observations for which the weights are given (all observations if empty). Only for the weights of a
+             :class:`TrackingData` object; the weights of an observation set in an observation dataset are always given for all
+             observations.
 
          Returns
          -------
@@ -124,6 +142,7 @@ void expose_tracking_data( py::module& m )
     m.def( "scalar_per_observation_weights",
            &tom::scalarPerObservationWeights,
            py::arg( "weights" ),
+           py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
            R"doc(
          Function to create settings with one weight per observation, used for all components of that observation.
 
@@ -131,6 +150,10 @@ void expose_tracking_data( py::module& m )
          ----------
          weights : list[float]
              Weight of each observation.
+         observation_indices : list[int], default []
+             Indices of the observations for which the weights are given (all observations if empty). Only for the weights of a
+             :class:`TrackingData` object; the weights of an observation set in an observation dataset are always given for all
+             observations.
 
          Returns
          -------
@@ -141,6 +164,7 @@ void expose_tracking_data( py::module& m )
     m.def( "diagonal_per_observation_weights",
            &tom::diagonalPerObservationWeights,
            py::arg( "weights" ),
+           py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
            R"doc(
          Function to create settings with a separate weight for each component of each observation.
 
@@ -148,6 +172,10 @@ void expose_tracking_data( py::module& m )
          ----------
          weights : list[numpy.ndarray[numpy.float64[m, 1]]]
              Weight of each observation component, with one vector per observation.
+         observation_indices : list[int], default []
+             Indices of the observations for which the weights are given (all observations if empty). Only for the weights of a
+             :class:`TrackingData` object; the weights of an observation set in an observation dataset are always given for all
+             observations.
 
          Returns
          -------
@@ -158,6 +186,7 @@ void expose_tracking_data( py::module& m )
     m.def( "constant_block_weights",
            &tom::constantBlockWeights,
            py::arg( "weight_block" ),
+           py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
            R"doc(
          Function to create settings with the same weight matrix (including correlations between the observation
          components) for all observations.
@@ -166,6 +195,10 @@ void expose_tracking_data( py::module& m )
          ----------
          weight_block : numpy.ndarray[numpy.float64[m, m]]
              Symmetric weight matrix, with one row and column per observation component.
+         observation_indices : list[int], default []
+             Indices of the observations for which the weights are given (all observations if empty). Only for the weights of a
+             :class:`TrackingData` object; the weights of an observation set in an observation dataset are always given for all
+             observations.
 
          Returns
          -------
@@ -176,6 +209,7 @@ void expose_tracking_data( py::module& m )
     m.def( "block_per_observation_weights",
            &tom::blockPerObservationWeights,
            py::arg( "weight_blocks" ),
+           py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
            R"doc(
          Function to create settings with a separate weight matrix (including correlations between the observation
          components) for each observation.
@@ -184,6 +218,10 @@ void expose_tracking_data( py::module& m )
          ----------
          weight_blocks : list[numpy.ndarray[numpy.float64[m, m]]]
              Symmetric weight matrix of each observation, with one row and column per observation component.
+         observation_indices : list[int], default []
+             Indices of the observations for which the weights are given (all observations if empty). Only for the weights of a
+             :class:`TrackingData` object; the weights of an observation set in an observation dataset are always given for all
+             observations.
 
          Returns
          -------
@@ -196,7 +234,7 @@ void expose_tracking_data( py::module& m )
            py::arg( "weight_matrix" ),
            R"doc(
          Function to create settings with a single weight matrix for all observations, including correlations between
-         different observations.
+         different observations. These weights are always given for all observations.
 
          Parameters
          ----------
@@ -233,6 +271,108 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
                     R"doc(Weights divided by the number of observations :math:`N` in the block.)doc" )
             .export_values( );
 
+    py::enum_< tdat::AdesWeightingMethod >(
+            m, "AdesWeightingMethod", R"doc(Weights set by :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data`.)doc" )
+            .value( "no_weights", tdat::AdesWeightingMethod::no_weights, R"doc(No weights.)doc" )
+            .value( "uncertainty_weights",
+                    tdat::AdesWeightingMethod::uncertainty_weights,
+                    R"doc(Weights from the uncertainties in the file.)doc" )
+            .value( "vfcc17_weights",
+                    tdat::AdesWeightingMethod::vfcc17_weights,
+                    R"doc(Weights of :cite:p:`veres2017` for the observations that use the uncertainties reported by the observer
+(the observations that use the residual fields keep the weights from the file).)doc" )
+            .export_values( );
+
+    py::enum_< tdat::MissingPreferredAdesFieldsHandling >(
+            m,
+            "MissingPreferredAdesFieldsHandling",
+            R"doc(Handling of an ADES observation that has only the fields of the non-preferred kind (the uncertainties reported by
+the observer, or the residual fields with the uncertainties and biases adopted by an orbit computing center).)doc" )
+            .value( "use_other_fields_with_warning",
+                    tdat::MissingPreferredAdesFieldsHandling::use_other_fields_with_warning,
+                    R"doc(Use the fields of the other kind, with a warning.)doc" )
+            .value( "treat_as_missing_uncertainty",
+                    tdat::MissingPreferredAdesFieldsHandling::treat_as_missing_uncertainty,
+                    R"doc(Use neither kind of fields, so that the observation has no uncertainties.)doc" )
+            .value( "skip_observation",
+                    tdat::MissingPreferredAdesFieldsHandling::skip_observation,
+                    R"doc(Remove the observation, with a warning.)doc" )
+            .value( "throw_exception_for_missing_fields",
+                    tdat::MissingPreferredAdesFieldsHandling::throw_exception_for_missing_fields,
+                    R"doc(Raise an exception.)doc" )
+            .export_values( );
+
+    py::enum_< tdat::MissingAdesUncertaintyHandling >(
+            m,
+            "MissingAdesUncertaintyHandling",
+            R"doc(Weights of an ADES observation without usable uncertainties, for the ``uncertainty_weights`` weighting method.)doc" )
+            .value( "use_vfcc17_weights_for_missing_uncertainty",
+                    tdat::MissingAdesUncertaintyHandling::use_vfcc17_weights_for_missing_uncertainty,
+                    R"doc(Weights of :cite:p:`veres2017`.)doc" )
+            .value( "throw_exception_for_missing_uncertainty",
+                    tdat::MissingAdesUncertaintyHandling::throw_exception_for_missing_uncertainty,
+                    R"doc(Raise an exception.)doc" )
+            .export_values( );
+
+    py::class_< tdat::AdesUncertaintySettings, std::shared_ptr< tdat::AdesUncertaintySettings > >( m,
+                                                                                                   "AdesUncertaintySettings",
+                                                                                                   R"doc(
+         Settings with which :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data` uses the uncertainties in an ADES file.
+
+         Each observation uses either the uncertainties reported by the observer (rmsRA, rmsDec, rmsCorr and rmsTime), or the
+         residual fields with the uncertainties and biases adopted by an orbit computing center (sigRA, sigDec, sigCorr, sigTime,
+         biasRA, biasDec and biasTime), depending on the ``use_residual_fields`` input of
+         :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data`. The observations that use the residual fields get the
+         weights from sigRA, sigDec and sigCorr and the timing uncertainty sigTime as they are given in the file, unless
+         ``weighting_method`` is ``no_weights``. The other settings apply to the observations that use the uncertainties
+         reported by the observer. The settings are stored in :attr:`TrackingData.ades_uncertainty_settings`.
+      )doc" )
+            .def( py::init( []( const tdat::MissingPreferredAdesFieldsHandling missingPreferredFields,
+                                const tdat::AdesWeightingMethod weightingMethod,
+                                const double minimumUncertainty,
+                                const tdat::MissingAdesUncertaintyHandling missingUncertainties,
+                                const bool applyNightlyDeweighting,
+                                const bool addTimeUncertainties ) {
+                      return tdat::AdesUncertaintySettings{ missingPreferredFields, weightingMethod,         minimumUncertainty,
+                                                            missingUncertainties,   applyNightlyDeweighting, addTimeUncertainties };
+                  } ),
+                  py::arg( "missing_preferred_fields" ) = tdat::use_other_fields_with_warning,
+                  py::arg( "weighting_method" ) = tdat::uncertainty_weights,
+                  py::arg( "minimum_uncertainty" ) = 0.0,
+                  py::arg( "missing_uncertainties" ) = tdat::use_vfcc17_weights_for_missing_uncertainty,
+                  py::arg( "apply_nightly_deweighting" ) = false,
+                  py::arg( "add_time_uncertainties" ) = false,
+                  R"doc(
+         Class constructor.
+
+         Parameters
+         ----------
+         missing_preferred_fields : MissingPreferredAdesFieldsHandling, default = use_other_fields_with_warning
+             Handling of the observations that have only the fields of the non-preferred kind.
+         weighting_method : AdesWeightingMethod, default = uncertainty_weights
+             Weights of the observations.
+         minimum_uncertainty : float, default = 0.0
+             Minimum rmsRA and rmsDec (in arcseconds) for which the uncertainties of an observation are used. For an observation
+             with a smaller value, rmsRA and rmsDec are removed, so that it is handled according to ``missing_uncertainties``.
+             Not applied to stellar occultation observations. Only for the ``uncertainty_weights`` weighting method.
+         missing_uncertainties : MissingAdesUncertaintyHandling, default = use_vfcc17_weights_for_missing_uncertainty
+             Weights of the observations without usable rmsRA and rmsDec. Only for the ``uncertainty_weights`` weighting
+             method.
+         apply_nightly_deweighting : bool, default = False
+             Whether the weights from rmsRA and rmsDec are divided by the number of observations of the same target, from the
+             same observatory, in the same local night (see :meth:`TrackingDataWeightSettings.set_block_deweighting`). Only for
+             the ``uncertainty_weights`` weighting method (the VFCC17 weights include their own reduction per local night).
+         add_time_uncertainties : bool, default = False
+             Whether the timing uncertainties rmsTime (in seconds) are added to the observation covariance (see
+             :meth:`TrackingDataWeightSettings.set_time_uncertainties`). Not for the ``no_weights`` weighting method.
+      )doc" )
+            .def_readonly( "missing_preferred_fields", &tdat::AdesUncertaintySettings::missingPreferredFields_ )
+            .def_readonly( "weighting_method", &tdat::AdesUncertaintySettings::weightingMethod_ )
+            .def_readonly( "minimum_uncertainty", &tdat::AdesUncertaintySettings::minimumUncertainty_ )
+            .def_readonly( "missing_uncertainties", &tdat::AdesUncertaintySettings::missingUncertainties_ )
+            .def_readonly( "apply_nightly_deweighting", &tdat::AdesUncertaintySettings::applyNightlyDeweighting_ )
+            .def_readonly( "add_time_uncertainties", &tdat::AdesUncertaintySettings::addTimeUncertainties_ );
+
     py::class_< tdat::TrackingDataWeightSettings, std::shared_ptr< tdat::TrackingDataWeightSettings > >( m,
                                                                                                          "TrackingDataWeightSettings",
                                                                                                          R"doc(
@@ -240,9 +380,10 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
          :attr:`TrackingData.weight_settings`.
 
          The weights are computed from these settings when the tracking data is converted to an observation dataset: the
-         explicit weights (see :meth:`set_observation_weight_settings`) or, if these are not set, the named weights (see
-         :meth:`set_named_weights`), with the reduction of the weights per block of observations (see
-         :meth:`set_block_deweighting`).
+         explicit weights (see :meth:`set_observation_weight_settings`), the named weights for the observations without
+         explicit weights (see :meth:`set_named_weights`), the reduction of the weights per block of observations (see
+         :meth:`set_block_deweighting`) and the contribution of the timing uncertainties (see
+         :meth:`set_time_uncertainties`), in this order.
       )doc" )
             .def( "set_observation_weight_settings",
                   &tdat::TrackingDataWeightSettings::setObservationWeightSettings,
@@ -250,10 +391,14 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
                   R"doc(
          Set the explicit weights of the observations, which are known before creating an observation dataset.
 
-         When converting to an observation dataset with
-         :func:`~tudatpy.estimation.observations.create_observation_dataset_from_tracking_data`, these weights are used for all
-         observations, with the reduction of the weights per block of observations (see :meth:`set_block_deweighting`). Explicit
-         weights that were set before (also with :meth:`TrackingData.set_observation_weights`) are replaced.
+         The weights may be given for all observations, or (except for set-level weights) for the observations given by the
+         ``observation_indices`` of the weight settings, in which case the other observations get weights from a named method (see
+         :meth:`set_named_weights`). When converting to an observation dataset with
+         :func:`~tudatpy.estimation.observations.create_observation_dataset_from_tracking_data`, these weights are combined with
+         the other weight settings (see :meth:`set_named_weights`, :meth:`set_block_deweighting` and
+         :meth:`set_time_uncertainties`). Explicit weights that were set before (also with
+         :meth:`TrackingData.set_observation_weights`) are replaced. For angular position observations, each observation must have
+         a weight for both right ascension and declination, or for neither of the two.
 
          Parameters
          ----------
@@ -298,10 +443,11 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
                   &tdat::TrackingDataWeightSettings::setNamedWeights,
                   py::arg( "method" ),
                   R"doc(
-         Set weights computed with a named method, used for all observations if no explicit weights are set (see
-         :meth:`set_observation_weight_settings`); angular position observations only.
+         Set weights computed with a named method, for all observations without explicit weights (angular position
+         observations only).
 
-         The weights are computed when converting to an observation dataset.
+         The weights are computed when converting to an observation dataset. If no explicit weights are set (see
+         :meth:`set_observation_weight_settings`), the named method is used for all observations.
 
          Parameters
          ----------
@@ -316,10 +462,12 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
                   &tdat::TrackingDataWeightSettings::setBlockDeweighting,
                   py::arg( "block_definition" ),
                   py::arg( "rule" ),
+                  py::arg( "observation_indices" ) = std::vector< unsigned int >( ),
                   R"doc(
-         Set a reduction of the weights of all observations that belong to the same block (e.g. the same local night).
+         Set a reduction of the weights of the observations that belong to the same block (e.g. the same local night).
 
-         The reduction is applied to the explicit or named weights when converting to an observation dataset.
+         The reduction is applied when converting to an observation dataset, to the explicit and named weights, before the
+         contribution of the timing uncertainties is added (see :meth:`set_time_uncertainties`).
 
          Parameters
          ----------
@@ -327,10 +475,47 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
              Definition of the blocks of observations.
          rule : BlockDeweightingRule
              Rule to reduce the weights of the observations in a block.
+         observation_indices : list[int], default []
+             Indices of the observations of which the weights are reduced (all observations if empty). The number of
+             observations in a block includes all observations.
 
          Returns
          -------
          None
+      )doc" )
+            .def( "set_time_uncertainties",
+                  &tdat::TrackingDataWeightSettings::setTimeUncertainties,
+                  py::arg( "time_uncertainties" ),
+                  R"doc(
+         Set the uncertainties of the observation epochs, one value per observation (currently for angular position observations only, other observables raise an error when
+         converting to an observation dataset).
+
+         When the tracking data is converted to an observation dataset, the contribution of the epoch uncertainty
+         :math:`\sigma_{T}` is added to the covariance :math:`\mathbf{C}_{P}` of each observation (the inverse of its
+         explicit and named weights, which must be defined), following :cite:p:`farnocchia2022`:
+
+         .. math::
+            \mathbf{C}=\mathbf{C}_{P}+\sigma_{T}^{2}\begin{pmatrix}\dot{\alpha}^{2} & \dot{\alpha}\dot{\delta}\\ \dot{\alpha}\dot{\delta} & \dot{\delta}^{2}\end{pmatrix}
+
+         where :math:`\dot{\alpha}` and :math:`\dot{\delta}` are the rates of right ascension and declination (w.r.t.
+         J2000), computed from the states of the observer and observed body in the environment. The inverse of
+         :math:`\mathbf{C}` is used as the (non-diagonal) weight block of each observation. For set-level weights, which
+         correlate different observations, these contributions are added to the covariance of the full set.
+
+         Parameters
+         ----------
+         time_uncertainties : list[float]
+             (1-sigma) uncertainties of the observation epochs, in seconds, one per observation.
+      )doc" )
+            .def_property_readonly( "time_uncertainties",
+                                    &tdat::TrackingDataWeightSettings::getTimeUncertainties,
+                                    R"doc(
+         **read-only**
+
+         (1-sigma) uncertainties of the observation epochs (in seconds), one per observation (empty if not set), see
+         :meth:`set_time_uncertainties`.
+
+         :type: list[float]
       )doc" );
 
     py::class_< tdat::TrackingDataCorrectionSettings< STATE_SCALAR_TYPE >,
@@ -342,7 +527,8 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
 
          The corrections are applied when the tracking data is converted to an observation dataset with
          ``apply_corrections=True``: the corrections given per observation (see
-         :meth:`TrackingData.set_observation_corrections`) and the corrections computed from models of the environment (see
+         :meth:`TrackingData.set_observation_corrections`), the corrections from the biases of the observation epochs (see
+         :meth:`set_time_biases`) and the corrections computed from models of the environment (see
          :meth:`set_observation_correction_settings`).
       )doc" )
             .def( "set_observation_correction_settings",
@@ -371,6 +557,34 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
          Settings defining the corrections to the angular position observations (``None`` if not set).
 
          :type: AngularObservationCorrectionSettings
+      )doc" )
+            .def( "set_time_biases",
+                  &tdat::TrackingDataCorrectionSettings< STATE_SCALAR_TYPE >::setTimeBiases,
+                  py::arg( "time_biases" ),
+                  R"doc(
+         Set the biases of the observation epochs, one value per observation (currently for angular position observations only, other observables raise an error when
+         converting to an observation dataset).
+
+         An observation with epoch :math:`t` and time bias :math:`c` is taken to be the observable at :math:`t+c`. When
+         the tracking data is converted to an observation
+         dataset with ``apply_corrections=True``, each observation is corrected to epoch :math:`t` as
+         :math:`(\alpha,\delta)\rightarrow(\alpha-c\dot{\alpha},\delta-c\dot{\delta})`, with the rates computed as for
+         :meth:`set_time_uncertainties`.
+
+         Parameters
+         ----------
+         time_biases : list[float]
+             Biases of the observation epochs, in seconds, one per observation.
+      )doc" )
+            .def_property_readonly( "time_biases",
+                                    &tdat::TrackingDataCorrectionSettings< STATE_SCALAR_TYPE >::getTimeBiases,
+                                    R"doc(
+         **read-only**
+
+         Biases of the observation epochs (in seconds), one per observation (empty if not set), see
+         :meth:`set_time_biases`.
+
+         :type: list[float]
       )doc" );
 
     py::class_< tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >, std::shared_ptr< tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE > > >(
@@ -598,6 +812,15 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
          ``apply_corrections=True``.
 
          :type: TrackingDataCorrectionSettings
+      )doc" )
+            .def_property( "ades_uncertainty_settings",
+                           &tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >::getAdesUncertaintySettings,
+                           &tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >::setAdesUncertaintySettings,
+                           R"doc(
+         Settings with which :func:`~tudatpy.data_input.tracking_data.ades.read_ades_data` used the uncertainties in the ADES
+         file (``None`` if these are not optical data read from an ADES file). Set by the reader.
+
+         :type: AdesUncertaintySettings | None
       )doc" )
             .def(
                     "set_observation_weights",
