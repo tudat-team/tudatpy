@@ -40,8 +40,11 @@ namespace observation_models
  * integration interval. The second partial is multiplied by +1, hence here corresponds to the end of the
  * integration interval.
  *
- * @param bodies System of bodies
- * @param linkEnds Map of the linkEnds defining the observation model
+ * @param receivedFrequencyFunction Function returning the frequency received at the receiver (transmitted frequency
+ *      multiplied by the turnaround ratios), as a function of the frequency bands and the transmission time in UTC.
+ * @param subtractDopplerSignature Boolean indicating whether the Doppler signature is subtracted from the reference
+ *      frequency in the observable (determines the sign of the scaling factor).
+ * @param timeScaleConverter Object converting the transmission time (TDB) to UTC, at which the frequency is evaluated.
  * @param referenceLinkEnd Link end at which given time is valid, i.e. link end for which associated time
  *      is kept constant (to input value)
  * @param linkEndStates List of states at each link end during observation.

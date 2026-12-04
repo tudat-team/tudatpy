@@ -245,6 +245,16 @@ BOOST_AUTO_TEST_CASE( testDopplerPartialScalingFactorFrequencyEpoch )
         BOOST_CHECK( std::fabs( lookupTimes.at( 0 ) - linkEndTimes.at( 0 ) ) > 60.0 );
         BOOST_CHECK( std::fabs( lookupTimes.at( 1 ) - linkEndTimes.at( 4 ) ) > 60.0 );
     }
+
+    // Doppler measured frequency: frequency evaluated at transmission time
+    {
+        lookupTimes.clear( );
+        getMeasuredFrequencyDopplerScalingFactor(
+                frequencyFunction, timeScaleConverter, receiver, linkEndStates, linkEndTimes, ancillarySettings );
+
+        BOOST_CHECK_EQUAL( lookupTimes.size( ), 1u );
+        BOOST_CHECK_SMALL( lookupTimes.at( 0 ) - convertTdbToUtc( linkEndTimes.at( 0 ) ), epochTolerance );
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END( )
