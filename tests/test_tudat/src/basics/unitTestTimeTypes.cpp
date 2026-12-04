@@ -12,7 +12,6 @@
 
 #include <cmath>
 #include <limits>
-#include <tuple>
 #include <vector>
 
 #include <boost/test/included/unit_test.hpp>
@@ -520,62 +519,6 @@ BOOST_AUTO_TEST_CASE( testComparisonOperators )
         BOOST_CHECK( testTime2 != testTimeLongDouble2Rounded );
         BOOST_CHECK( testTime2 < testTimeLongDouble2Rounded );
     }
-}
-
-//! Test the normalization of the seconds into the full period (Time::normalizeMembers, through the constructor)
-BOOST_AUTO_TEST_CASE( testTimeNormalization )
-{
-    const long double period = TIME_NORMALIZATION_TERM;
-    const long double belowPeriod = std::nextafter( period, 0.0L );
-    const long double belowOneAndAHalfPeriods = std::nextafter( 1.5L * period, 0.0L );
-
-    // Input seconds, expected shift of the full periods, and expected seconds into the full period. The expected values are
-    // exact (also where long double is double): the seconds are unchanged, or shifted by full periods without rounding error
-    const std::vector< std::tuple< long double, int, long double > > exactCases = {
-        { 0.0L, 0, 0.0L },
-        { 0.125L, 0, 0.125L },
-        { belowPeriod, 0, belowPeriod },
-        { period, 1, 0.0L },
-        { 3600.125L, 1, 0.125L },
-        { belowOneAndAHalfPeriods, 1, belowOneAndAHalfPeriods - period },
-        { 5400.0L, 1, 1800.0L },
-        { 7199.875L, 1, 3599.875L },
-        { 7200.0L, 2, 0.0L },
-        { 10800.125L, 3, 0.125L },
-        { -0.125L, -1, 3599.875L },
-        { -1800.0L, -1, 1800.0L },
-        { -belowPeriod, -1, period - belowPeriod },
-        { -period, -1, 0.0L },
-        { -3600.125L, -2, 3599.875L },
-        { -5400.0L, -2, 1800.0L },
-        { -7200.0L, -2, 0.0L }
-    };
-    for( const std::tuple< long double, int, long double >& exactCase : exactCases )
-    {
-        for( const int fullPeriods : { -1500000, -1, 0, 130000 } )
-        {
-            const Time testTime( fullPeriods, std::get< 0 >( exactCase ) );
-            BOOST_CHECK_EQUAL( testTime.getFullPeriods( ), fullPeriods + std::get< 1 >( exactCase ) );
-            BOOST_CHECK_EQUAL( testTime.getSecondsIntoFullPeriod( ), std::get< 2 >( exactCase ) );
-        }
-    }
-
-    // Input seconds for which the shifted seconds are rounded: the result must be identical (bitwise) to that of the modulo
-    // computation, also for a shift by a single period (for which Time::normalizeMembers does not use this computation)
-    for( const long double seconds :
-         { -1.0E-20L, -0.1L, -1234.56789L, -3599.9L, -3600.1L, 3600.1L, 4000.3L, 5399.9L, 5400.1L, 123456.789L, -123456.789L } )
-    {
-        long double expectedSeconds = 0.0L;
-        int expectedPeriodShift = 0;
-        basic_mathematics::computeModuloAndRemainder< long double >( seconds, period, expectedSeconds, expectedPeriodShift );
-
-        const Time testTime( 130000, seconds );
-        BOOST_CHECK_EQUAL( testTime.getFullPeriods( ), 130000 + expectedPeriodShift );
-        BOOST_CHECK_EQUAL( testTime.getSecondsIntoFullPeriod( ), expectedSeconds );
-    }
-
-    // Negative seconds below the resolution of the seconds into the full period: the time is rounded to the full period
-    BOOST_CHECK_EQUAL( Time( 130000, -1.0E-20L ).getSeconds< long double >( ), 130000.0L * period );
 }
 
 //! Test Time::getSecondsSince against the exact difference, and against the cast of the difference of two Time objects

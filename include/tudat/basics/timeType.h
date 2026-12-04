@@ -1066,23 +1066,8 @@ protected:
     {
         if( secondsIntoFullPeriod_ < 0.0L || secondsIntoFullPeriod_ >= TIME_NORMALIZATION_TERM )
         {
-            // A shift by one period is the most common case (e.g. after adding or subtracting two Time objects). In these two
-            // ranges, computeModuloAndRemainder yields exactly this shift, so the (slow) long double division is skipped
-            if( secondsIntoFullPeriod_ < 0.0L && secondsIntoFullPeriod_ >= -TIME_NORMALIZATION_TERM )
-            {
-                daysToAdd = -1;
-                secondsIntoFullPeriod_ += TIME_NORMALIZATION_TERM;
-            }
-            else if( secondsIntoFullPeriod_ >= TIME_NORMALIZATION_TERM && secondsIntoFullPeriod_ < 1.5L * TIME_NORMALIZATION_TERM )
-            {
-                daysToAdd = 1;
-                secondsIntoFullPeriod_ -= TIME_NORMALIZATION_TERM;
-            }
-            else
-            {
-                basic_mathematics::computeModuloAndRemainder< long double >(
-                        secondsIntoFullPeriod_, TIME_NORMALIZATION_TERM, secondsIntoFullPeriod_, daysToAdd );
-            }
+            basic_mathematics::computeModuloAndRemainder< long double >(
+                    secondsIntoFullPeriod_, TIME_NORMALIZATION_TERM, secondsIntoFullPeriod_, daysToAdd );
             fullPeriods_ += daysToAdd;
         }
     }
