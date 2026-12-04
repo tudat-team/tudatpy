@@ -11,9 +11,8 @@
 #ifndef TUDAT_SUM_LMK_TEST_HELPERS_H
 #define TUDAT_SUM_LMK_TEST_HELPERS_H
 
-#include "tudat/astro/ephemerides/constantEphemeris.h"
-#include "tudat/astro/ephemerides/constantRotationalEphemeris.h"
 #include "tudat/io/readSumLmkFiles.h"
+#include "tudat/simulation/environment_setup/createBodies.h"
 #include "tudat/simulation/estimation_setup/createObservationCollection.h"
 #include "tudat/simulation/estimation_setup/createInverseAprioriCovariance.h"
 #include "tudat/simulation/estimation_setup/estimatableParameterSettings.h"
@@ -36,24 +35,26 @@ struct LoadedPixelTestData {
             inverseAprioriCovarianceDiagonalEntries_;
 };
 
-//! Target at the origin and spacecraft on its -Z axis, both with identity rotation.
-inline simulation_setup::SystemOfBodies createSyntheticSumLmkBodies( const double spacecraftZ = -10000.0 )
+//! Target at the origin and spacecraft on its -Z axis, with constant rotations: the given one for the target, identity for the
+//! spacecraft.
+inline simulation_setup::SystemOfBodies createSyntheticSumLmkBodies(
+        const double spacecraftZ = -10000.0,
+        const Eigen::Quaterniond& targetOrientation = Eigen::Quaterniond::Identity( ) )
 {
-    simulation_setup::SystemOfBodies bodies( "SSB", "J2000" );
-    bodies.createEmptyBody< double, double >( "Target", false );
-    bodies.createEmptyBody< double, double >( "Spacecraft", false );
-    bodies.at( "Target" )->setEphemeris( std::make_shared< ephemerides::ConstantEphemeris >( Eigen::Vector6d::Zero( ), "SSB", "J2000" ) );
     Eigen::Vector6d spacecraftState = Eigen::Vector6d::Zero( );
     spacecraftState( 2 ) = spacecraftZ;
-    bodies.at( "Spacecraft" )->setEphemeris( std::make_shared< ephemerides::ConstantEphemeris >( spacecraftState, "SSB", "J2000" ) );
-    bodies.at( "Target" )
-            ->setRotationalEphemeris( std::make_shared< ephemerides::ConstantRotationalEphemeris >(
-                    Eigen::Quaterniond( Eigen::Matrix3d::Identity( ) ), "J2000", "Target_Fixed" ) );
-    bodies.at( "Spacecraft" )
-            ->setRotationalEphemeris( std::make_shared< ephemerides::ConstantRotationalEphemeris >(
-                    Eigen::Quaterniond( Eigen::Matrix3d::Identity( ) ), "J2000", "Spacecraft_Fixed" ) );
-    bodies.processBodyFrameDefinitions< double, double >( );
-    return bodies;
+
+    simulation_setup::BodyListSettings bodySettings( "SSB", "J2000" );
+    bodySettings.addSettings( "Target" );
+    bodySettings.at( "Target" )->ephemerisSettings =
+            simulation_setup::constantEphemerisSettings( Eigen::Vector6d::Zero( ), "SSB", "J2000" );
+    bodySettings.at( "Target" )->rotationModelSettings =
+            simulation_setup::constantRotationModelSettings( "J2000", "Target_Fixed", targetOrientation );
+    bodySettings.addSettings( "Spacecraft" );
+    bodySettings.at( "Spacecraft" )->ephemerisSettings = simulation_setup::constantEphemerisSettings( spacecraftState, "SSB", "J2000" );
+    bodySettings.at( "Spacecraft" )->rotationModelSettings =
+            simulation_setup::constantRotationModelSettings( "J2000", "Spacecraft_Fixed", Eigen::Quaterniond::Identity( ) );
+    return simulation_setup::createSystemOfBodies( bodySettings );
 }
 
 //! Minimal SUM image for the bodies of createSyntheticSumLmkBodies: identity camera axes (+Z boresight towards the target),

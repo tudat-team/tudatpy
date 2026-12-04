@@ -30,7 +30,6 @@
 #include "tudat/astro/basic_astro/unitConversions.h"
 #include "tudat/astro/ephemerides/constantEphemeris.h"
 #include "tudat/astro/ephemerides/constantRotationalEphemeris.h"
-#include "tudat/astro/ephemerides/multiArcEphemeris.h"
 #include "tudat/astro/ephemerides/simpleRotationalEphemeris.h"
 #include "tudat/astro/ephemerides/tabulatedEphemeris.h"
 #include "tudat/astro/ephemerides/tabulatedRotationalEphemeris.h"
@@ -419,8 +418,8 @@ RealRosettaScenario buildRealRosettaScenario( )
     return scenario;
 }
 
-//! Observation-only scenario for landmark estimation: the spacecraft follows a known Keplerian arc (tabulated, not
-//! propagated) while the target rotates. The changing viewing geometry makes all three landmark coordinates observable.
+//! Scenario for landmark estimation: the spacecraft orbits the target on a Keplerian orbit while the target rotates. The changing
+//! viewing geometry makes all three landmark coordinates observable.
 struct LandmarkObservationScenario {
     SystemOfBodies bodies_;
     std::map< std::string, input_output::sum_lmk::LmkLandmarkData > landmarks_;
@@ -429,24 +428,9 @@ struct LandmarkObservationScenario {
     std::vector< double > epochs_;
 };
 
-LandmarkObservationScenario buildLandmarkObservationScenario( const int numberOfImages,
-                                                              const double landmarkSigma = std::numeric_limits< double >::quiet_NaN( ) )
+//! Keplerian elements of the spacecraft orbit about the target, at the first image of a landmark scenario.
+Eigen::Vector6d landmarkOrbitKeplerianElements( )
 {
-    const int epochSpacingSeconds = 500;
-    LandmarkObservationScenario scenario;
-
-    SystemOfBodies bodies( "SSB", "J2000" );
-    bodies.createEmptyBody< double, double >( "Target", false );
-    bodies.createEmptyBody< double, double >( "Spacecraft", false );
-    bodies.at( "Target" )->setEphemeris( std::make_shared< ConstantEphemeris >( Eigen::Vector6d::Zero( ), "SSB", "J2000" ) );
-    bodies.at( "Target" )->setGravityFieldModel( std::make_shared< gravitation::GravityFieldModel >( targetGravitationalParameter ) );
-    bodies.at( "Target" )
-            ->setRotationalEphemeris( std::make_shared< SimpleRotationalEphemeris >(
-                    0.3, 1.1, 0.2, 2.0 * mathematical_constants::PI / 12000.0, 0.0, "J2000", "Target_Fixed" ) );
-    bodies.at( "Spacecraft" )
-            ->setRotationalEphemeris( std::make_shared< ConstantRotationalEphemeris >(
-                    Eigen::Quaterniond( Eigen::Matrix3d::Identity( ) ), "J2000", "Spacecraft_Fixed" ) );
-
     Eigen::Vector6d keplerianElements = Eigen::Vector6d::Zero( );
     keplerianElements( semiMajorAxisIndex ) = 1.0E4;
     keplerianElements( eccentricityIndex ) = 0.05;
@@ -454,64 +438,90 @@ LandmarkObservationScenario buildLandmarkObservationScenario( const int numberOf
     keplerianElements( argumentOfPeriapsisIndex ) = unit_conversions::convertDegreesToRadians( 40.0 );
     keplerianElements( longitudeOfAscendingNodeIndex ) = unit_conversions::convertDegreesToRadians( 25.0 );
     keplerianElements( trueAnomalyIndex ) = unit_conversions::convertDegreesToRadians( 10.0 );
+    return keplerianElements;
+}
 
-    // Image epochs first: the Keplerian arc is defined relative to the first of them.
-    for( int imageIndex = 0; imageIndex < numberOfImages; ++imageIndex )
+//! Cartesian state on the orbit of landmarkOrbitKeplerianElements, a given time after the first image.
+Eigen::Vector6d landmarkOrbitState( const double timeSinceFirstImage )
+{
+    return convertKeplerianToCartesianElements(
+            propagateKeplerOrbit< double >( landmarkOrbitKeplerianElements( ), timeSinceFirstImage, targetGravitationalParameter ),
+            targetGravitationalParameter );
+}
+
+//! Images are epochSpacingSeconds apart within an arc, and the arcs start arcSpacingSeconds apart. With one arc, the spacecraft
+//! follows the Keplerian orbit (observation-only estimation). With more arcs, it gets an empty multi-arc ephemeris, to be set by
+//! the propagation.
+LandmarkObservationScenario buildLandmarkObservationScenario( const int numberOfImagesPerArc,
+                                                              const double landmarkSigma = std::numeric_limits< double >::quiet_NaN( ),
+                                                              const int numberOfArcs = 1,
+                                                              const int epochSpacingSeconds = 500,
+                                                              const int arcSpacingSeconds = 0 )
+{
+    LandmarkObservationScenario scenario;
+
+    // Image epochs first: the Keplerian orbit is defined relative to the first of them.
+    std::vector< std::string > utcEpochStrings;
+    for( int arcIndex = 0; arcIndex < numberOfArcs; ++arcIndex )
     {
-        input_output::sum_lmk::SumImageData epochOnlyImage;
-        epochOnlyImage.utcEpochString_ = makeUtcString( imageIndex * epochSpacingSeconds );
-        scenario.epochs_.push_back( sumImageTdbTimeForTest( epochOnlyImage ) );
+        for( int imageIndex = 0; imageIndex < numberOfImagesPerArc; ++imageIndex )
+        {
+            input_output::sum_lmk::SumImageData epochOnlyImage;
+            epochOnlyImage.utcEpochString_ = makeUtcString( arcIndex * arcSpacingSeconds + imageIndex * epochSpacingSeconds );
+            utcEpochStrings.push_back( epochOnlyImage.utcEpochString_ );
+            scenario.epochs_.push_back( sumImageTdbTimeForTest( epochOnlyImage ) );
+        }
     }
 
-    // The same tabulated ephemeris is used to simulate and to estimate, so interpolation errors cancel.
-    const double sampleStep = 5.0;
-    const double firstEpoch = scenario.epochs_.front( );
-    const double lastEpoch = scenario.epochs_.back( );
-    std::map< double, Eigen::Vector6d > spacecraftStates;
-    for( double epoch = firstEpoch - 100.0; epoch <= lastEpoch + 100.0 + 0.5 * sampleStep; epoch += sampleStep )
+    BodyListSettings bodySettings( "SSB", "J2000" );
+    bodySettings.addSettings( "Target" );
+    bodySettings.at( "Target" )->ephemerisSettings = constantEphemerisSettings( Eigen::Vector6d::Zero( ), "SSB", "J2000" );
+    bodySettings.at( "Target" )->gravityFieldSettings = centralGravitySettings( targetGravitationalParameter );
+    bodySettings.at( "Target" )->rotationModelSettings =
+            simpleRotationModelSettings( "J2000",
+                                         "Target_Fixed",
+                                         reference_frames::getInertialToPlanetocentricFrameTransformationQuaternion( 1.1, 0.3, 0.2 ),
+                                         0.0,
+                                         2.0 * mathematical_constants::PI / 12000.0 );
+    bodySettings.addSettings( "Spacecraft" );
+    bodySettings.at( "Spacecraft" )->rotationModelSettings =
+            constantRotationModelSettings( "J2000", "Spacecraft_Fixed", Eigen::Quaterniond::Identity( ) );
+    if( numberOfArcs == 1 )
     {
-        const Eigen::Vector6d keplerianAtEpoch =
-                propagateKeplerOrbit< double >( keplerianElements, epoch - firstEpoch, targetGravitationalParameter );
-        spacecraftStates[ epoch ] = convertKeplerianToCartesianElements( keplerianAtEpoch, targetGravitationalParameter );
+        bodySettings.at( "Spacecraft" )->ephemerisSettings = keplerEphemerisSettings(
+                landmarkOrbitKeplerianElements( ), scenario.epochs_.front( ), targetGravitationalParameter, "Target", "J2000" );
     }
-    bodies.at( "Spacecraft" )
-            ->setEphemeris( std::make_shared< TabulatedCartesianEphemeris<> >(
-                    std::make_shared< interpolators::CubicSplineInterpolator< double, Eigen::Vector6d > >( spacecraftStates ),
-                    "SSB",
-                    "J2000" ) );
-    bodies.processBodyFrameDefinitions< double, double >( );
+    scenario.bodies_ = createSystemOfBodies( bodySettings );
+    if( numberOfArcs > 1 )
+    {
+        addEmptyTabulatedEphemeris< double, double >( scenario.bodies_, "Spacecraft", "Target", true );
+        scenario.bodies_.processBodyFrameDefinitions( );
+    }
 
     scenario.landmarks_ = makeOrbitLandmarks( landmarkSigma );
-    std::vector< std::string > landmarkIds;
-    for( const auto& entry : scenario.landmarks_ )
-    {
-        landmarkIds.push_back( entry.first );
-    }
-
     std::vector< input_output::sum_lmk::SumImageData > images;
-    for( int imageIndex = 0; imageIndex < numberOfImages; ++imageIndex )
+    for( unsigned int imageIndex = 0; imageIndex < scenario.epochs_.size( ); ++imageIndex )
     {
         const double epoch = scenario.epochs_.at( imageIndex );
 
         input_output::sum_lmk::SumImageData image;
         image.imageId_ = "LIMG" + std::to_string( imageIndex );
-        image.utcEpochString_ = makeUtcString( imageIndex * epochSpacingSeconds );
+        image.utcEpochString_ = utcEpochStrings.at( imageIndex );
         image.imageSize_ = Eigen::Vector2i( 1024, 1024 );
         image.focalLengthMm_ = 100.0;
         image.opticalCenter_ = Eigen::Vector2d( 512.0, 512.0 );
         image.kMatrix_ << 10.0, 0.0, 0.0, 0.0, 10.0, 0.0;
 
-        const Eigen::Vector3d inertialPosition =
-                bodies.at( "Spacecraft" )->getStateInBaseFrameFromEphemeris< double, double >( epoch ).head( 3 );
         const Eigen::Vector3d spacecraftBodyFixedPosition =
-                bodies.at( "Target" )->getRotationalEphemeris( )->getRotationToTargetFrame( epoch ).toRotationMatrix( ) * inertialPosition;
+                scenario.bodies_.at( "Target" )->getRotationalEphemeris( )->getRotationToTargetFrame( epoch ).toRotationMatrix( ) *
+                landmarkOrbitState( epoch - scenario.epochs_.front( ) ).head( 3 );
         image.spacecraftObjectVector_ = -spacecraftBodyFixedPosition;
         image.cameraAxes_ = boresightCameraAxes( spacecraftBodyFixedPosition );
 
-        for( const std::string& landmarkId : landmarkIds )
+        for( const auto& landmark : scenario.landmarks_ )
         {
             input_output::sum_lmk::SumLandmarkObservation observation;
-            observation.landmarkId_ = landmarkId;
+            observation.landmarkId_ = landmark.first;
             observation.pixelCoordinates_ = Eigen::Vector2d::Zero( );  // overwritten by simulation
             image.landmarkObservations_.push_back( observation );
         }
@@ -519,8 +529,7 @@ LandmarkObservationScenario buildLandmarkObservationScenario( const int numberOf
         scenario.imageIds_.push_back( image.imageId_ );
     }
 
-    scenario.conversionResult_ = loadPixelTestData( images, scenario.landmarks_, bodies );
-    scenario.bodies_ = bodies;
+    scenario.conversionResult_ = loadPixelTestData( images, scenario.landmarks_, scenario.bodies_ );
     return scenario;
 }
 
@@ -916,73 +925,14 @@ BOOST_AUTO_TEST_CASE( testLandmarkAcrossMultipleArcs )
 {
     spice_interface::loadStandardSpiceKernels( );
 
-    const int numberOfImagesPerArc = 6;
-    const int epochSpacingSeconds = 250;
-    const int arcGapSeconds = 3000;
-
-    SystemOfBodies bodies( "SSB", "J2000" );
-    bodies.createEmptyBody< double, double >( "Target", false );
-    bodies.createEmptyBody< double, double >( "Spacecraft", false );
-    bodies.at( "Target" )->setEphemeris( std::make_shared< ConstantEphemeris >( Eigen::Vector6d::Zero( ), "SSB", "J2000" ) );
-    bodies.at( "Target" )->setGravityFieldModel( std::make_shared< gravitation::GravityFieldModel >( targetGravitationalParameter ) );
-    bodies.at( "Target" )
-            ->setRotationalEphemeris( std::make_shared< SimpleRotationalEphemeris >(
-                    0.3, 1.1, 0.2, 2.0 * mathematical_constants::PI / 12000.0, 0.0, "J2000", "Target_Fixed" ) );
-    bodies.at( "Spacecraft" )
-            ->setRotationalEphemeris( std::make_shared< ConstantRotationalEphemeris >(
-                    Eigen::Quaterniond( Eigen::Matrix3d::Identity( ) ), "J2000", "Spacecraft_Fixed" ) );
-    bodies.at( "Spacecraft" )
-            ->setEphemeris(
-                    std::make_shared< MultiArcEphemeris >( std::map< double, std::shared_ptr< Ephemeris > >( ), "Target", "J2000" ) );
-    bodies.processBodyFrameDefinitions< double, double >( );
-
-    Eigen::Vector6d keplerianElements = Eigen::Vector6d::Zero( );
-    keplerianElements( semiMajorAxisIndex ) = 1.0E4;
-    keplerianElements( eccentricityIndex ) = 0.05;
-    keplerianElements( inclinationIndex ) = unit_conversions::convertDegreesToRadians( 30.0 );
-    keplerianElements( argumentOfPeriapsisIndex ) = unit_conversions::convertDegreesToRadians( 40.0 );
-    keplerianElements( longitudeOfAscendingNodeIndex ) = unit_conversions::convertDegreesToRadians( 25.0 );
-    keplerianElements( trueAnomalyIndex ) = unit_conversions::convertDegreesToRadians( 10.0 );
-    auto stateAtTime = [ & ]( const double timeSinceStart ) {
-        return convertKeplerianToCartesianElements(
-                propagateKeplerOrbit< double >( keplerianElements, timeSinceStart, targetGravitationalParameter ),
-                targetGravitationalParameter );
-    };
-
-    const std::map< std::string, input_output::sum_lmk::LmkLandmarkData > landmarks = makeOrbitLandmarks( );
-
     // Two groups of images on one continuous orbit, separated by a gap.
-    std::vector< input_output::sum_lmk::SumImageData > images;
-    std::vector< double > epochs;
-    for( int arcIndex = 0; arcIndex < 2; ++arcIndex )
-    {
-        for( int imageIndex = 0; imageIndex < numberOfImagesPerArc; ++imageIndex )
-        {
-            input_output::sum_lmk::SumImageData image;
-            image.imageId_ = "MARC" + std::to_string( arcIndex ) + "IMG" + std::to_string( imageIndex );
-            image.utcEpochString_ = makeUtcString( arcIndex * arcGapSeconds + imageIndex * epochSpacingSeconds );
-            image.imageSize_ = Eigen::Vector2i( 1024, 1024 );
-            image.focalLengthMm_ = 100.0;
-            image.opticalCenter_ = Eigen::Vector2d( 512.0, 512.0 );
-            image.kMatrix_ << 10.0, 0.0, 0.0, 0.0, 10.0, 0.0;
-
-            const double epoch = sumImageTdbTimeForTest( image );
-            epochs.push_back( epoch );
-            const Eigen::Vector3d spacecraftBodyFixedPosition =
-                    bodies.at( "Target" )->getRotationalEphemeris( )->getRotationToTargetFrame( epoch ).toRotationMatrix( ) *
-                    stateAtTime( epoch - epochs.front( ) ).head( 3 );
-            image.spacecraftObjectVector_ = -spacecraftBodyFixedPosition;
-            image.cameraAxes_ = boresightCameraAxes( spacecraftBodyFixedPosition );
-            for( const auto& landmark : landmarks )
-            {
-                input_output::sum_lmk::SumLandmarkObservation observation;
-                observation.landmarkId_ = landmark.first;
-                image.landmarkObservations_.push_back( observation );
-            }
-            images.push_back( image );
-        }
-    }
-    LoadedPixelTestData loaded = loadPixelTestData( images, landmarks, bodies );
+    const int numberOfImagesPerArc = 6;
+    LandmarkObservationScenario scenario =
+            buildLandmarkObservationScenario( numberOfImagesPerArc, std::numeric_limits< double >::quiet_NaN( ), 2, 250, 3000 );
+    SystemOfBodies& bodies = scenario.bodies_;
+    const std::vector< double >& epochs = scenario.epochs_;
+    const std::map< std::string, input_output::sum_lmk::LmkLandmarkData >& landmarks = scenario.landmarks_;
+    const LoadedPixelTestData& loaded = scenario.conversionResult_;
 
     SelectedAccelerationMap accelerationSettingsMap;
     accelerationSettingsMap[ "Spacecraft" ][ "Target" ].push_back( std::make_shared< AccelerationSettings >( point_mass_gravity ) );
@@ -999,7 +949,7 @@ BOOST_AUTO_TEST_CASE( testLandmarkAcrossMultipleArcs )
         const double arcFirstEpoch = epochs.at( arcIndex * numberOfImagesPerArc );
         const double arcLastEpoch = epochs.at( ( arcIndex + 1 ) * numberOfImagesPerArc - 1 );
         arcStartTimes.push_back( arcFirstEpoch - 10.0 );
-        arcInitialStates.segment( 6 * arcIndex, 6 ) = stateAtTime( arcFirstEpoch - epochs.front( ) );
+        arcInitialStates.segment( 6 * arcIndex, 6 ) = landmarkOrbitState( arcFirstEpoch - epochs.front( ) );
         arcPropagatorSettingsList.push_back( translationalStatePropagatorSettings< double, double >(
                 centralBodies,
                 accelerationModelMap,

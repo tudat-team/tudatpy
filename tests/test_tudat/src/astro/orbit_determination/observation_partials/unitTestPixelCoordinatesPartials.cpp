@@ -307,13 +307,9 @@ BOOST_AUTO_TEST_CASE( testLandmarkPositionPartial )
 {
     spice_interface::loadStandardSpiceKernels( );
 
-    SystemOfBodies bodies = createSyntheticSumLmkBodies( );
-
     // Non-identity target orientation, so that a missing body-fixed to inertial rotation would be caught.
-    const Eigen::Quaterniond targetOrientation(
-            Eigen::AngleAxisd( 0.7, ( Eigen::Vector3d( ) << 0.3, -0.5, 0.81 ).finished( ).normalized( ) ) );
-    bodies.at( "Target" )
-            ->setRotationalEphemeris( std::make_shared< ConstantRotationalEphemeris >( targetOrientation, "J2000", "Target_Fixed" ) );
+    SystemOfBodies bodies = createSyntheticSumLmkBodies(
+            -10000.0, Eigen::Quaterniond( Eigen::AngleAxisd( 0.7, ( Eigen::Vector3d( ) << 0.3, -0.5, 0.81 ).finished( ).normalized( ) ) ) );
 
     // Landmarks off the camera boresight, so that every body-fixed component moves the pixel.
     const Eigen::Vector3d nominalLandmarkPosition = ( Eigen::Vector3d( ) << 400.0, -250.0, 100.0 ).finished( );

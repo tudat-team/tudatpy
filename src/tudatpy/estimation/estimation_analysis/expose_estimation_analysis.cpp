@@ -284,6 +284,7 @@ void expose_estimation_analysis( py::module& m )
            py::arg( "supplementary_data" ),
            py::arg( "parameter_set" ),
            py::arg( "consider_covariance" ) = Eigen::MatrixXd::Zero( 0, 0 ),
+           py::arg( "require_uncertainty_for_all_reference_points" ) = true,
            R"doc(
 
  Function to create the consider covariance for reference points (e.g. landmarks) that are held fixed.
@@ -293,8 +294,9 @@ void expose_estimation_analysis( py::module& m )
  :func:`~tudatpy.dynamics.parameters_setup.create_parameter_set`) and pass the result as the consider covariance of
  the estimation or covariance analysis input.
 
- Each ``ground_station_position`` consider parameter gets its position variance (for SUM/LMK data, ``SIGMA_LMK``
- squared) on the diagonal. Other consider parameters keep their values from ``consider_covariance``.
+ Each ``ground_station_position`` consider parameter with a position uncertainty in ``supplementary_data`` gets its
+ position variance (for SUM/LMK data, ``SIGMA_LMK`` squared) on the diagonal. Other consider parameters keep their
+ values from ``consider_covariance``.
 
  Parameters
  ----------
@@ -304,6 +306,12 @@ void expose_estimation_analysis( py::module& m )
      Parameter set that holds the consider parameters.
  consider_covariance : numpy.ndarray[numpy.float64[m, m]], default = empty
      Consider covariance to add to. If empty, the function starts from a zero matrix.
+ require_uncertainty_for_all_reference_points : bool, default = True
+     If True, a runtime error is raised when a ``ground_station_position`` consider parameter has no position
+     uncertainty in ``supplementary_data``. If False, such a parameter keeps its values from ``consider_covariance``;
+     if these are zero (for instance when ``consider_covariance`` is empty), it does not contribute to the consider
+     covariance. Set to False to combine, for instance, ground stations with variances in ``consider_covariance`` and
+     landmarks with SUM/LMK uncertainties.
 
  Returns
  -------
@@ -343,6 +351,8 @@ void expose_estimation_analysis( py::module& m )
 
  For each matched parameter block, the values from ``covariance_diagonal_entries_vector`` are written directly to
  the corresponding diagonal entries of the output matrix.
+ Consider parameters in ``parameter_set`` are skipped; to build a consider covariance, pass
+ ``parameter_set.consider_parameters`` as ``parameter_set``.
 
  Parameters
  ----------
@@ -351,7 +361,8 @@ void expose_estimation_analysis( py::module& m )
  covariance_diagonal_entries_per_parameter : list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
      List of ``(parameter_identifier, covariance_diagonal_entries_vector)`` entries.
  require_all_entries_to_match : bool, default = True
-     If True, each ``parameter_identifier`` must match at least one parameter block, otherwise a runtime error is raised.
+     If True, each ``parameter_identifier`` must match at least one estimated parameter block, otherwise a runtime
+     error is raised.
      If False, non-matching identifiers are ignored.
 
  Returns
@@ -377,8 +388,10 @@ void expose_estimation_analysis( py::module& m )
  This function is representation-agnostic and can be used for covariance matrices, inverse covariance matrices,
  consider covariance matrices, or any parameter-aligned diagonal matrix.
 
- If ``covariance_matrix`` is provided as a 0x0 matrix, a zero matrix with the correct parameter dimension
+ If ``covariance_matrix`` is provided as a 0x0 matrix, a zero matrix with the estimated parameter dimension
  is created before applying entries.
+ Consider parameters in ``parameter_set`` are skipped; to build a consider covariance, pass
+ ``parameter_set.consider_parameters`` as ``parameter_set``.
 
  The format and interpretation of ``covariance_diagonal_entries_per_parameter`` is identical to
  :func:`~tudatpy.estimation.estimation_analysis.create_covariance_from_diagonal_entries`.
@@ -392,7 +405,8 @@ void expose_estimation_analysis( py::module& m )
  covariance_diagonal_entries_per_parameter : list[tuple[tuple[EstimatableParameterTypes, tuple[str, str]], numpy.ndarray]]
      List of ``(parameter_identifier, covariance_diagonal_entries_vector)`` entries.
  require_all_entries_to_match : bool, default = True
-     If True, each ``parameter_identifier`` must match at least one parameter block, otherwise a runtime error is raised.
+     If True, each ``parameter_identifier`` must match at least one estimated parameter block, otherwise a runtime
+     error is raised.
      If False, non-matching identifiers are ignored.
 
  Returns

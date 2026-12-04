@@ -84,8 +84,8 @@ Eigen::VectorXd getCovarianceDiagonalValuesForParameter(
  * parameter block(s) in \p parameterSet and sets the corresponding diagonal terms in the
  * covariance-like matrix directly to the provided values.
  *
- * If \p covarianceMatrix is 0x0, a zero matrix with the full parameter-set size
- * is created first.
+ * If \p covarianceMatrix is 0x0, a zero matrix with the estimated parameter-set size
+ * is created first. Consider parameters in \p parameterSet are not in the matrix and are skipped.
  *
  * This function is representation-agnostic: it can be used to build a covariance matrix,
  * an inverse covariance matrix, or any diagonal matrix with parameter-aligned entries.
@@ -93,7 +93,7 @@ Eigen::VectorXd getCovarianceDiagonalValuesForParameter(
  * \param covarianceMatrix Existing covariance-like matrix (or 0x0 matrix).
  * \param parameterSet Estimatable-parameter set used for block index lookup.
  * \param covarianceDiagonalEntriesPerParameter Per-parameter diagonal-entry vectors.
- * \param requireAllEntriesToMatch If true, each provided parameter identifier must match at least one parameter block.
+ * \param requireAllEntriesToMatch If true, each provided parameter identifier must match at least one estimated parameter block.
  * \return Updated covariance-like matrix.
  */
 template< typename InitialStateParameterType = double >
@@ -118,12 +118,20 @@ Eigen::MatrixXd addCovarianceDiagonalEntries(
         const estimatable_parameters::EstimatebleParameterIdentifier& parameterIdentifier = aprioriEntry.first;
         const Eigen::VectorXd& covarianceDiagonalValues = aprioriEntry.second;
 
-        const std::vector< std::pair< int, int > > parameterIndices = parameterSet->getIndicesForParameterType( parameterIdentifier );
+        // Consider parameters are not in the matrix, so only estimated parameter blocks are used
+        std::vector< std::pair< int, int > > parameterIndices;
+        for( const std::pair< int, int >& indexAndSize : parameterSet->getIndicesForParameterType( parameterIdentifier ) )
+        {
+            if( indexAndSize.first < updatedCovarianceMatrix.rows( ) )
+            {
+                parameterIndices.push_back( indexAndSize );
+            }
+        }
 
         if( parameterIndices.size( ) == 0 && requireAllEntriesToMatch )
         {
             throw std::runtime_error(
-                    "Error when applying covariance diagonal entries: no parameters found for identifier with parameter type '" +
+                    "Error when applying covariance diagonal entries: no estimated parameters found for identifier with parameter type '" +
                     estimatable_parameters::getParameterTypeString( parameterIdentifier.first ) + "' and strings ('" +
                     parameterIdentifier.second.first + "', '" + parameterIdentifier.second.second +
                     "'). Disable strict checking by setting requireAllEntriesToMatch to false." );
@@ -156,7 +164,7 @@ Eigen::MatrixXd addCovarianceDiagonalEntries(
  *
  * \param parameterSet Estimatable-parameter set used for block index lookup.
  * \param covarianceDiagonalEntriesPerParameter Per-parameter diagonal-entry vectors.
- * \param requireAllEntriesToMatch If true, each provided parameter identifier must match at least one parameter block.
+ * \param requireAllEntriesToMatch If true, each provided parameter identifier must match at least one estimated parameter block.
  * \return Covariance-like matrix with constrained diagonal entries set.
  */
 template< typename InitialStateParameterType = double >
@@ -172,18 +180,22 @@ Eigen::MatrixXd createCovarianceFromDiagonalEntries(
 
 //! Function to create the consider covariance for reference points (e.g. landmarks) that are held fixed.
 /*!
- *  Each ground_station_position consider parameter gets its position variance on the diagonal. Other consider
- *  parameters keep their values from the input matrix.
+ *  Each ground_station_position consider parameter with a position uncertainty in the supplementary data gets its position
+ *  variance on the diagonal. Other consider parameters keep their values from the input matrix.
  *  \param supplementaryData Tracking supplementary data holding the position uncertainties.
  *  \param parameterSet Parameter set that holds the consider parameters.
  *  \param considerCovariance Consider covariance to add to, or a 0x0 matrix to start from zeros.
+ *  \param requireUncertaintyForAllReferencePoints If true, throw when a ground_station_position consider parameter has no
+ *  position uncertainty in the supplementary data. If false, such a parameter keeps its values from \p considerCovariance;
+ *  if these are zero, it does not contribute to the consider covariance.
  *  \return Covariance of the consider parameters, in the order of the consider parameter set.
  */
 template< typename InitialStateParameterType = double >
 Eigen::MatrixXd createReferencePointConsiderCovariance(
         const std::vector< std::shared_ptr< data::TrackingSupplementaryData > >& supplementaryData,
         const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStateParameterType > >& parameterSet,
-        const Eigen::MatrixXd& considerCovariance = Eigen::MatrixXd::Zero( 0, 0 ) )
+        const Eigen::MatrixXd& considerCovariance = Eigen::MatrixXd::Zero( 0, 0 ),
+        const bool requireUncertaintyForAllReferencePoints = true )
 {
     const std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStateParameterType > > considerParameters =
             parameterSet->getConsiderParameters( );
@@ -202,12 +214,13 @@ Eigen::MatrixXd createReferencePointConsiderCovariance(
     for( const auto& parameter : considerParameters->getEstimatedVectorParameters( ) )
     {
         const estimatable_parameters::EstimatebleParameterIdentifier parameterName = parameter->getParameterName( );
-        if( parameterName.first == estimatable_parameters::ground_station_position &&
+        if( requireUncertaintyForAllReferencePoints && parameterName.first == estimatable_parameters::ground_station_position &&
             referencePointsWithUncertainty.count( parameterName ) == 0 )
         {
             throw std::runtime_error( "Error when creating reference point consider covariance: reference point " +
                                       parameterName.second.second + " on " + parameterName.second.first +
-                                      " is a consider parameter but has no position uncertainty." );
+                                      " is a consider parameter but has no position uncertainty. Disable this check by setting "
+                                      "requireUncertaintyForAllReferencePoints to false." );
         }
     }
 
