@@ -20,6 +20,7 @@
 
 #include <Eigen/Core>
 
+#include "tudat/astro/observation_models/dsnNWayAveragedDopplerObservationModel.h"
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/astro/observation_models/lightTimeSolution.h"
 #include "tudat/astro/observation_models/linkTypeDefs.h"
@@ -955,9 +956,11 @@ public:
             const std::shared_ptr< ObservationBiasSettings > biasSettings = nullptr,
             const std::shared_ptr< LightTimeConvergenceCriteria > lightTimeConvergenceCriteria =
                     std::make_shared< LightTimeConvergenceCriteria >( ),
-            const bool subtractDopplerSignature = true ):
+            const bool subtractDopplerSignature = true,
+            const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings = nullptr ):
         ObservationModelSettings( dsn_n_way_averaged_doppler, linkEnds, lightTimeCorrectionsList, biasSettings ),
-        multiLegLightTimeConvergenceCriteria_( lightTimeConvergenceCriteria ), subtractDopplerSignature_( subtractDopplerSignature )
+        multiLegLightTimeConvergenceCriteria_( lightTimeConvergenceCriteria ), subtractDopplerSignature_( subtractDopplerSignature ),
+        linkEndMotionQuadratureSettings_( linkEndMotionQuadratureSettings )
     {
         for( unsigned int i = 0; i < linkEnds.size( ) - 1; i++ )
         {
@@ -975,13 +978,15 @@ public:
             const std::shared_ptr< ObservationBiasSettings > biasSettings = nullptr,
             const std::shared_ptr< LightTimeConvergenceCriteria > lightTimeConvergenceCriteria =
                     std::make_shared< LightTimeConvergenceCriteria >( ),
-            const bool subtractDopplerSignature = true ):
+            const bool subtractDopplerSignature = true,
+            const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings = nullptr ):
         ObservationModelSettings( n_way_differenced_range,
                                   mergeOneWayLinkEnds( getObservationModelListLinkEnds( oneWayRangeObservationSettings ) ),
                                   std::vector< std::shared_ptr< LightTimeCorrectionSettings > >( ),
                                   biasSettings ),
         oneWayRangeObservationSettings_( oneWayRangeObservationSettings ),
-        multiLegLightTimeConvergenceCriteria_( lightTimeConvergenceCriteria ), subtractDopplerSignature_( subtractDopplerSignature )
+        multiLegLightTimeConvergenceCriteria_( lightTimeConvergenceCriteria ), subtractDopplerSignature_( subtractDopplerSignature ),
+        linkEndMotionQuadratureSettings_( linkEndMotionQuadratureSettings )
     {}
 
     std::shared_ptr< ObservationModelSettings > getNWayRangeObservationSettings( )
@@ -995,12 +1000,21 @@ public:
         return subtractDopplerSignature_;
     }
 
+    std::shared_ptr< LinkEndMotionQuadratureSettings > getLinkEndMotionQuadratureSettings( )
+    {
+        return linkEndMotionQuadratureSettings_;
+    }
+
 private:
     std::vector< std::shared_ptr< ObservationModelSettings > > oneWayRangeObservationSettings_;
 
     std::shared_ptr< LightTimeConvergenceCriteria > multiLegLightTimeConvergenceCriteria_;
 
     bool subtractDopplerSignature_;
+
+    // Settings for computing the change of the light time over the count from the link-end motion instead of differencing the
+    // two light times (nullptr: differenced; see DsnNWayAveragedDopplerObservationModel::setLinkEndMotionFunctions)
+    std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings_;
 };
 
 class DsnNWayRangeObservationModelSettings : public ObservationModelSettings
@@ -1483,10 +1497,15 @@ inline std::shared_ptr< ObservationModelSettings > dsnNWayAveragedDopplerObserva
         const std::shared_ptr< ObservationBiasSettings > biasSettings = nullptr,
         const std::shared_ptr< LightTimeConvergenceCriteria > lightTimeConvergenceCriteria =
                 std::make_shared< LightTimeConvergenceCriteria >( ),
-        const bool subtractDopplerSignature = true )
+        const bool subtractDopplerSignature = true,
+        const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings = nullptr )
 {
-    return std::make_shared< DsnNWayAveragedDopplerObservationModelSettings >(
-            linkEnds, lightTimeCorrectionsList, biasSettings, lightTimeConvergenceCriteria, subtractDopplerSignature );
+    return std::make_shared< DsnNWayAveragedDopplerObservationModelSettings >( linkEnds,
+                                                                               lightTimeCorrectionsList,
+                                                                               biasSettings,
+                                                                               lightTimeConvergenceCriteria,
+                                                                               subtractDopplerSignature,
+                                                                               linkEndMotionQuadratureSettings );
 }
 
 inline std::shared_ptr< ObservationModelSettings > dsnNWayAveragedDopplerObservationSettings(
@@ -1494,10 +1513,14 @@ inline std::shared_ptr< ObservationModelSettings > dsnNWayAveragedDopplerObserva
         const std::shared_ptr< ObservationBiasSettings > biasSettings = nullptr,
         const std::shared_ptr< LightTimeConvergenceCriteria > lightTimeConvergenceCriteria =
                 std::make_shared< LightTimeConvergenceCriteria >( ),
-        const bool subtractDopplerSignature = true )
+        const bool subtractDopplerSignature = true,
+        const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings = nullptr )
 {
-    return std::make_shared< DsnNWayAveragedDopplerObservationModelSettings >(
-            oneWayRangeObservationSettings, biasSettings, lightTimeConvergenceCriteria, subtractDopplerSignature );
+    return std::make_shared< DsnNWayAveragedDopplerObservationModelSettings >( oneWayRangeObservationSettings,
+                                                                               biasSettings,
+                                                                               lightTimeConvergenceCriteria,
+                                                                               subtractDopplerSignature,
+                                                                               linkEndMotionQuadratureSettings );
 }
 
 inline std::shared_ptr< ObservationModelSettings > dsnNWayRangeObservationSettings(

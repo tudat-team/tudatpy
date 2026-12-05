@@ -1364,48 +1364,55 @@ public:
                                 stationStates,
                                 dsnNWayAveragedDopplerObservationSettings->getSubtractDopplerSignature( ) );
 
-                // Link-end motion, so that the change of the light time over the count is computed without differencing two
-                // light times (only for body centers and ground stations; otherwise the light times are differenced)
-                std::vector< std::function< Eigen::Vector6d( const double ) > > bodyStateFunctions;
-                std::vector< std::function< Eigen::Vector3d( const Time& ) > > stationPositionFunctions;
-                for( unsigned int i = 0; i < linkEnds.size( ); i++ )
+                if( dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) != nullptr )
                 {
-                    LinkEndId linkEnd = linkEnds.at( getNWayLinkEnumFromIndex( i, linkEnds.size( ) ) );
-                    std::shared_ptr< simulation_setup::Body > body = bodies.at( linkEnd.bodyName_ );
-                    std::string referencePoint = linkEnd.getReferencePointName( );
-                    if( referencePoint != "" && !simulation_setup::isReferencePointGroundStation( body, referencePoint ) )
+                    // Link-end motion, so that the change of the light time over the count is computed without differencing the two
+                    // light times
+                    std::vector< std::function< Eigen::Vector6d( const Time& ) > > bodyStateFunctions;
+                    std::vector< std::function< Eigen::Vector3d( const Time& ) > > stationPositionFunctions;
+                    for( unsigned int i = 0; i < linkEnds.size( ); i++ )
                     {
-                        bodyStateFunctions.clear( );
-                        break;
+                        LinkEndId linkEnd = linkEnds.at( getNWayLinkEnumFromIndex( i, linkEnds.size( ) ) );
+                        std::shared_ptr< simulation_setup::Body > body = bodies.at( linkEnd.bodyName_ );
+                        std::string referencePoint = linkEnd.getReferencePointName( );
+                        bodyStateFunctions.push_back(
+                                [ = ]( const Time& time ) { return body->getStateInBaseFrameFromEphemeris< double, Time >( time ); } );
+                        // Reference point w.r.t. the body center in the body's inertial orientation, as in
+                        // createReferencePointEphemerisFromId: ground station, or reference point of the vehicle systems (e.g.
+                        // spacecraft antenna, rotated with the spacecraft attitude)
+                        if( referencePoint == "" )
+                        {
+                            stationPositionFunctions.push_back( nullptr );
+                        }
+                        else if( !simulation_setup::isReferencePointGroundStation( body, referencePoint ) )
+                        {
+                            std::shared_ptr< system_models::VehicleSystems > vehicleSystems = body->getVehicleSystems( );
+                            stationPositionFunctions.push_back( [ = ]( const Time& time ) {
+                                return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
+                                                                vehicleSystems->getReferencePointStateInBodyFixedFrame< double, Time >(
+                                                                        referencePoint, time ),
+                                                                time,
+                                                                body->getRotationalEphemeris( ) )
+                                                                .segment( 0, 3 ) );
+                            } );
+                        }
+                        else
+                        {
+                            std::shared_ptr< ground_stations::GroundStation > station = body->getGroundStation( referencePoint );
+                            std::string frameOrigin = bodies.getFrameOrigin( );
+                            stationPositionFunctions.push_back( [ = ]( const Time& time ) {
+                                return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
+                                                                station->getStateInPlanetFixedFrame< double, Time >( time, frameOrigin ),
+                                                                time,
+                                                                body->getRotationalEphemeris( ) )
+                                                                .segment( 0, 3 ) );
+                            } );
+                        }
                     }
-                    bodyStateFunctions.push_back(
-                            [ = ]( const double time ) { return body->getStateInBaseFrameFromEphemeris< double, double >( time ); } );
-                    if( referencePoint == "" )
-                    {
-                        stationPositionFunctions.push_back( nullptr );
-                    }
-                    else
-                    {
-                        std::shared_ptr< ground_stations::GroundStation > station = body->getGroundStation( referencePoint );
-                        std::string frameOrigin = bodies.getFrameOrigin( );
-                        // Rotation evaluated at a Time epoch: with a double epoch the Earth rotation angle is computed from days
-                        // since J2000 in double, with a resolution that gives micrometre jitter of the station's inertial position.
-                        // The state is evaluated at the epoch rounded to double (exact for rotation models without a Time path)
-                        // and corrected to first order with the station velocity for the rounding.
-                        stationPositionFunctions.push_back( [ = ]( const Time& time ) {
-                            const double roundedTime = static_cast< double >( time );
-                            const Eigen::Vector6d inertialState = ephemerides::transformStateToInertialOrientation< double, Time >(
-                                    station->getStateInPlanetFixedFrame< double, double >( roundedTime, frameOrigin ),
-                                    Time( roundedTime ),
-                                    body->getRotationalEphemeris( ) );
-                            return Eigen::Vector3d( inertialState.segment( 0, 3 ) +
-                                                    inertialState.segment( 3, 3 ) * static_cast< double >( time - Time( roundedTime ) ) );
-                        } );
-                    }
-                }
-                if( bodyStateFunctions.size( ) == linkEnds.size( ) )
-                {
-                    dsnNWayAveragedDopplerModel->setLinkEndMotionFunctions( bodyStateFunctions, stationPositionFunctions );
+                    dsnNWayAveragedDopplerModel->setLinkEndMotionFunctions(
+                            bodyStateFunctions,
+                            stationPositionFunctions,
+                            dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) );
                 }
                 observationModel = dsnNWayAveragedDopplerModel;
                 break;
