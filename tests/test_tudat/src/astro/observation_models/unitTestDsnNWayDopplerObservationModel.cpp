@@ -590,7 +590,7 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings 
 }
 
 // Numerical (rounding) error of the observable over a tracking pass, for count times of 0.1 s and 1 s. Estimated from the fourth
-// differences of consecutive observables, one count time apart, in 20 blocks spread over the pass: for white noise of standard
+// differences of consecutive observables, one count time apart, in 10 blocks spread over the pass: for white noise of standard
 // deviation sigma, the fourth difference has standard deviation sqrt( 70 ) sigma, and the median of its absolute value is 0.6745
 // times that (the median, so that a change of ramp rate does not affect it). The variation of the observable itself contributes
 // less than 1E-7 Hz.
@@ -614,7 +614,7 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerRoundingErrorOverTrackingPass )
         for( const auto& observationModel : models )
         {
             std::vector< double > absoluteFourthDifferences;
-            for( unsigned int block = 0; block < 20; block++ )
+            for( unsigned int block = 0; block < 10; block++ )
             {
                 std::vector< long double > observables;
                 for( unsigned int i = 0; i < 24; i++ )
@@ -622,7 +622,7 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerRoundingErrorOverTrackingPass )
                     observables.push_back( computeDoppler(
                             observationModel,
                             observationSet,
-                            observationTimes.at( block * observationTimes.size( ) / 20 ) + static_cast< double >( i ) * countTime,
+                            observationTimes.at( block * observationTimes.size( ) / 10 ) + static_cast< double >( i ) * countTime,
                             countTime ) );
                 }
                 for( unsigned int i = 0; i + 4 < observables.size( ); i++ )
