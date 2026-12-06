@@ -668,6 +668,33 @@ std::shared_ptr< ground_stations::StationFrequencyInterpolator > getTransmitting
         const simulation_setup::SystemOfBodies& bodies,
         const LinkEnds& linkEnds );
 
+/*! Create the object that computes the change of the light time over a DSN averaged Doppler count from the motion of the link ends.
+ *
+ * Without it, the Doppler observable uses the difference of the light times at the end and at the start of the count. Each light
+ * time (up to about 1.0E4 s for an outer-planet link) is rounded at about 1.0E-12 s, while its change over a 1 s count is about
+ * 1.0E-4 s, so the difference has only about 8 significant digits; the resulting rounding error in the observable scales with
+ * 1 / (count time).
+ *
+ * With it, the change of the light time is computed directly from the displacement of each link end over the count, without ever
+ * subtracting two large numbers:
+ *  - displacement of a link end: velocity of its body integrated over the count with a composite Gauss-Legendre quadrature, plus
+ *    the change of the position of its reference point (ground station or vehicle reference point, e.g. antenna) w.r.t. the body;
+ *  - change of the length of each leg from the start-of-count leg vector and the difference of the displacements of its two link
+ *    ends, with |r + Delta r| - |r| = ( 2 r . Delta r + |Delta r|^2 ) / ( |r + Delta r| + |r| );
+ *  - change of the light-time corrections from the two light-time solutions, as before.
+ * The result equals the difference of the two light times up to the quadrature error, but its rounding error is set by the
+ * resolution of the Time epochs instead of by the size of the light times. See LinkEndMotionQuadrature for the computation.
+ *
+ * \param bodies System of bodies
+ * \param linkEnds Link ends of the observable
+ * \param quadratureSettings Settings of the quadrature, and the count times for which it is used
+ * \return Object computing the change of the light time over the count
+ */
+std::shared_ptr< LinkEndMotionQuadrature > createLinkEndMotionQuadrature(
+        const simulation_setup::SystemOfBodies& bodies,
+        const LinkEnds& linkEnds,
+        const std::shared_ptr< LinkEndMotionQuadratureSettings > quadratureSettings );
+
 //! Function to create a position angle, separation distance, or combined position angle and separation observation model.
 template< int ObservationSize, typename ObservationScalarType, typename TimeType >
 std::shared_ptr< ObservationModel< ObservationSize, ObservationScalarType, TimeType > > createPositionAngleAndSeparationObservationModel(
@@ -1366,53 +1393,8 @@ public:
 
                 if( dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) != nullptr )
                 {
-                    // Link-end motion, so that the change of the light time over the count is computed without differencing the two
-                    // light times
-                    std::vector< std::function< Eigen::Vector6d( const Time& ) > > bodyStateFunctions;
-                    std::vector< std::function< Eigen::Vector3d( const Time& ) > > stationPositionFunctions;
-                    for( unsigned int i = 0; i < linkEnds.size( ); i++ )
-                    {
-                        LinkEndId linkEnd = linkEnds.at( getNWayLinkEnumFromIndex( i, linkEnds.size( ) ) );
-                        std::shared_ptr< simulation_setup::Body > body = bodies.at( linkEnd.bodyName_ );
-                        std::string referencePoint = linkEnd.getReferencePointName( );
-                        bodyStateFunctions.push_back(
-                                [ = ]( const Time& time ) { return body->getStateInBaseFrameFromEphemeris< double, Time >( time ); } );
-                        // Reference point w.r.t. the body center in the body's inertial orientation, as in
-                        // createReferencePointEphemerisFromId: ground station, or reference point of the vehicle systems (e.g.
-                        // spacecraft antenna, rotated with the spacecraft attitude)
-                        if( referencePoint == "" )
-                        {
-                            stationPositionFunctions.push_back( nullptr );
-                        }
-                        else if( !simulation_setup::isReferencePointGroundStation( body, referencePoint ) )
-                        {
-                            std::shared_ptr< system_models::VehicleSystems > vehicleSystems = body->getVehicleSystems( );
-                            stationPositionFunctions.push_back( [ = ]( const Time& time ) {
-                                return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
-                                                                vehicleSystems->getReferencePointStateInBodyFixedFrame< double, Time >(
-                                                                        referencePoint, time ),
-                                                                time,
-                                                                body->getRotationalEphemeris( ) )
-                                                                .segment( 0, 3 ) );
-                            } );
-                        }
-                        else
-                        {
-                            std::shared_ptr< ground_stations::GroundStation > station = body->getGroundStation( referencePoint );
-                            std::string frameOrigin = bodies.getFrameOrigin( );
-                            stationPositionFunctions.push_back( [ = ]( const Time& time ) {
-                                return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
-                                                                station->getStateInPlanetFixedFrame< double, Time >( time, frameOrigin ),
-                                                                time,
-                                                                body->getRotationalEphemeris( ) )
-                                                                .segment( 0, 3 ) );
-                            } );
-                        }
-                    }
-                    dsnNWayAveragedDopplerModel->setLinkEndMotionQuadrature( std::make_shared< LinkEndMotionQuadrature >(
-                            bodyStateFunctions,
-                            stationPositionFunctions,
-                            dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) ) );
+                    dsnNWayAveragedDopplerModel->setLinkEndMotionQuadrature( createLinkEndMotionQuadrature(
+                            bodies, linkEnds, dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) ) );
                 }
                 observationModel = dsnNWayAveragedDopplerModel;
                 break;
