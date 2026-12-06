@@ -892,15 +892,14 @@ def _frame_center(value: str, record: DatasetRecord) -> FrameCenter:
     ui0001 declares a topocentre but names HST as its only observatory, with no
     MPC code: the positions are measured from a spacecraft, not from a point on
     the Earth's surface, and a caller that trusted the label would place a
-    ground station that never existed.
+    ground station that never existed.  Pluto's descriptors give HST the code
+    250, which is not an MPC observatory either, so the name decides.
     """
     center = aliases.frame_center(value)
     if center is FrameCenter.TOPOCENTRIC and record.observatories:
-        codes = [entry.get("code") for entry in record.observatories]
-        if all(code is None for code in codes):
-            names = " ".join((entry.get("name") or "") for entry in record.observatories)
-            if re.search(r"hst|hubble|space ?craft|gaia", names, re.IGNORECASE):
-                return FrameCenter.SPACECRAFT
+        names = " ".join((entry.get("name") or "") for entry in record.observatories)
+        if re.search(r"hst|hubble|space ?craft|gaia", names, re.IGNORECASE):
+            return FrameCenter.SPACECRAFT
     return center
 
 

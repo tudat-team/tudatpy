@@ -230,10 +230,18 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
 
 
 def _parse_observatories(block: str) -> tuple[tuple[dict, ...], tuple[str, ...]]:
-    """Parse the ``observatory`` field into codes and names."""
+    """Parse the ``observatory`` field into codes and names.
+
+    The field is one entry per line in the descriptor, but the Contents block
+    has already been joined into a single line, so a continuation is recognised
+    by the code that starts it: pm0009 writes "689 - U.S. Naval Observatory,
+    Flagstaff 711 - McDonald Observatory, Fort Davis 807 - ..." on one line.
+    """
     entries: list[dict] = []
     unparsed: list[str] = []
-    for line in block.split("\n"):
+    # Split before a code that follows a name, keeping the code with its entry.
+    text = re.sub(r"\s+(?=(?:\d{3}|[A-Z]\d{2})\s*-\s)", "\n", block)
+    for line in text.split("\n"):
         stripped = line.strip()
         if not stripped:
             continue
