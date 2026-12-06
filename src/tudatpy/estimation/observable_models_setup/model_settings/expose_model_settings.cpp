@@ -1578,10 +1578,10 @@ subtract_doppler_signature : bool, default = true
     Boolean defining if scaled frequency integral is to be subtracted or added (see formulation above)
 
 dsn_doppler_quadrature_settings : :class:`~tudatpy.estimation.observable_models_setup.model_settings.DsnDopplerQuadratureSettings`, default = None
-    If given, :math:`\bar{t}_{T,e}-\bar{t}_{T,s}` is computed from the motion of the link ends over the count instead of from the
-    difference of the two light times, which removes the rounding noise at short count times (see
-    :func:`~tudatpy.estimation.observable_models_setup.model_settings.dsn_doppler_quadrature_settings`). If None (default),
-    the two light times are differenced.
+    If given, :math:`\bar{t}_{T,e}-\bar{t}_{T,s}` is computed using quadrature of the link end body velocities (instead of from
+    the difference of the two light times) which reduces the rounding noise at short count times (see
+    :func:`~tudatpy.estimation.observable_models_setup.model_settings.dsn_doppler_quadrature_settings` for details). If None
+    (default), the two light times are differenced.
 
 Returns
 -------
