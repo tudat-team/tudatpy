@@ -80,6 +80,9 @@ class StandardFrame:
         reference_body: For a relative measurement, the body it is referred to.
         position_angle_reversed: Whether the position angle runs from the
             observed body to the reference rather than the other way round.
+        unsigned_offsets: Whether the X/Y pair is a magnitude with no sign.
+            The sign cannot be recovered from the file, so a caller that needs
+            a signed offset has to take the direction from a model.
     """
 
     data: pd.DataFrame
@@ -91,6 +94,7 @@ class StandardFrame:
     satellite: str = ""
     reference_body: str = ""
     position_angle_reversed: bool = False
+    unsigned_offsets: bool = False
 
     def __len__(self) -> int:
         return len(self.data)

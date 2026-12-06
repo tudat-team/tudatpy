@@ -47,6 +47,13 @@ class DatasetOverride:
             ``coordinates`` label describes something the library cannot use.
             pm0014 declares pixel coordinates and appends the separation and
             position angle derived from them; only the latter are observable.
+        unsigned_offsets: Whether an X/Y pair is written as a magnitude rather
+            than a signed offset.  pm0010's X and Y are never negative across
+            2,773 rows spanning full orbits, and taking them as signed leaves a
+            bias of about 1.5 arcsec on every moon; taking their magnitude
+            reproduces the ephemeris to 0.05 arcsec.  The sign is recovered from
+            the model, so the pair is read as a magnitude and the caller applies
+            the direction.
         epoch_column: Column holding the epoch, when it cannot be inferred.
         epoch_offset_days: Days to add to the epoch column, when the file counts
             from a reference its label does not name.
@@ -71,6 +78,7 @@ class DatasetOverride:
     telescope_index: dict[str, str] = field(default_factory=dict)
     columns: dict[int, str] = field(default_factory=dict)
     coordinate_kind: str | None = None
+    unsigned_offsets: bool = False
     epoch_column: str | None = None
     epoch_offset_days: float = 0.0
     time_scale: str | None = None

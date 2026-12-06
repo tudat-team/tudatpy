@@ -10,12 +10,14 @@ from ...overrides.overrides import DatasetOverride
 OVERRIDES: tuple[DatasetOverride, ...] = (
     DatasetOverride(
         "pm0010",
-        note="The X/Y offsets are measured from the Pluto reference position "
-        "the file records in its own RA/DEC columns, not from Pluto itself.  "
-        "That position sits a constant 3.9 arcsec west and 1.0 arcsec north of "
-        "the ephemeris, so the offsets carry the same shift; the per-night "
-        "scatter of about 4 arcsec in one axis is the source's own reference "
-        "frame, not a reading error.",
+        note="X and Y are written as magnitudes, not signed offsets: neither is "
+        "ever negative across 2,773 rows spanning full orbits, and taking them "
+        "as signed leaves a bias of about 1.5 arcsec on every moon.  pm0011 "
+        "carries the same observations with their signs, and at the first "
+        "shared epoch it gives -0.55607 where pm0010 gives +0.55344.  The sign "
+        "is not recoverable from the file, so the frame is marked unsigned and "
+        "the caller takes the direction from a model.",
+        unsigned_offsets=True,
     ),
     DatasetOverride(
         "pm0014",

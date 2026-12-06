@@ -882,6 +882,7 @@ def format_frame(
         position_angle_reversed=bool(
             override is not None and override.position_angle_reversed
         ),
+        unsigned_offsets=bool(override is not None and override.unsigned_offsets),
     )
 
 
