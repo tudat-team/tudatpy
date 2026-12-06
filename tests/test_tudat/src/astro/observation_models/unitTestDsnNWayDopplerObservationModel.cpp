@@ -325,7 +325,7 @@ BOOST_AUTO_TEST_CASE( testMroTrk234DsnNWayAveragedDopplerModel )
     // Light-time change from link-end motion (spacecraft antenna reference point, tabulated ephemeris and attitude): same
     // residuals as from differenced light times, up to the rounding of the latter (about 1E-4 Hz for 60 s counts)
     Eigen::VectorXd residualsFromLinkEndMotion = simulateAndGetResiduals(
-            observedObservationCollection, bodies, false, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( ) );
+            observedObservationCollection, bodies, false, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( ) );
     BOOST_TEST_MESSAGE( "MRO DSN Doppler, largest residual difference with light-time change from link-end motion: "
                         << ( residualsFromLinkEndMotion - residuals ).cwiseAbs( ).maxCoeff( ) << " Hz" );
     BOOST_CHECK_SMALL( ( residualsFromLinkEndMotion - residuals ).cwiseAbs( ).maxCoeff( ), 5.0E-4 );
@@ -463,7 +463,7 @@ std::shared_ptr< SingleObservationSet< long double, Time > > createMgsOdfBodiesA
 std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > createDopplerModel(
         const SystemOfBodies& bodies,
         const LinkEnds& linkEnds,
-        const std::shared_ptr< observation_models::LinkEndMotionQuadratureSettings > quadratureSettings )
+        const std::shared_ptr< observation_models::DsnDopplerQuadratureSettings > quadratureSettings )
 {
     return observation_models::ObservationModelCreator< 1, long double, Time >::createObservationModel(
             observation_models::dsnNWayAveragedDopplerObservationSettings(
@@ -507,7 +507,7 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLightTimeChangeFromDisplacements
     {
         bodies.at( "MGS" )->getVehicleSystems( )->setTransponderDelay( transponderDelay );
         std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > displacementModel =
-                createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( ) );
+                createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( ) );
         std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > differencingModel =
                 createDopplerModel( bodies, linkEnds, nullptr );
 
@@ -528,8 +528,8 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLightTimeChangeFromDisplacements
     }
 }
 
-// Quadrature settings: count-time threshold, displacement tolerance, number of nodes and maximum panel length
-BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings )
+// Quadrature settings: count-time threshold, number of nodes and maximum sub-interval length
+BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerQuadratureSettings )
 {
     LinkEnds linkEnds;
     linkEnds[ transmitter ] = LinkEndId( "Earth", "DSS-45" );
@@ -544,8 +544,8 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings 
 
     // Count-time threshold: at and above it the light times are differenced (identical observable), below it the quadrature is
     // used (observable differs by the rounding of the differenced light times)
-    std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > thresholdModel = createDopplerModel(
-            bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( 100.0, 7, 20.0 ) );
+    std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > thresholdModel =
+            createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( 100.0, 7, 20.0 ) );
     const Time observationTime = observationTimes.at( observationTimes.size( ) / 2 );
     for( double countTime : { 20.0, 30.0 } )
     {
@@ -555,21 +555,16 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings 
     BOOST_CHECK( computeDoppler( thresholdModel, observationSet, observationTime, 10.0 ) !=
                  computeDoppler( differencingModel, observationSet, observationTime, 10.0 ) );
 
-    // Displacement tolerance: if exceeded (always, for a zero tolerance), the light times are differenced (identical observable)
-    std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > zeroToleranceModel = createDopplerModel(
-            bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( 30.0, 7, 100.0, 0.0 ) );
-    BOOST_CHECK_EQUAL( computeDoppler( zeroToleranceModel, observationSet, observationTime, 10.0 ),
-                       computeDoppler( differencingModel, observationSet, observationTime, 10.0 ) );
-
-    // Quadrature error for a 90 s count (three 30 s panels with the default settings), w.r.t. 20 nodes on panels of at most 5 s, largest
-    // over 10 epochs of the pass: default settings, 2 nodes on one 90 s panel, and 2 nodes on panels of at most 10 s
+    // Quadrature error for a 90 s count (three 30 s sub-intervals with the default settings), w.r.t. 20 nodes on sub-intervals of
+    // at most 5 s, largest over 10 epochs of the pass: default settings, 2 nodes on one 90 s sub-interval, and 2 nodes on
+    // sub-intervals of at most 10 s
     const double countTime = 90.0;
     std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > referenceModel =
-            createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( 5.0, 20 ) );
+            createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( 5.0, 20 ) );
     std::vector< std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > > testModels = {
-        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( ) ),
-        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( 100.0, 2 ) ),
-        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( 10.0, 2 ) )
+        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( ) ),
+        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( 100.0, 2 ) ),
+        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( 10.0, 2 ) )
     };
     std::vector< double > maximumErrors( testModels.size( ), 0.0 );
     for( unsigned int i = 0; i < 10; i++ )
@@ -584,13 +579,13 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings 
                                       std::fabs( computeDoppler( testModels.at( j ), observationSet, epoch, countTime ) - reference ) ) );
         }
     }
-    std::cout << "Largest quadrature error for a 90 s count: " << maximumErrors.at( 0 ) << " Hz (default: 7 nodes, 30 s panels), "
-              << maximumErrors.at( 1 ) << " Hz (2 nodes, 100 s panels), " << maximumErrors.at( 2 ) << " Hz (2 nodes, 10 s panels)"
-              << std::endl;
+    std::cout << "Largest quadrature error for a 90 s count: " << maximumErrors.at( 0 ) << " Hz (default: 7 nodes, 30 s sub-intervals), "
+              << maximumErrors.at( 1 ) << " Hz (2 nodes, 100 s sub-intervals), " << maximumErrors.at( 2 )
+              << " Hz (2 nodes, 10 s sub-intervals)" << std::endl;
 
     // Default settings: well below the rounding of the differenced light times (4E-3 Hz x ( 1 s / 90 s ) = 4E-5 Hz)
     BOOST_CHECK_SMALL( maximumErrors.at( 0 ), 1.0E-6 );
-    // Fewer nodes give a larger error, which shorter panels reduce (error of the 2-point rule proportional to panel length^4)
+    // Fewer nodes give a larger error, which shorter sub-intervals reduce (error of the 2-point rule proportional to sub-interval length^4)
     BOOST_CHECK( maximumErrors.at( 1 ) > 100.0 * maximumErrors.at( 0 ) );
     BOOST_CHECK( maximumErrors.at( 2 ) < 0.01 * maximumErrors.at( 1 ) );
 }
@@ -610,7 +605,7 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerRoundingErrorOverTrackingPass )
     std::shared_ptr< SingleObservationSet< long double, Time > > observationSet = createMgsOdfBodiesAndDopplerSet( bodies, linkEnds );
     const std::vector< Time > observationTimes = observationSet->getObservationTimes( );
     const std::vector< std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > > models = {
-        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( ) ),
+        createDopplerModel( bodies, linkEnds, std::make_shared< observation_models::DsnDopplerQuadratureSettings >( ) ),
         createDopplerModel( bodies, linkEnds, nullptr )
     };
 

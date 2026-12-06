@@ -25,10 +25,12 @@ namespace observation_models
 LinkEndMotionQuadrature::LinkEndMotionQuadrature(
         const std::vector< std::function< Eigen::Vector6d( const Time& ) > >& bodyStateFunctions,
         const std::vector< std::function< Eigen::Vector3d( const Time& ) > >& referencePointPositionFunctions,
-        const std::shared_ptr< LinkEndMotionQuadratureSettings > settings ):
-    bodyStateFunctions_( bodyStateFunctions ), referencePointPositionFunctions_( referencePointPositionFunctions ), settings_( settings ),
-    nodes_( numerical_quadrature::getGaussQuadratureNodesAndWeights< double >( )->getNodes( settings->numberOfNodes_ ) ),
-    weights_( numerical_quadrature::getGaussQuadratureNodesAndWeights< double >( )->getWeights( settings->numberOfNodes_ ) )
+        const double maximumSubIntervalLength,
+        const unsigned int numberOfNodes ):
+    bodyStateFunctions_( bodyStateFunctions ), referencePointPositionFunctions_( referencePointPositionFunctions ),
+    maximumSubIntervalLength_( maximumSubIntervalLength ),
+    nodes_( numerical_quadrature::getGaussQuadratureNodesAndWeights< double >( )->getNodes( numberOfNodes ) ),
+    weights_( numerical_quadrature::getGaussQuadratureNodesAndWeights< double >( )->getWeights( numberOfNodes ) )
 {}
 
 double LinkEndMotionQuadrature::computeLightTimeChange( const double receptionIntervalLength,
@@ -54,10 +56,6 @@ double LinkEndMotionQuadrature::computeLightTimeChange( const double receptionIn
         // Link-end time i belongs to link end ( i + 1 ) / 2 (times are ordered per leg: transmitter, receiver)
         const unsigned int linkEndIndex = ( i + 1 ) / 2;
         displacements.at( i ) = computeDisplacement( linkEndIndex, startLinkEndTimes.at( i ), intervalLengths.at( linkEndIndex ) );
-        if( displacements.at( i ).hasNaN( ) )
-        {
-            return TUDAT_NAN;
-        }
     }
 
     // Sum over the legs of the change of the range and of the light-time corrections
@@ -94,18 +92,10 @@ Eigen::Vector3d LinkEndMotionQuadrature::computeDisplacement( const unsigned int
     // Displacement of the body
     Eigen::Vector3d displacement = integrateBodyVelocity( linkEndIndex, startTime, intervalLength );
 
-    // Guard against an ephemeris whose velocity is inconsistent with its positions
-    const Time endTime = startTime + static_cast< long double >( intervalLength );
-    const Eigen::Vector3d positionChange =
-            ( bodyStateFunctions_.at( linkEndIndex )( endTime ) - bodyStateFunctions_.at( linkEndIndex )( startTime ) ).segment( 0, 3 );
-    if( ( displacement - positionChange ).norm( ) > settings_->displacementTolerance_ )
-    {
-        return Eigen::Vector3d::Constant( TUDAT_NAN );
-    }
-
     // Change of the position w.r.t. the body (small, so differenced directly)
     if( referencePointPositionFunctions_.at( linkEndIndex ) != nullptr )
     {
+        const Time endTime = startTime + static_cast< long double >( intervalLength );
         displacement += referencePointPositionFunctions_.at( linkEndIndex )( endTime ) -
                 referencePointPositionFunctions_.at( linkEndIndex )( startTime );
     }
@@ -116,20 +106,20 @@ Eigen::Vector3d LinkEndMotionQuadrature::integrateBodyVelocity( const unsigned i
                                                                 const Time& startTime,
                                                                 const double intervalLength ) const
 {
-    // Equal panels of at most the maximum panel length
-    const int numberOfPanels =
-            std::max( 1, static_cast< int >( std::ceil( std::fabs( intervalLength ) / settings_->maximumPanelLength_ ) ) );
-    const double panelLength = intervalLength / static_cast< double >( numberOfPanels );
+    // Equal sub-intervals of at most the maximum sub-interval length
+    const int numberOfSubIntervals =
+            std::max( 1, static_cast< int >( std::ceil( std::fabs( intervalLength ) / maximumSubIntervalLength_ ) ) );
+    const double subIntervalLength = intervalLength / static_cast< double >( numberOfSubIntervals );
 
-    // Gauss-Legendre quadrature on each panel: node x in [-1, 1] maps to panel time ( x + 1 ) / 2 * panelLength, weight w to
-    // w / 2 * panelLength
+    // Gauss-Legendre quadrature on each sub-interval: node x in [-1, 1] maps to sub-interval time ( x + 1 ) / 2 * subIntervalLength, weight
+    // w to w / 2 * subIntervalLength
     Eigen::Vector3d displacement = Eigen::Vector3d::Zero( );
-    for( int i = 0; i < numberOfPanels; i++ )
+    for( int i = 0; i < numberOfSubIntervals; i++ )
     {
         for( int j = 0; j < nodes_.size( ); j++ )
         {
-            const Time nodeTime = startTime + static_cast< long double >( ( i + 0.5 + 0.5 * nodes_[ j ] ) * panelLength );
-            displacement += 0.5 * weights_[ j ] * panelLength * bodyStateFunctions_.at( linkEndIndex )( nodeTime ).segment( 3, 3 );
+            const Time nodeTime = startTime + static_cast< long double >( ( i + 0.5 + 0.5 * nodes_[ j ] ) * subIntervalLength );
+            displacement += 0.5 * weights_[ j ] * subIntervalLength * bodyStateFunctions_.at( linkEndIndex )( nodeTime ).segment( 3, 3 );
         }
     }
     return displacement;

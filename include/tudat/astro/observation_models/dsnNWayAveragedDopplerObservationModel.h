@@ -313,15 +313,11 @@ public:
 
         // Change of the light time over the count from the link-end displacements, instead of differencing the two light times,
         // whose rounding dominates the numerical error at short count times
-        if( linkEndMotionQuadrature_ != nullptr &&
-            static_cast< double >( integrationTime ) < linkEndMotionQuadrature_->getSettings( )->maximumCountTime_ )
+        if( linkEndMotionQuadrature_ != nullptr && static_cast< double >( integrationTime ) < maximumLinkEndMotionCountTime_ )
         {
-            ObservationScalarType lightTimeChange = computeLightTimeChange(
-                    static_cast< ObservationScalarType >( receptionTdbEndTime - receptionTdbStartTime ), arcStartLinkEndStates );
-            if( !std::isnan( lightTimeChange ) )
-            {
-                endLightTime = startLightTime + lightTimeChange;
-            }
+            endLightTime = startLightTime +
+                    computeLightTimeChange( static_cast< ObservationScalarType >( receptionTdbEndTime - receptionTdbStartTime ),
+                                            arcStartLinkEndStates );
         }
 
         // Moyer (2000), eqs. 13-52 and 13-53
@@ -381,12 +377,14 @@ public:
     }
 
     /*! Set the computation of the link-end displacements over the count, used to compute the light-time change over counts
-     * shorter than LinkEndMotionQuadratureSettings::maximumCountTime_ without differencing the two light times, whose rounding
-     * dominates the numerical error at short count times
+     * shorter than maximumCountTime (s) without differencing the two light times, whose rounding dominates the numerical error at
+     * short count times
      */
-    void setLinkEndMotionQuadrature( const std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature )
+    void setLinkEndMotionQuadrature( const std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature,
+                                     const double maximumCountTime )
     {
         linkEndMotionQuadrature_ = linkEndMotionQuadrature;
+        maximumLinkEndMotionCountTime_ = maximumCountTime;
     }
 
     std::map< std::pair< LinkEndType, LinkEndType >, std::vector< std::shared_ptr< LightTimeCalculatorBase > > >
@@ -431,8 +429,7 @@ private:
     }
 
     /*! Change of the light time (with corrections) between the signals received at the start and at the end of the count,
-     * without differencing the two light times (see LinkEndMotionQuadrature). NaN if a body's velocity is inconsistent with its
-     * positions.
+     * without differencing the two light times (see LinkEndMotionQuadrature).
      */
     ObservationScalarType computeLightTimeChange( const ObservationScalarType receptionIntervalLength,
                                                   const std::vector< Eigen::Matrix< double, 6, 1 > >& arcStartLinkEndStates )
@@ -467,6 +464,9 @@ private:
 
     // Light-time change over the count from the link-end motion (see setLinkEndMotionQuadrature); nullptr: light times differenced
     std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature_;
+
+    // Count time (s) below which linkEndMotionQuadrature_ is used
+    double maximumLinkEndMotionCountTime_ = 0.0;
 
     // N-way range observation model associated with the start of the Doppler integration time.
     std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcStartObservationModel_;

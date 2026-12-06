@@ -684,16 +684,17 @@ std::shared_ptr< ground_stations::StationFrequencyInterpolator > getTransmitting
  *  - change of the light-time corrections from the two light-time solutions, as before.
  * The result equals the difference of the two light times up to the quadrature error, but its rounding error is set by the
  * resolution of the Time epochs instead of by the size of the light times. See LinkEndMotionQuadrature for the computation.
+ * The velocity of each body must be consistent with its position (its time derivative); this is not checked.
  *
  * \param bodies System of bodies
  * \param linkEnds Link ends of the observable
- * \param quadratureSettings Settings of the quadrature, and the count times for which it is used
+ * \param quadratureSettings Settings of the quadrature (its maximumCountTime_ is used by the observation model)
  * \return Object computing the change of the light time over the count
  */
 std::shared_ptr< LinkEndMotionQuadrature > createLinkEndMotionQuadrature(
         const simulation_setup::SystemOfBodies& bodies,
         const LinkEnds& linkEnds,
-        const std::shared_ptr< LinkEndMotionQuadratureSettings > quadratureSettings );
+        const std::shared_ptr< DsnDopplerQuadratureSettings > quadratureSettings );
 
 //! Function to create a position angle, separation distance, or combined position angle and separation observation model.
 template< int ObservationSize, typename ObservationScalarType, typename TimeType >
@@ -1391,10 +1392,12 @@ public:
                                 stationStates,
                                 dsnNWayAveragedDopplerObservationSettings->getSubtractDopplerSignature( ) );
 
-                if( dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) != nullptr )
+                if( dsnNWayAveragedDopplerObservationSettings->getDsnDopplerQuadratureSettings( ) != nullptr )
                 {
-                    dsnNWayAveragedDopplerModel->setLinkEndMotionQuadrature( createLinkEndMotionQuadrature(
-                            bodies, linkEnds, dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) ) );
+                    std::shared_ptr< DsnDopplerQuadratureSettings > quadratureSettings =
+                            dsnNWayAveragedDopplerObservationSettings->getDsnDopplerQuadratureSettings( );
+                    dsnNWayAveragedDopplerModel->setLinkEndMotionQuadrature(
+                            createLinkEndMotionQuadrature( bodies, linkEnds, quadratureSettings ), quadratureSettings->maximumCountTime_ );
                 }
                 observationModel = dsnNWayAveragedDopplerModel;
                 break;

@@ -350,7 +350,7 @@ inline std::vector< std::shared_ptr< LightTimeCorrectionSettings > > getMroDsnLi
 inline std::vector< std::shared_ptr< ObservationModelSettings > > createMroObservationModelSettings(
         const std::shared_ptr< ObservationCollection< long double, Time > >& observationCollection,
         const bool includeSolarCoronaCorrection,
-        const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings = nullptr )
+        const std::shared_ptr< DsnDopplerQuadratureSettings > dsnDopplerQuadratureSettings = nullptr )
 {
     std::vector< std::shared_ptr< ObservationModelSettings > > observationModelSettings;
     const std::vector< std::shared_ptr< LightTimeCorrectionSettings > > lightTimeCorrections =
@@ -369,7 +369,7 @@ inline std::vector< std::shared_ptr< ObservationModelSettings > > createMroObser
                                                                    nullptr,
                                                                    std::make_shared< LightTimeConvergenceCriteria >( ),
                                                                    true,
-                                                                   linkEndMotionQuadratureSettings ) );
+                                                                   dsnDopplerQuadratureSettings ) );
             }
             else if( observableAndLinkEnds.first == dsn_n_way_range )
             {
@@ -384,10 +384,10 @@ inline Eigen::VectorXd simulateAndGetResiduals(
         const std::shared_ptr< ObservationCollection< long double, Time > >& observationCollection,
         SystemOfBodies& bodies,
         const bool includeSolarCoronaCorrection,
-        const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings = nullptr )
+        const std::shared_ptr< DsnDopplerQuadratureSettings > dsnDopplerQuadratureSettings = nullptr )
 {
     std::vector< std::shared_ptr< ObservationModelSettings > > observationModelSettings =
-            createMroObservationModelSettings( observationCollection, includeSolarCoronaCorrection, linkEndMotionQuadratureSettings );
+            createMroObservationModelSettings( observationCollection, includeSolarCoronaCorrection, dsnDopplerQuadratureSettings );
     std::vector< std::shared_ptr< ObservationSimulatorBase< long double, Time > > > observationSimulators =
             createObservationSimulators< long double, Time >( observationModelSettings, bodies );
     std::vector< std::shared_ptr< ObservationSimulationSettings< Time > > > observationSimulationSettings =

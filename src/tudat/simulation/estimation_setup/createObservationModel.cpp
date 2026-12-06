@@ -134,7 +134,7 @@ std::shared_ptr< ground_stations::StationFrequencyInterpolator > getTransmitting
 std::shared_ptr< LinkEndMotionQuadrature > createLinkEndMotionQuadrature(
         const simulation_setup::SystemOfBodies& bodies,
         const LinkEnds& linkEnds,
-        const std::shared_ptr< LinkEndMotionQuadratureSettings > quadratureSettings )
+        const std::shared_ptr< DsnDopplerQuadratureSettings > quadratureSettings )
 {
     // Per link end (transmitter to receiver): state of its body, and position of its reference point w.r.t. the body
     std::vector< std::function< Eigen::Vector6d( const Time& ) > > bodyStateFunctions;
@@ -182,7 +182,10 @@ std::shared_ptr< LinkEndMotionQuadrature > createLinkEndMotionQuadrature(
             } );
         }
     }
-    return std::make_shared< LinkEndMotionQuadrature >( bodyStateFunctions, referencePointPositionFunctions, quadratureSettings );
+    return std::make_shared< LinkEndMotionQuadrature >( bodyStateFunctions,
+                                                        referencePointPositionFunctions,
+                                                        quadratureSettings->maximumSubIntervalLength_,
+                                                        quadratureSettings->numberOfNodes_ );
 }
 
 }  // namespace observation_models
