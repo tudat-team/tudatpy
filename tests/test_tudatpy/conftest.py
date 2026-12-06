@@ -1,9 +1,25 @@
 import os
 import socket
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 
 import pytest
 import requests
+
+_TESTS_DIR = Path(__file__).resolve().parent
+
+
+@pytest.fixture(scope="session")
+def data_dir() -> Path:
+    """Return the tudatpy test data directory, ``tests/test_tudatpy/data``."""
+    return _TESTS_DIR / "data"
+
+
+@pytest.fixture(scope="session")
+def tudat_data_dir() -> Path:
+    """Return the shared Tudat (C++) test data directory, ``tests/test_tudat/data``."""
+    return _TESTS_DIR.parent / "test_tudat" / "data"
+
 
 _REMOTE_SERVICE_UNAVAILABLE_STATUSES = (429, 500, 502, 503, 504)
 _GATEWAY_ERROR_MESSAGES = (
@@ -31,15 +47,17 @@ def _is_connectivity_failure(exception):
         exception_message = str(exception)
         # Astroquery's TAP client omits the response object, so its gateway errors are identified
         # by their message. Gaia's TAP backend also returns "Error 500:\nnull" during outages, and
-        # "429" when rate-limiting: match these exact error bodies while leaving other HTTP 500
-        # errors without a response (including query errors) as failures.
+        # "429" when rate-limiting. During maintenance it serves an HTML page with status 200 instead
+        # of redirecting the job submission, which astroquery reports as "OK". Match these exact
+        # error bodies while leaving other HTTP 500 errors without a response (including query
+        # errors) as failures.
         return (
             (
                 exception.response is not None
                 and exception.response.status_code in _REMOTE_SERVICE_UNAVAILABLE_STATUSES
             )
             or any(message in exception_message for message in _GATEWAY_ERROR_MESSAGES)
-            or exception_message.split() in (["Error", "500:", "null"], ["429"])
+            or exception_message.split() in (["Error", "500:", "null"], ["429"], ["OK"])
         )
     if isinstance(exception, HTTPError):
         return exception.code in _REMOTE_SERVICE_UNAVAILABLE_STATUSES
