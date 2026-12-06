@@ -10,6 +10,7 @@
 # Set the source files.
 set(observation_models_SOURCES
         "lightTimeSolution.cpp"
+        "linkEndMotionQuadrature.cpp"
         "observableTypes.cpp"
         "linkTypeDefs.cpp"
         "observationViabilityCalculator.cpp"
@@ -62,6 +63,7 @@ set(observation_models_HEADERS
         "corrections/tabulatedMediaCorrection.h"
         "corrections/solarCoronaCorrection.h"
         "dsnNWayAveragedDopplerObservationModel.h"
+        "linkEndMotionQuadrature.h"
         )
 
 TUDAT_ADD_LIBRARY("observation_models"

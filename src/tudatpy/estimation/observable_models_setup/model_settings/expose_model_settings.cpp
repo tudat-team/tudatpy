@@ -1411,12 +1411,17 @@ Create with :func:`~tudatpy.estimation.observable_models_setup.model_settings.li
 
     m.def(
             "link_end_motion_quadrature_settings",
-            []( const double maximumPanelLength, const unsigned int numberOfNodes, const double maximumCountTime ) {
-                return std::make_shared< tom::LinkEndMotionQuadratureSettings >( maximumPanelLength, numberOfNodes, maximumCountTime );
+            []( const double maximumPanelLength,
+                const unsigned int numberOfNodes,
+                const double maximumCountTime,
+                const double displacementTolerance ) {
+                return std::make_shared< tom::LinkEndMotionQuadratureSettings >(
+                        maximumPanelLength, numberOfNodes, maximumCountTime, displacementTolerance );
             },
             py::arg( "maximum_panel_length" ) = 30.0,
             py::arg( "number_of_nodes" ) = 7,
             py::arg( "maximum_count_time" ) = 100.0,
+            py::arg( "displacement_tolerance" ) = 1.0E-2,
             R"doc(
 
 Function for creating settings to compute the change of the light time over a DSN averaged Doppler count from the link-end motion.
@@ -1436,6 +1441,11 @@ number_of_nodes : int, default = 7
 
 maximum_count_time : float, default = 100.0
     Doppler count time (in seconds) below which the quadrature is used; for longer counts the two light times are differenced.
+
+displacement_tolerance : float, default = 1.0E-2
+    Maximum difference (in meters) between the displacement of a link end's body from the quadrature of its velocity and from the
+    difference of its positions at the start and end of its interval. If it is exceeded (velocity inconsistent with the
+    positions), the two light times are differenced.
 
 Returns
 -------

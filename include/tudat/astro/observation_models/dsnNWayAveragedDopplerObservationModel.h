@@ -25,9 +25,9 @@
 #include "tudat/astro/ground_stations/transmittingFrequencies.h"
 #include "tudat/astro/observation_models/observableTypes.h"
 #include "tudat/astro/basic_astro/frequencyBands.h"
+#include "tudat/astro/observation_models/linkEndMotionQuadrature.h"
 #include "tudat/astro/observation_models/nWayRangeObservationModel.h"
 #include "tudat/astro/observation_models/transmissionFrequencyInterface.h"
-#include "tudat/math/quadrature/gaussianQuadrature.h"
 
 namespace tudat
 {
@@ -116,25 +116,6 @@ inline double getDsnNWayAveragedDopplerScalingFactor(
                                       : mathematical_constants::getFloatingInteger< ObservationScalarType >( -1.0 ) ) *
             frequency / integrationTime / physical_constants::getSpeedOfLight< double >( );
 }
-
-//! Settings for computing the change of the light time over a Doppler count from the motion of the link ends (Gauss-Legendre
-//! quadrature of the link-end velocities), instead of differencing the light times at the start and end of the count
-struct LinkEndMotionQuadratureSettings {
-    LinkEndMotionQuadratureSettings( const double maximumPanelLength = 30.0,
-                                     const unsigned int numberOfNodes = 7,
-                                     const double maximumCountTime = 100.0 ):
-        maximumPanelLength_( maximumPanelLength ), numberOfNodes_( numberOfNodes ), maximumCountTime_( maximumCountTime )
-    {}
-
-    // Maximum length of a quadrature panel (s); the interval at each link end is split into equal panels of at most this length
-    double maximumPanelLength_;
-
-    // Number of Gauss-Legendre nodes per panel
-    unsigned int numberOfNodes_;
-
-    // Count time below which the quadrature is used (s); for longer counts the two light times are differenced
-    double maximumCountTime_;
-};
 
 template< typename ObservationScalarType = double, typename TimeType = Time >
 class DsnNWayAveragedDopplerObservationModel : public ObservationModel< 1, ObservationScalarType, TimeType >
@@ -332,8 +313,8 @@ public:
 
         // Change of the light time over the count from the link-end displacements, instead of differencing the two light times,
         // whose rounding dominates the numerical error at short count times
-        if( linkEndMotionQuadratureSettings_ != nullptr &&
-            static_cast< double >( integrationTime ) < linkEndMotionQuadratureSettings_->maximumCountTime_ )
+        if( linkEndMotionQuadrature_ != nullptr &&
+            static_cast< double >( integrationTime ) < linkEndMotionQuadrature_->getSettings( )->maximumCountTime_ )
         {
             ObservationScalarType lightTimeChange = computeLightTimeChange(
                     static_cast< ObservationScalarType >( receptionTdbEndTime - receptionTdbStartTime ), arcStartLinkEndStates );
@@ -399,22 +380,13 @@ public:
         return subtractDopplerSignature_;
     }
 
-    /*! Set the link-end motion (per link end, transmitter first: body state in the global frame; position w.r.t. the body, or
-     * nullptr for a body center) and the quadrature settings, used to compute the light-time change over the count from
-     * link-end displacements instead of differencing the two light times, whose rounding dominates the numerical error at short
-     * count times.
+    /*! Set the computation of the link-end displacements over the count, used to compute the light-time change over counts
+     * shorter than LinkEndMotionQuadratureSettings::maximumCountTime_ without differencing the two light times, whose rounding
+     * dominates the numerical error at short count times
      */
-    void setLinkEndMotionFunctions( const std::vector< std::function< Eigen::Vector6d( const Time& ) > >& linkEndBodyStateFunctions,
-                                    const std::vector< std::function< Eigen::Vector3d( const Time& ) > >& linkEndStationPositionFunctions,
-                                    const std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings )
+    void setLinkEndMotionQuadrature( const std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature )
     {
-        linkEndBodyStateFunctions_ = linkEndBodyStateFunctions;
-        linkEndStationPositionFunctions_ = linkEndStationPositionFunctions;
-        linkEndMotionQuadratureSettings_ = linkEndMotionQuadratureSettings;
-        quadratureNodes_ = numerical_quadrature::getGaussQuadratureNodesAndWeights< double >( )->getNodes(
-                linkEndMotionQuadratureSettings->numberOfNodes_ );
-        quadratureWeights_ = numerical_quadrature::getGaussQuadratureNodesAndWeights< double >( )->getWeights(
-                linkEndMotionQuadratureSettings->numberOfNodes_ );
+        linkEndMotionQuadrature_ = linkEndMotionQuadrature;
     }
 
     std::map< std::pair< LinkEndType, LinkEndType >, std::vector< std::shared_ptr< LightTimeCalculatorBase > > >
@@ -459,103 +431,42 @@ private:
     }
 
     /*! Change of the light time (with corrections) between the signals received at the start and at the end of the count,
-     * without differencing the two light times. Per leg j: Delta rho_j / c + Delta C_j, with the exact
-     * Delta rho_j = ( 2 r_j . Delta r_j + |Delta r_j|^2 ) / ( |r_j + Delta r_j| + |r_j| ), and Delta r_j from the displacements
-     * of its two link ends over the count (body velocity integrated by Gauss-Legendre quadrature, plus the change of the
-     * position w.r.t. the body). NaN if a body's velocity is inconsistent with its positions.
+     * without differencing the two light times (see LinkEndMotionQuadrature). NaN if a body's velocity is inconsistent with its
+     * positions.
      */
     ObservationScalarType computeLightTimeChange( const ObservationScalarType receptionIntervalLength,
                                                   const std::vector< Eigen::Matrix< double, 6, 1 > >& arcStartLinkEndStates )
     {
-        // Interval at each link end (transmitter, retransmitter, receiver)
+        // Per leg, change over the count of the light time (with corrections) and of its corrections
         std::vector< std::shared_ptr< LightTimeCalculator< ObservationScalarType, TimeType > > > startLegs =
                 arcStartObservationModel_->getLightTimeCalculators( );
         std::vector< std::shared_ptr< LightTimeCalculator< ObservationScalarType, TimeType > > > endLegs =
                 arcEndObservationModel_->getLightTimeCalculators( );
-        std::vector< ObservationScalarType > intervalLengths = { 0.0, 0.0, receptionIntervalLength };
-        for( int leg = 1; leg >= 0; leg-- )
+        std::vector< double > legLightTimeChanges( startLegs.size( ) );
+        std::vector< double > legCorrectionChanges( startLegs.size( ) );
+        for( unsigned int leg = 0; leg < startLegs.size( ); leg++ )
         {
-            intervalLengths.at( leg ) = intervalLengths.at( leg + 1 ) -
-                    ( endLegs.at( leg )->getCurrentIdealLightTime( ) + endLegs.at( leg )->getCurrentLightTimeCorrection( ) -
-                      startLegs.at( leg )->getCurrentIdealLightTime( ) - startLegs.at( leg )->getCurrentLightTimeCorrection( ) );
+            legCorrectionChanges.at( leg ) = static_cast< double >( endLegs.at( leg )->getCurrentLightTimeCorrection( ) -
+                                                                    startLegs.at( leg )->getCurrentLightTimeCorrection( ) );
+            legLightTimeChanges.at( leg ) = static_cast< double >( endLegs.at( leg )->getCurrentIdealLightTime( ) -
+                                                                   startLegs.at( leg )->getCurrentIdealLightTime( ) ) +
+                    legCorrectionChanges.at( leg );
         }
 
-        // Displacement over the count at each link-end time of the start signal (transmission; reception and retransmission at the
-        // retransmitter, which differ by the retransmission delay; reception)
+        // Link-end times of the signal received at the start of the count
         const std::vector< TimeType >& startLinkEndTimes =
                 arcStartObservationModel_->getFullLinkLightTimeCalculator( )->getCurrentLinkEndTimes( );
-        std::vector< Eigen::Matrix< ObservationScalarType, 3, 1 > > displacements( 4 );
-        for( unsigned int i = 0; i < 4; i++ )
-        {
-            if( i == 2 && startLinkEndTimes.at( 2 ) == startLinkEndTimes.at( 1 ) )
-            {
-                displacements.at( 2 ) = displacements.at( 1 );
-                continue;
-            }
-            const unsigned int linkEndIndex = ( i + 1 ) / 2;
-            const Time startTime = Time( startLinkEndTimes.at( i ) );
-            const Time endTime = startTime + static_cast< long double >( intervalLengths.at( linkEndIndex ) );
-            int numberOfSubintervals =
-                    std::max( 1,
-                              static_cast< int >( std::ceil( std::fabs( static_cast< double >( intervalLengths.at( linkEndIndex ) ) ) /
-                                                             linkEndMotionQuadratureSettings_->maximumPanelLength_ ) ) );
-            ObservationScalarType subintervalLength =
-                    intervalLengths.at( linkEndIndex ) / static_cast< ObservationScalarType >( numberOfSubintervals );
-            displacements.at( i ).setZero( );
-            for( int j = 0; j < numberOfSubintervals; j++ )
-            {
-                for( int k = 0; k < quadratureNodes_.size( ); k++ )
-                {
-                    const Time nodeTime =
-                            startTime + static_cast< long double >( ( j + 0.5 + 0.5 * quadratureNodes_[ k ] ) * subintervalLength );
-                    displacements.at( i ) += static_cast< ObservationScalarType >( 0.5 * quadratureWeights_[ k ] ) * subintervalLength *
-                            linkEndBodyStateFunctions_.at( linkEndIndex )( nodeTime )
-                                    .segment( 3, 3 )
-                                    .template cast< ObservationScalarType >( );
-                }
-            }
 
-            // Guard against an ephemeris whose velocity is inconsistent with its positions
-            Eigen::Vector3d positionChange = linkEndBodyStateFunctions_.at( linkEndIndex )( endTime ).segment( 0, 3 ) -
-                    linkEndBodyStateFunctions_.at( linkEndIndex )( startTime ).segment( 0, 3 );
-            if( ( displacements.at( i ).template cast< double >( ) - positionChange ).norm( ) > 1.0E-2 )
-            {
-                return TUDAT_NAN;
-            }
-
-            // Change of the position w.r.t. the body (small, so differenced directly)
-            if( linkEndStationPositionFunctions_.at( linkEndIndex ) != nullptr )
-            {
-                displacements.at( i ) += ( linkEndStationPositionFunctions_.at( linkEndIndex )( endTime ) -
-                                           linkEndStationPositionFunctions_.at( linkEndIndex )( startTime ) )
-                                                 .template cast< ObservationScalarType >( );
-            }
-        }
-
-        // Change of the total light time
-        ObservationScalarType lightTimeChange = 0.0;
-        for( unsigned int leg = 0; leg < 2; leg++ )
-        {
-            Eigen::Matrix< ObservationScalarType, 3, 1 > legVector =
-                    ( arcStartLinkEndStates.at( 2 * leg + 1 ).segment( 0, 3 ) - arcStartLinkEndStates.at( 2 * leg ).segment( 0, 3 ) )
-                            .template cast< ObservationScalarType >( );
-            Eigen::Matrix< ObservationScalarType, 3, 1 > legVectorChange = displacements.at( 2 * leg + 1 ) - displacements.at( 2 * leg );
-            lightTimeChange += ( 2.0 * legVector.dot( legVectorChange ) + legVectorChange.squaredNorm( ) ) /
-                            ( ( legVector + legVectorChange ).norm( ) + legVector.norm( ) ) /
-                            physical_constants::getSpeedOfLight< ObservationScalarType >( ) +
-                    ( endLegs.at( leg )->getCurrentLightTimeCorrection( ) - startLegs.at( leg )->getCurrentLightTimeCorrection( ) );
-        }
-        return lightTimeChange;
+        return linkEndMotionQuadrature_->computeLightTimeChange(
+                static_cast< double >( receptionIntervalLength ),
+                legLightTimeChanges,
+                legCorrectionChanges,
+                std::vector< Time >( startLinkEndTimes.begin( ), startLinkEndTimes.end( ) ),
+                arcStartLinkEndStates );
     }
 
-    // Link-end motion and quadrature settings (see setLinkEndMotionFunctions); no quadrature if the settings are nullptr
-    std::vector< std::function< Eigen::Vector6d( const Time& ) > > linkEndBodyStateFunctions_;
-    std::vector< std::function< Eigen::Vector3d( const Time& ) > > linkEndStationPositionFunctions_;
-    std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings_;
-
-    // Gauss-Legendre nodes and weights on [-1, 1]
-    Eigen::ArrayXd quadratureNodes_;
-    Eigen::ArrayXd quadratureWeights_;
+    // Light-time change over the count from the link-end motion (see setLinkEndMotionQuadrature); nullptr: light times differenced
+    std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature_;
 
     // N-way range observation model associated with the start of the Doppler integration time.
     std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcStartObservationModel_;

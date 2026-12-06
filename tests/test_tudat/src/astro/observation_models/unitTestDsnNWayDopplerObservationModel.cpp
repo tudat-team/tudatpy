@@ -528,7 +528,7 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLightTimeChangeFromDisplacements
     }
 }
 
-// Quadrature settings: count-time threshold, number of nodes and maximum panel length
+// Quadrature settings: count-time threshold, displacement tolerance, number of nodes and maximum panel length
 BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings )
 {
     LinkEnds linkEnds;
@@ -554,6 +554,12 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerLinkEndMotionQuadratureSettings 
     }
     BOOST_CHECK( computeDoppler( thresholdModel, observationSet, observationTime, 10.0 ) !=
                  computeDoppler( differencingModel, observationSet, observationTime, 10.0 ) );
+
+    // Displacement tolerance: if exceeded (always, for a zero tolerance), the light times are differenced (identical observable)
+    std::shared_ptr< observation_models::ObservationModel< 1, long double, Time > > zeroToleranceModel = createDopplerModel(
+            bodies, linkEnds, std::make_shared< observation_models::LinkEndMotionQuadratureSettings >( 30.0, 7, 100.0, 0.0 ) );
+    BOOST_CHECK_EQUAL( computeDoppler( zeroToleranceModel, observationSet, observationTime, 10.0 ),
+                       computeDoppler( differencingModel, observationSet, observationTime, 10.0 ) );
 
     // Quadrature error for a 90 s count (three 30 s panels with the default settings), w.r.t. 20 nodes on panels of at most 5 s, largest
     // over 10 epochs of the pass: default settings, 2 nodes on one 90 s panel, and 2 nodes on panels of at most 10 s

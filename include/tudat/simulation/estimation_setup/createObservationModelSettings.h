@@ -20,7 +20,7 @@
 
 #include <Eigen/Core>
 
-#include "tudat/astro/observation_models/dsnNWayAveragedDopplerObservationModel.h"
+#include "tudat/astro/observation_models/linkEndMotionQuadrature.h"
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/astro/observation_models/lightTimeSolution.h"
 #include "tudat/astro/observation_models/linkTypeDefs.h"
@@ -1013,7 +1013,7 @@ private:
     bool subtractDopplerSignature_;
 
     // Settings for computing the change of the light time over the count from the link-end motion instead of differencing the
-    // two light times (nullptr: differenced; see DsnNWayAveragedDopplerObservationModel::setLinkEndMotionFunctions)
+    // two light times (nullptr: differenced; see LinkEndMotionQuadrature)
     std::shared_ptr< LinkEndMotionQuadratureSettings > linkEndMotionQuadratureSettings_;
 };
 

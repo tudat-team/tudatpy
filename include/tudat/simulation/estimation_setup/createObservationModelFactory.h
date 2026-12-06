@@ -1409,10 +1409,10 @@ public:
                             } );
                         }
                     }
-                    dsnNWayAveragedDopplerModel->setLinkEndMotionFunctions(
+                    dsnNWayAveragedDopplerModel->setLinkEndMotionQuadrature( std::make_shared< LinkEndMotionQuadrature >(
                             bodyStateFunctions,
                             stationPositionFunctions,
-                            dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) );
+                            dsnNWayAveragedDopplerObservationSettings->getLinkEndMotionQuadratureSettings( ) ) );
                 }
                 observationModel = dsnNWayAveragedDopplerModel;
                 break;
