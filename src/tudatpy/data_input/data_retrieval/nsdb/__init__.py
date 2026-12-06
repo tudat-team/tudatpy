@@ -49,7 +49,7 @@ from .frame import (
 )
 from .parser import DatasetRecord, FormatColumn, parse
 from .summary import DatasetSummary
-from .systems import Category, NSDBReader, NeptuneNSDB, UranusNSDB
+from .systems import Category, NSDBReader, NeptuneNSDB, PlutoNSDB, UranusNSDB
 
 __all__ = [
     "CacheEntry",
@@ -76,6 +76,7 @@ __all__ = [
     "NSDBReader",
     "NSDBUnsupportedDatasetError",
     "NeptuneNSDB",
+    "PlutoNSDB",
     "UranusNSDB",
     "ObservationType",
     "ReceptorType",

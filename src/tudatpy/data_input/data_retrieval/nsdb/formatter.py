@@ -41,7 +41,14 @@ _SEPARATION = ("separation", "distance")
 #: "(alpha, h)", or spell the component out, as "Hour of right ascension".
 _HOURS = ("alpha, h", "hour of right ascension", "hours of right ascension")
 _MINUTES = ("alpha, m", "minute of right ascension", "minutes of right ascension")
-_SECONDS = ("alpha, s", "second of right ascension", "seconds of right ascension")
+#: "Secondes" is the French spelling, which pm0002 uses throughout.
+_SECONDS = (
+    "alpha, s",
+    "second of right ascension",
+    "seconds of right ascension",
+    "seconde of right ascension",
+    "secondes of right ascension",
+)
 #: Words that mark a coordinate or separation column rather than a time-of-day one.
 _COORDINATE_WORDS = (
     "right ascension",
@@ -55,18 +62,32 @@ _COORDINATE_WORDS = (
 )
 
 _DEGREES = ("delta, deg", "degree of declination", "degrees of declination")
-_ARCMINUTES = ("delta, '", "arcminute of declination", "arcminutes of declination")
+#: "Arcmin." and "Arcsec." are the abbreviations pm0002 uses.
+_ARCMINUTES = (
+    "delta, '",
+    "arcminute of declination",
+    "arcminutes of declination",
+    "arcmin. of declination",
+)
 #: The arcsecond is written as two apostrophes or as a double quote.
 _ARCSECONDS = (
     "delta, ''",
     'delta, "',
     "arcsecond of declination",
     "arcseconds of declination",
+    "arcsec. of declination",
 )
 
 
 def _normalise(name: object) -> str:
-    return re.sub(r"\s+", " ", str(name).strip().lower())
+    """A column description folded for matching.
+
+    Articles are dropped: pm0002 writes "Minutes of the right ascension of
+    Pluto" where every other descriptor writes "minute of right ascension", and
+    the article is the only difference.
+    """
+    text = re.sub(r"\s+", " ", str(name).strip().lower())
+    return re.sub(r"\bthe\b\s*", "", text)
 
 
 def _find(columns, needles, *, exclude=()) -> str | None:
@@ -533,11 +554,17 @@ def _find_xy(columns, axis: str) -> str | None:
     """The column whose description starts with ``X`` or ``Y`` as a word.
 
     The axis must be followed by a delimiter, so ``Y, arcsec`` matches but
-    ``Year of the moment`` does not.
+    ``Year of the moment`` does not.  A description may also name the axis in
+    parentheses after a longer phrase, as pm0016's ``differential X-coordinate
+    (X, arcsec)`` does, so a parenthesised axis is accepted as a fallback.
     """
     for column in columns:
         text = _normalise(column)
         if text == axis or (text.startswith(axis) and text[len(axis)] in ", ("):
+            return column
+    for column in columns:
+        text = _normalise(column)
+        if re.search(rf"\(\s*{axis}\s*[,)]", text):
             return column
     # "X, Y (pos angle, separation)" declares both axes in one label, so the
     # pair is a position angle and a separation rather than two offsets.
@@ -659,7 +686,10 @@ def format_frame(
         raise NSDBFormatError(f"{record.identifier}: {override.unsupported}")
 
     parameters = record.informations
-    kind = aliases.coordinate_kind(parameters.get("coordinates", ""))
+    if override is not None and override.coordinate_kind:
+        kind = CoordinateKind(override.coordinate_kind)
+    else:
+        kind = aliases.coordinate_kind(parameters.get("coordinates", ""))
     # A relative measurement is one referred to another body: X/Y offsets,
     # differential RA/Dec, or a position angle and separation.  Only a plain
     # RA/Dec pair is absolute.
@@ -742,7 +772,13 @@ def format_frame(
             frame[target] = values
     else:
         if kind is CoordinateKind.POSITION_ANGLE_SEPARATION:
-            first = _find(columns, _POSITION_ANGLE, exclude=_SEPARATION)
+            # A descriptor may name a second angle that is not the observable:
+            # pm0014 carries the HST's WFC roll angle, "position angle of the
+            # HST's V3 axis", beside Charon's own position angle.  The roll
+            # angle is an instrument attitude, so it is excluded.
+            first = _find(
+                columns, _POSITION_ANGLE, exclude=_SEPARATION + ("roll", "axis")
+            )
             second = _find(columns, _SEPARATION)
             # Some descriptors split the position angle into degrees and minutes,
             # each with its own sentinel, so the pair has to be composed.

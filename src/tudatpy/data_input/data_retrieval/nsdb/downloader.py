@@ -22,6 +22,20 @@ _ROW = re.compile(
     re.IGNORECASE,
 )
 
+#: Pluto's page splits the count in two, ``P1 Other``, so its rows carry two
+#: numbers where every other page carries one.  Either may be blank.  Its type
+#: column also writes ``CCD  abs`` where the other pages write ``CCD, abs``, so
+#: the receptor and the absolute/relative marker are matched explicitly rather
+#: than split on whitespace.
+_ROW_TWO_COUNTS = re.compile(
+    r"^\s*(\d{4})\s*-\s*(\d{4})\s+(\d*)\s+(\d*)\s*(\S+\s+(?:abs|rel))\s{2,}(.+?)\s{2,}"
+    r".*?-\s+([a-z]{2}\d{4})\s+(\S+)\s*$",
+    re.IGNORECASE,
+)
+
+#: The header line that announces a split count column.
+_TWO_COUNTS = re.compile(r"\bP1\s+Other\b", re.IGNORECASE)
+
 
 class NSDBDownloader:
     """Fetches descriptors and data files, going through the cache.
@@ -128,11 +142,19 @@ class NSDBDownloader:
         text = response.text
         summaries: list[DatasetSummary] = []
         seen: set[str] = set()
+        # Pluto's page counts the P1 satellite and the others separately, so its
+        # rows carry two numbers where every other page carries one.
+        pattern = _ROW_TWO_COUNTS if _TWO_COUNTS.search(text) else _ROW
         for line in text.splitlines():
-            match = _ROW.match(line)
+            match = pattern.match(line)
             if match is None:
                 continue
-            start, end, count, kind, site, identifier, entry_date = match.groups()
+            if pattern is _ROW_TWO_COUNTS:
+                start, end, first, second, kind, site, identifier, entry_date = match.groups()
+                count = int(first or 0) + int(second or 0)
+            else:
+                start, end, count, kind, site, identifier, entry_date = match.groups()
+                count = int(count)
             if identifier in seen:
                 continue
             seen.add(identifier)
@@ -143,7 +165,7 @@ class NSDBDownloader:
                     category=category.name,
                     start_year=int(start),
                     end_year=int(end),
-                    n_positions=int(count),
+                    n_positions=count,
                     observation_type=kind.strip(),
                     site=site.strip(),
                     entry_date=entry_date.strip(),

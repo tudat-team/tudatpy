@@ -30,11 +30,19 @@ _PLANET = re.compile(r"^(?:(\d+)\s*-\s*)?(.+)$")
 #: ``N1 - Triton : 433``, ``N1-Triton:433``, ``02 - N2 Nereid : 91``, where the
 #: leading number is the satellite's own number rather than a designation, and
 #: ``S/2002 N 1``, a provisional designation with no permanent number yet.
-_SATELLITE = re.compile(r"^([A-Za-z]\d+|S/\d{4}\s*[A-Z]\s*\d+)?\s*-?\s*(.*)$")
+#: Pluto's descriptors write the designation without the ``S/`` and the year,
+#: as ``P1 Charon`` or ``2005 P1``, so a bare ``<year> P<n>`` is accepted too.
+_SATELLITE = re.compile(
+    r"^([A-Za-z]\d+|\d{4}\s*[A-Z]\s*\d+|S/\d{4}\s*[A-Z]\s*\d+)?\s*-?\s*(.*)$"
+)
 
 #: A provisional designation on its own, e.g. ``S/2002 N05`` or ``S/2023 U1``.
 #: The planet letter is not always N: the Uranian descriptors write U.
 _PROVISIONAL = re.compile(r"^S/\d{4}\s*[A-Z]\s*\d+$")
+
+#: Pluto's short form of a provisional designation, ``2005 P1``, which carries
+#: the discovery year but not the ``S/`` prefix.
+_PROVISIONAL_SHORT = re.compile(r"^\d{4}\s*[A-Z]\s*\d+$")
 
 #: ``083 - Bordeaux``, ``H80 -``, ``999 Bordeaux-Floirac``, ``Cambridge``.
 _OBSERVATORY = re.compile(r"^(?:(\d+|[A-Z]\d{2})\s*-?\s*)?(.*)$")
@@ -136,9 +144,15 @@ class DatasetRecord:
 
 
 def _text_of(html: str) -> str:
-    """The descriptor body, with tags stripped."""
-    match = re.search(r"<PRE>(.*?)</PRE>", html, re.IGNORECASE | re.DOTALL)
-    body = match.group(1) if match else html
+    """The descriptor body, with tags stripped.
+
+    A descriptor may close and reopen ``<PRE>`` around a block it wants to
+    render differently, as pm0014 does around its LaTeX equations.  Taking only
+    the first block would drop everything after it, including the Format
+    section, so every block is joined in order.
+    """
+    blocks = re.findall(r"<PRE>(.*?)</PRE>", html, re.IGNORECASE | re.DOTALL)
+    body = "\n".join(blocks) if blocks else html
     body = re.sub(r"<[^>]+>", "", body)
     return body.replace("\ufffd", "?").replace("\r\n", "\n").replace("\r", "\n")
 
@@ -165,6 +179,10 @@ def _parse_fields(block: str) -> dict[str, str]:
     A line matching ``key: value`` starts a new field; anything else continues the
     previous one.  Keys exclude ``-`` and ``:``, which is what stops a continuation
     such as ``188 - Z6: The 60-cm Zeiss Reflector`` becoming a key of its own.
+
+    A repeated key is joined rather than overwritten: pm0010 writes one
+    ``satellites:`` line per body, and keeping only the last would leave a single
+    satellite in a five-satellite dataset.
     """
     fields: dict[str, list[str]] = {}
     key: str | None = None
@@ -249,18 +267,32 @@ def _parse_satellites(block: str) -> dict[str, dict]:
     8``, ``1 - S/2002 N 1 : 17`` and ``200205 - S/2002 N05 : 26`` all occur.
     """
     satellites: dict[str, dict] = {}
-    # Entries are separated by a comma or, in the Uranian descriptors, by
-    # nothing at all: "U1-Ariel : 42 U2-Umbriel : 47".  Split before each
-    # designation, which is a letter-digit pair at the start of an entry.  A
-    # designation may follow the satellite's own index ("16 - U16-Caliban"),
-    # so the split must not fire between the two.
-    text = re.sub(r"(?<!\d\s-)\s+(?=[A-Za-z]\d+\s*-)", ",", block.replace("\n", " "))
+    # Entries are separated by a comma or, in the Uranian and Plutonian
+    # descriptors, by nothing at all: "U1-Ariel : 42 U2-Umbriel : 47" and
+    # "2 - 2005 P1 : 4 3 - 2005 P2 : 4".  Every entry ends with its count, so
+    # splitting after ": <count>" is unambiguous, where splitting before a
+    # designation has to guess whether a leading number is an index or part of
+    # the designation.  A count may be prose (um0086's "see reference
+    # satellites"), which ends the entry just as a number does.  The next entry
+    # starts with either a designation ("U2-Umbriel") or a bare index
+    # ("3 - 2005 P2"), so both are accepted.
+    text = re.sub(
+        r"(:\s*(?:\d+|see\b[^:]*?))\s+(?=(?:\d+\s*-|[A-Za-z]\d+\s*-))",
+        r"\1,",
+        block.replace("\n", " "),
+    )
     for entry in text.split(","):
         entry = entry.strip()
         if not entry:
             continue
         head, _, count = entry.rpartition(":")
         if not head:
+            head, count = entry, ""
+        # A count may be prose rather than a number: um0086 writes "U1-Ariel :
+        # see reference satellites", naming the bodies the row is measured
+        # against instead of counting positions.  The entry still names a
+        # satellite, so the count is dropped rather than the entry.
+        if count.strip() and not count.strip().isdigit():
             head, count = entry, ""
         # A leading number is the satellite's own index, which the data file
         # repeats in its "N sat" column.  It may be followed by a designation
@@ -275,8 +307,14 @@ def _parse_satellites(block: str) -> dict[str, dict]:
             continue
         designation, name = match.groups()
         name = name.strip()
+        # A name may carry a prose note where the count belongs, as um0086's
+        # "Ariel : see reference satellites" does.  The note is not part of the
+        # name, so it is dropped.
+        name = re.sub(r"\s*:\s*see\b.*$", "", name, flags=re.IGNORECASE).strip()
         # A provisional designation is the name when no permanent one is given.
-        if not name and designation and _PROVISIONAL.match(designation):
+        if not name and designation and (
+            _PROVISIONAL.match(designation) or _PROVISIONAL_SHORT.match(designation)
+        ):
             name, designation = designation, ""
         # An entry may carry only an index, as uo0009's "21 - U21-" does.  Keep
         # it so the data file's own index still resolves, and let an override

@@ -53,6 +53,17 @@ INFORMATION_KEYS: dict[str, str] = {
 COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     (re.compile(r"^absolute"), CoordinateKind.RA_DEC),
     (re.compile(r"right ascension.*declination"), CoordinateKind.RA_DEC),
+    # "X, Y (pos angle, separation)" declares both axes in one label, so the
+    # pair is a position angle and a separation rather than two offsets.  The
+    # parenthesised form is required: "X, Y relative to the given Pluto's
+    # reference position" also contains "pos", and is a pair of offsets.
+    (re.compile(r"^x\s*,\s*y\s*\(\s*pos"), CoordinateKind.POSITION_ANGLE_SEPARATION),
+    # "X, Y relative to Pluto", "X, Y relative to the given Pluto's reference
+    # position" and "X,Y" are all pairs of offsets.
+    (re.compile(r"^x\s*,\s*y\b"), CoordinateKind.CARTESIAN_XY),
+    # "differential X, Y relative to Pluto" is a pair of offsets, not a
+    # differential right ascension and declination.
+    (re.compile(r"^differential\s+x\s*,\s*y\b"), CoordinateKind.CARTESIAN_XY),
     (re.compile(r"^differential\b"), CoordinateKind.RA_DEC),
     (re.compile(r"delta\s*\(\s*alpha"), CoordinateKind.RA_DEC),
     # "differences in rigth ascension and declination" (sic), and
@@ -61,11 +72,8 @@ COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     (re.compile(r"delta\s*\(\s*r\.?\s*a\.?"), CoordinateKind.RA_DEC),
     # "Pos. angle, distance".
     (re.compile(r"^pos\.?\s*angle.*(distance|separation)"), CoordinateKind.POSITION_ANGLE_SEPARATION),
-    # "X, Y (pos angle, separation)".
-    (re.compile(r"^x\s*,\s*y.*pos"), CoordinateKind.POSITION_ANGLE_SEPARATION),
     # "D(R.A.), D(Decl.)".
     (re.compile(r"^d\s*\(\s*r\.?\s*a\.?"), CoordinateKind.RA_DEC),
-    (re.compile(r"^x\s*,\s*y\b"), CoordinateKind.CARTESIAN_XY),
     (
         re.compile(r"(separation|distance).*position angle"),
         CoordinateKind.POSITION_ANGLE_SEPARATION,
@@ -131,6 +139,8 @@ TIME_SCALES: dict[str, str] = {
     "ut1": "ut1",
     "tai": "tai",
     "tt": "tt",
+    # TDT is the older name for TT; the difference is below a millisecond.
+    "tdt": "tt",
     "tdb": "tdb",
     "tcb": "tcb",
     "tcg": "tcg",
@@ -272,6 +282,11 @@ SATELLITE_NAMES: dict[str, str] = {
     "s/2001 u 2": "Ferdinand",
     "s/2001 u 3": "Francisco",
     "s/2003 u 3": "Margaret",
+    # Plutonian designations that have since been named.  The descriptors write
+    # the short form "2005 P1" as well as the full "S/2011 (134340) 1".
+    "2005 p1": "Hydra",
+    "2005 p2": "Nix",
+    "s/2011 (134340) 1": "Kerberos",
 }
 
 

@@ -43,6 +43,10 @@ class DatasetOverride:
         telescope_index: Format-column value to observatory code, when the
             descriptor's acronyms cannot be resolved by prefix.
         columns: Explicit column names by 1-based position.
+        coordinate_kind: The pair of quantities to read, when the descriptor's
+            ``coordinates`` label describes something the library cannot use.
+            pm0014 declares pixel coordinates and appends the separation and
+            position angle derived from them; only the latter are observable.
         epoch_column: Column holding the epoch, when it cannot be inferred.
         epoch_offset_days: Days to add to the epoch column, when the file counts
             from a reference its label does not name.
@@ -66,6 +70,7 @@ class DatasetOverride:
     sentinel: SentinelFix | None = None
     telescope_index: dict[str, str] = field(default_factory=dict)
     columns: dict[int, str] = field(default_factory=dict)
+    coordinate_kind: str | None = None
     epoch_column: str | None = None
     epoch_offset_days: float = 0.0
     time_scale: str | None = None
