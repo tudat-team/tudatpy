@@ -114,6 +114,11 @@ public:
      * in global frame (returned by reference)
      * \param secondsSinceEpoch Seconds since epoch at which ephemeris is to be evaluated...
      */
+    bool computesFullRotationalQuantitiesJointly( ) override
+    {
+        return true;
+    }
+
     void getFullRotationalQuantitiesToTargetFrame( Eigen::Quaterniond& currentRotationToLocalFrame,
                                                    Eigen::Matrix3d& currentRotationToLocalFrameDerivative,
                                                    Eigen::Vector3d& currentAngularVelocityVectorInGlobalFrame,
