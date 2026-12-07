@@ -617,14 +617,31 @@ TimeType convertTTtoTAI( const TimeType ttTime )
     return ttTime - getTTMinusTai< TimeType >( );
 }
 
-//! Perform apprixmate conversion of TT to TDB
+//! Compute the approximate difference of TDB to TT
 /*!
- * Perform apprixmate conversion of TT to TDB, in which only the once-per-orbit sinusoidal effect of O(e) is taken into
- * account. Accurate conversions are calculated usinf Sofa
+ * Compute the approximate difference of TDB to TT, given by the first-order term in Kaplan (2005), eq 2.6.
+ * \param ttSecondsSinceJ2000 Terrestrial time in seconds since J2000
+ * \return TDB in seconds since J2000
+ */
+double computeApproximateTdbMinusTT( const double secondsSinceJ2000 );
+
+//! Perform approximate conversion of TT to TDB
+/*!
+ * Perform approximate conversion of TT to TDB, in which only the once-per-orbit sinusoidal effect of O(e) is taken into
+ * account. Accurate conversions are calculated using Sofa
  * \param ttSecondsSinceJ2000 Terrestrial time in seconds since J2000
  * \return TDB in seconds since J2000
  */
 double approximateConvertTTtoTDB( const double ttSecondsSinceJ2000 );
+
+//! Perform approximate conversion of TDB to TT
+/*!
+ * Perform approximate conversion of TDB to TT, in which only the once-per-orbit sinusoidal effect of O(e) is taken into account. Accurate
+ * conversions are calculated using Sofa
+ * \param tdbSecondsSinceJ2000 Barycentric dynamical time in seconds since J2000
+ * \return TT in seconds since J2000
+ */
+double approximateConvertTDBtoTT( const double tdbSecondsSinceJ2000 );
 
 }  // namespace basic_astrodynamics
 }  // namespace tudat
