@@ -33,16 +33,18 @@ std::vector< int > years = { 1899, 1901, 1969, 1970, 1971, 2999, 3000, 3001, 202
 std::vector< std::pair< int, int > > dates = {
     { 5, 17 }, { 1, 1 }, { 8, 31 }, { 12, 17 }, { 12, 31 }, { 2, 29 },
 };
-std::vector< std::tuple< int, int, long double > > times = { { 8, 34, 30.234567890123456789L },
-                                                             { 11, 34, 30.234567890123456789L },
-                                                             { 18, 34, 30.234567890123456789L },
-                                                             { 23, 34, 30.234567890123456789L },
-                                                             { 0, 0, 0.0L },
-                                                             { 12, 0, 0.0L },
-                                                             { 11, 59, 60.0L - std::numeric_limits< long double >::epsilon( ) * 3600.0L },
-                                                             { 23, 59, 60.0L - std::numeric_limits< long double >::epsilon( ) * 3600.0L },
-                                                             { 11, 59, std::numeric_limits< long double >::epsilon( ) * 3600.0L },
-                                                             { 23, 59, std::numeric_limits< long double >::epsilon( ) * 3600.0L } };
+std::vector< std::tuple< int, int, long double > > times = {
+    { 8, 34, 30.234567890123456789L },
+    { 11, 34, 30.234567890123456789L },
+    { 18, 34, 30.234567890123456789L },
+    { 23, 34, 30.234567890123456789L },
+    { 0, 0, 0.0L },
+    { 12, 0, 0.0L },
+    { 11, 59, 60.0L - std::numeric_limits< long double >::epsilon( ) * TIME_NORMALIZATION_TERM },
+    { 23, 59, 60.0L - std::numeric_limits< long double >::epsilon( ) * TIME_NORMALIZATION_TERM },
+    { 11, 59, std::numeric_limits< long double >::epsilon( ) * TIME_NORMALIZATION_TERM },
+    { 23, 59, std::numeric_limits< long double >::epsilon( ) * TIME_NORMALIZATION_TERM }
+};
 
 std::string trimTrailingFractionalZeros( const std::string& input )
 {
@@ -91,17 +93,18 @@ BOOST_AUTO_TEST_CASE( testDateTimeConversions )
                     {
                         fullPeriodsUntilStartOfCurrentDay -= TIME_NORMALIZATION_TERMS_PER_DAY;
                     }
-                    int wholeSecondsSinceNoon = ( ( currentDateTime.getHour( ) + 12 ) % 24 ) * 3600 + currentDateTime.getMinute( ) * 60;
+                    long double wholeSeconds = std::floor( currentDateTime.getSeconds( ) );
+                    int wholeSecondsSinceNoon = ( ( currentDateTime.getHour( ) + 12 ) % 24 ) * 3600 + currentDateTime.getMinute( ) * 60 +
+                            static_cast< int >( wholeSeconds );
                     BOOST_CHECK_EQUAL( currentTime.getFullPeriods( ) - fullPeriodsUntilStartOfCurrentDay,
                                        wholeSecondsSinceNoon / TIME_NORMALIZATION_INTEGER_TERM );
 
                     // Check that seconds into current period are computed correctly
                     long double expectedSecondsIntoFullPeriod =
                             static_cast< long double >( wholeSecondsSinceNoon % TIME_NORMALIZATION_INTEGER_TERM ) +
-                            currentDateTime.getSeconds( );
-                    BOOST_CHECK_CLOSE_FRACTION( expectedSecondsIntoFullPeriod,
-                                                currentTime.getSecondsIntoFullPeriod( ),
-                                                std::numeric_limits< long double >::epsilon( ) * 3600.0L );
+                            ( currentDateTime.getSeconds( ) - wholeSeconds );
+                    BOOST_CHECK_SMALL( std::fabs( expectedSecondsIntoFullPeriod - currentTime.getSecondsIntoFullPeriod( ) ),
+                                       std::numeric_limits< long double >::epsilon( ) * TIME_NORMALIZATION_TERM );
 
                     long double secondsSinceMidnight = static_cast< long double >( currentDateTime.getHour( ) ) * 3600.0L +
                             static_cast< long double >( currentDateTime.getMinute( ) ) * 60.0L + currentDateTime.getSeconds( );
@@ -128,7 +131,7 @@ BOOST_AUTO_TEST_CASE( testDateTimeConversions )
                     BOOST_CHECK_EQUAL( reconstructedDateTime.getHour( ), currentDateTime.getHour( ) );
                     BOOST_CHECK_EQUAL( reconstructedDateTime.getMinute( ), currentDateTime.getMinute( ) );
                     BOOST_CHECK_SMALL( std::fabs( reconstructedDateTime.getSeconds( ) - currentDateTime.getSeconds( ) ),
-                                       std::numeric_limits< long double >::epsilon( ) * 3600.0L );
+                                       std::numeric_limits< long double >::epsilon( ) * TIME_NORMALIZATION_TERM );
 
                     long double currentJulianDay = julianDayFromTime< long double >( currentTime );
                     Time reconstructedTime = timeFromJulianDay< long double >( currentJulianDay );

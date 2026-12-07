@@ -174,7 +174,7 @@ void checkStateFunctionNumericalErrors( const std::shared_ptr< ephemerides::Ephe
 
 BOOST_AUTO_TEST_CASE( test_ObservationModelContinuity )
 {
-    double initialTimeEnvironment = Time( 107561 * ( 3600 / TIME_NORMALIZATION_INTEGER_TERM ), 2262.19 ) - 2.0 * 3600.0;
+    double initialTimeEnvironment = Time( 107561.0L * 3600.0L + 2262.19L ) - 2.0 * 3600.0;
     double finalTimeEnvironment = initialTimeEnvironment + 2.0 * 86400.0;
 
     DateTime dateTime = DateTime::fromTime< double >( initialTimeEnvironment );

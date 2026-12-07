@@ -184,12 +184,22 @@ void expose_time_representation( py::module& m )
         from tudatpy.astro.time_representation import Time
         t = Time(2, 450.0)  # 2.5 periods (37.5 minutes) after epoch
      )doc" ) TUDATPY_DEF_BINARY_IO( tudat::Time )
-            .def( py::pickle( []( const Time& p ) { return py::make_tuple( p.getFullPeriods( ), p.getSecondsIntoFullPeriod( ) ); },
-                              []( py::tuple t ) {
-                                  if( t.size( ) != 2 ) throw std::runtime_error( "Invalid state!" );
-                                  return Time( t[ 0 ].cast< int >( ), t[ 1 ].cast< long double >( ) );
-                              } ),
-                  R"doc(Serialize or restore a Time object using its full periods and seconds into the current period.)doc" )
+            .def( py::pickle(
+                          []( const Time& p ) {
+                              return py::make_tuple(
+                                      p.getFullPeriods( ), p.getSecondsIntoFullPeriod( ), tudat::TIME_NORMALIZATION_INTEGER_TERM );
+                          },
+                          []( py::tuple t ) {
+                              if( t.size( ) != 3 || t[ 2 ].cast< int >( ) != tudat::TIME_NORMALIZATION_INTEGER_TERM )
+                              {
+                                  throw std::runtime_error(
+                                          "Error when unpickling Time object; it was pickled with a different time "
+                                          "normalization period than the " +
+                                          std::to_string( tudat::TIME_NORMALIZATION_INTEGER_TERM ) + " s of this build" );
+                              }
+                              return Time( t[ 0 ].cast< int >( ), t[ 1 ].cast< long double >( ) );
+                          } ),
+                  R"doc(Serialize or restore a Time object using its full periods, seconds into the current period and normalization period.)doc" )
             .def( "to_float",
                   &tudat::Time::getSeconds< double >,
                   R"doc(

@@ -394,21 +394,21 @@ BOOST_AUTO_TEST_CASE( testComparisonOperators )
             testTimeDouble2 = testTime.getSeconds< double >( ) + 1.0;
             testTimeLongDouble2 = testTime.getSeconds< long double >( ) + 1.0L;
         }
-        // Check comparison if only hours is larger
+        // Check comparison if only full periods is larger
         else if( i == 1 )
         {
             testTime2 = Time( numberOfDays + 3, numberOfSeconds );
             testTimeDouble2 = testTime.getSeconds< double >( ) + 3.0 * TIME_NORMALIZATION_TERM;
             testTimeLongDouble2 = testTime.getSeconds< long double >( ) + 3.0L * TIME_NORMALIZATION_TERM;
         }
-        // Check comparison if hours is larger and seconds is larger
+        // Check comparison if full periods is larger and seconds is larger
         else if( i == 2 )
         {
             testTime2 = Time( numberOfDays + 3, numberOfSeconds + 1.0L );
             testTimeDouble2 = testTime.getSeconds< double >( ) + 3.0 * TIME_NORMALIZATION_TERM + 1.0;
             testTimeLongDouble2 = testTime.getSeconds< long double >( ) + 3.0L * TIME_NORMALIZATION_TERM + 1.0L;
         }
-        // Check comparison if hours is larger and seconds is smaller
+        // Check comparison if full periods is larger and seconds is smaller
         else if( i == 3 )
         {
             testTime2 = Time( numberOfDays + 3, numberOfSeconds - 1.0L );
@@ -528,8 +528,14 @@ BOOST_AUTO_TEST_CASE( testTimeSecondsSince )
 
     // Seconds into the full period: the first four give exactly representable differences (also where long double is double),
     // for the others the difference of the seconds, or its shift by one period, is rounded (or vanishes, for 1.0E-20 s)
-    const std::vector< long double > seconds = { 0.0L,     0.125L, 1800.0L,     3599.875L,
-                                                 1.0E-20L, 0.1L,   1234.56789L, std::nextafter( TIME_NORMALIZATION_TERM, 0.0L ) };
+    const std::vector< long double > seconds = { 0.0L,
+                                                 0.125L,
+                                                 TIME_NORMALIZATION_TERM / 2.0L,
+                                                 TIME_NORMALIZATION_TERM - 0.125L,
+                                                 1.0E-20L,
+                                                 0.1L,
+                                                 TIME_NORMALIZATION_TERM / 3.0L + 0.56789L,
+                                                 std::nextafter( TIME_NORMALIZATION_TERM, 0.0L ) };
     const unsigned int numberOfExactSeconds = 4;
 
     for( const int fullPeriods1 : fullPeriods )
