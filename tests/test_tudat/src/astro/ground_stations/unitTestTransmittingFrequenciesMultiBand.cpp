@@ -123,6 +123,10 @@ BOOST_AUTO_TEST_CASE( testMultiBandFrequencyInterpolator )
     // Without frequency band, the frequency is ambiguous for multiple bands
     BOOST_CHECK_THROW( ( multiBandInterpolator.getTemplatedCurrentFrequency< double, double >( 50.0 ) ), std::runtime_error );
 
+    // Band without interpolator
+    BOOST_CHECK_THROW( ( multiBandInterpolator.getTemplatedCurrentFrequency< double, double >( 50.0, FrequencyBands::ka_band ) ),
+                       std::runtime_error );
+
     // Without frequency band, the frequency is unambiguous for a single band
     MultiBandFrequencyInterpolator singleBandMultiFrequencyInterpolator(
             std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{ { FrequencyBands::x_band, xBandInterpolator } } );
@@ -291,6 +295,23 @@ BOOST_AUTO_TEST_CASE( testCombineTransmittingFrequencyCalculatorsWithMultiBandCa
                 frequencyTolerance );
     }
 
+    // Multi-band calculator with a band that cannot be merged: an exception is thrown, and none of its bands is added
+    {
+        std::shared_ptr< MultiBandFrequencyInterpolator > existingCalculator = createXBandMultiBandCalculator( );
+        auto partiallyInvalidCalculatorToAdd = std::make_shared< MultiBandFrequencyInterpolator >(
+                std::map< FrequencyBands, std::shared_ptr< StationFrequencyInterpolator > >{
+                        { FrequencyBands::s_band, std::make_shared< ConstantFrequencyInterpolator >( sBandStartFrequency ) },
+                        { FrequencyBands::x_band, std::make_shared< ConstantFrequencyInterpolator >( xBandStartFrequency ) } } );
+        BOOST_CHECK_THROW( combineTransmittingFrequencyCalculators( existingCalculator, partiallyInvalidCalculatorToAdd, std::nullopt ),
+                           std::runtime_error );
+
+        BOOST_CHECK( existingCalculator->getAvailableBands( ) == std::vector< FrequencyBands >{ FrequencyBands::x_band } );
+        BOOST_CHECK_CLOSE_FRACTION(
+                ( existingCalculator->getTemplatedCurrentFrequency< double, double >( secondTableTestTime, FrequencyBands::x_band ) ),
+                unmergedXBandFrequencyInSecondTable,
+                frequencyTolerance );
+    }
+
     // Multi-band calculator is merged band by band: new bands are added, existing piecewise linear bands are merged
     {
         auto calculatorToAdd = std::make_shared< MultiBandFrequencyInterpolator >(
@@ -350,6 +371,11 @@ BOOST_AUTO_TEST_CASE( testGroundStationAndVehicleFrequencyCalculatorAccess )
                                  ->getTemplatedCurrentFrequency< double, double >( firstTableTestTime ) ),
                        sBandStartFrequency );
 
+    // Retrieving a calculator for a band without a calculator, or adding a band-independent calculator to band-specific
+    // calculators, throws an exception
+    BOOST_CHECK_THROW( multiBandStation.getTransmittingFrequencyCalculator( FrequencyBands::ka_band ), std::runtime_error );
+    BOOST_CHECK_THROW( multiBandStation.addTransmittingFrequencyCalculator( sBandCalculator ), std::runtime_error );
+
     // Ground station with a band-independent calculator: calculator is used for any band
     GroundStation singleBandStation( std::make_shared< GroundStationState >( Eigen::Vector3d( 6378137.0, 0.0, 0.0 ) ), nullptr, "DSS-14" );
     singleBandStation.addTransmittingFrequencyCalculator( xBandRampedFrequencyInterpolator );
@@ -367,6 +393,7 @@ BOOST_AUTO_TEST_CASE( testGroundStationAndVehicleFrequencyCalculatorAccess )
     // Vehicle systems with band-specific calculators
     system_models::VehicleSystems vehicleSystems;
     vehicleSystems.addTransmittedFrequencyCalculator( xBandRampedFrequencyInterpolator, FrequencyBands::x_band );
+    BOOST_CHECK_THROW( vehicleSystems.addTransmittedFrequencyCalculator( sBandCalculator ), std::runtime_error );
     std::shared_ptr< MultiBandFrequencyInterpolator > vehicleCalculator =
             std::dynamic_pointer_cast< MultiBandFrequencyInterpolator >( vehicleSystems.getTransmittedFrequencyCalculator( ) );
     BOOST_REQUIRE( vehicleCalculator != nullptr );
