@@ -10,7 +10,9 @@
 
 #define BOOST_TEST_MAIN
 
+#include <cmath>
 #include <limits>
+#include <vector>
 #include <Eigen/Core>
 
 #include <boost/test/included/unit_test.hpp>
@@ -18,6 +20,7 @@
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/interface/sofa/sofaTimeConversions.h"
 #include "tudat/basics/timeType.h"
+#include "tudat/math/basic/mathematicalConstants.h"
 
 namespace tudat
 {
@@ -194,13 +197,20 @@ BOOST_AUTO_TEST_CASE( testSofaTimeConversions )
     }
 }
 
-BOOST_AUTO_TEST_CASE( testLeapSecondIdentification )
+//! Function to get the days (day, month, year) at the start of which (00:00:00 UTC) a leap second has been introduced
+Eigen::Matrix< int, Eigen::Dynamic, 3 > getLeapSecondDays( )
 {
     Eigen::Matrix< int, Eigen::Dynamic, 3 > leapSecondDays;
     leapSecondDays.resize( 27, 3 );
     leapSecondDays << 1, 7, 1972, 1, 1, 1973, 1, 1, 1974, 1, 1, 1975, 1, 1, 1976, 1, 1, 1977, 1, 1, 1978, 1, 1, 1979, 1, 1, 1980, 1, 7,
             1981, 1, 7, 1982, 1, 7, 1983, 1, 7, 1985, 1, 1, 1988, 1, 1, 1990, 1, 1, 1991, 1, 7, 1992, 1, 7, 1993, 1, 7, 1994, 1, 1, 1996, 1,
             7, 1997, 1, 1, 1999, 1, 1, 2006, 1, 1, 2009, 1, 7, 2012, 1, 7, 2015, 1, 1, 2017;
+    return leapSecondDays;
+}
+
+BOOST_AUTO_TEST_CASE( testLeapSecondIdentification )
+{
+    const Eigen::Matrix< int, Eigen::Dynamic, 3 > leapSecondDays = getLeapSecondDays( );
 
     for( unsigned int i = 0; i < leapSecondDays.rows( ); i++ )
     {
@@ -259,6 +269,71 @@ BOOST_AUTO_TEST_CASE( testLeapSecondIdentification )
 
         long double timeDifferenceUtc = static_cast< long double >( utcPostLeap - utcPreLeap ) - ( 2.0E-6 );
         BOOST_CHECK_SMALL( std::fabs( timeDifferenceUtc ), 3600.0L * std::numeric_limits< long double >::epsilon( ) );
+    }
+}
+
+//! Test the approximate TDB to UTC conversion, in which only the first-order term of TDB-TT is used, against the full conversion
+BOOST_AUTO_TEST_CASE( testApproximateTdbToUtcConversion )
+{
+    // The approximate conversion uses only the first-order term of Kaplan (2005), eq. 2.6. The neglected terms of the Fairhead &
+    // Bretagnon (1990) series (largest: 22.4 us Earth-Jupiter and 13.8 us second harmonic) reach up to ~51 us between 1972 and 2028
+    const double tolerance = 55.0E-6;
+
+    // Full conversion, using the complete TDB-TT series (at the geocenter, since the approximation neglects the topocentric terms)
+    auto computeReferenceUtcFromTdb = []( const double tdbSecondsSinceJ2000 ) {
+        return convertTTtoUTC( tdbSecondsSinceJ2000 - getTDBminusTT( tdbSecondsSinceJ2000, Eigen::Vector3d::Zero( ) ) );
+    };
+    auto computeReferenceTdbFromUtc = []( const double utcSecondsSinceJ2000 ) {
+        const double ttSecondsSinceJ2000 = convertUTCtoTT( utcSecondsSinceJ2000 );
+        return ttSecondsSinceJ2000 + getTDBminusTT( ttSecondsSinceJ2000, Eigen::Vector3d::Zero( ) );
+    };
+
+    // Compare against full conversion over the period with integer leap seconds, up to the validity of the leap second table
+    // Use a non-integer step to sample the short-period terms at different phases.
+    {
+        const double startTdb = convertCalendarDateToJulianDaysSinceEpoch< double >( 1972, 1, 2, 0, 0, 0.0, JULIAN_DAY_ON_J2000 ) *
+                physical_constants::JULIAN_DAY;
+        const double endTdb = convertCalendarDateToJulianDaysSinceEpoch< double >( 2028, 1, 1, 0, 0, 0.0, JULIAN_DAY_ON_J2000 ) *
+                physical_constants::JULIAN_DAY;
+        const double timeStep = 0.37 * physical_constants::JULIAN_DAY;
+
+        double maximumDifference = 0.0;
+        double epochOfMaximumDifference = TUDAT_NAN;
+        for( double tdb = startTdb; tdb < endTdb; tdb += timeStep )
+        {
+            const double difference = std::fabs( approximateConvertTdbToUtc( tdb ) - computeReferenceUtcFromTdb( tdb ) );
+            if( difference > maximumDifference )
+            {
+                maximumDifference = difference;
+                epochOfMaximumDifference = tdb;
+            }
+        }
+        BOOST_TEST_MESSAGE( "Maximum difference of approximate TDB to UTC conversion: " << maximumDifference << " s at TDB "
+                                                                                        << epochOfMaximumDifference << " s since J2000" );
+        BOOST_CHECK_SMALL( maximumDifference, tolerance );
+    }
+
+    // Check the conversion close to the introduction of leap seconds, before and after the leap second
+    const Eigen::Matrix< int, Eigen::Dynamic, 3 > leapSecondDays = getLeapSecondDays( );
+    const std::vector< double > utcOffsetsFromLeapSecond = { -40.0, -36.0, -10.0, -1.0, 1.0, 10.0, 40.0 };
+    for( unsigned int i = 0; i < leapSecondDays.rows( ); i++ )
+    {
+        const double utcOfLeapSecond =
+                convertCalendarDateToJulianDaysSinceEpoch< double >(
+                        leapSecondDays( i, 2 ), leapSecondDays( i, 1 ), leapSecondDays( i, 0 ), 0, 0, 0.0, JULIAN_DAY_ON_J2000 ) *
+                physical_constants::JULIAN_DAY;
+        for( const double utcOffset : utcOffsetsFromLeapSecond )
+        {
+            const double utc = utcOfLeapSecond + utcOffset;
+            const double tdb = computeReferenceTdbFromUtc( utc );
+
+            double approximateUtc = TUDAT_NAN;
+            BOOST_CHECK_NO_THROW( approximateUtc = approximateConvertTdbToUtc( tdb ) );
+            BOOST_CHECK_SMALL( approximateUtc - utc, tolerance );
+            double approximateTdb = TUDAT_NAN;
+            BOOST_CHECK_NO_THROW( approximateTdb = approximateConvertUtcToTdb( utc ) );
+            BOOST_CHECK_SMALL( approximateTdb - tdb, tolerance );
+        }
     }
 }
 
