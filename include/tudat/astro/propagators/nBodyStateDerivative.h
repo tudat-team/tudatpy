@@ -170,9 +170,10 @@ public:
      */
     void clearTranslationalStateDerivativeModel( )
     {
-        for( unsigned int i = 0; i < accelerationModelList_.size( ); i++ )
+        for( const std::shared_ptr< basic_astrodynamics::AccelerationModel< Eigen::Vector3d > >& accelerationModel :
+             accelerationModelList_ )
         {
-            accelerationModelList_.at( i )->resetCurrentTime( );
+            accelerationModel->resetCurrentTime( );
         }
 
         // All removed central accelerations are reset (also those that are not updated here), since their partials update them
@@ -204,9 +205,17 @@ public:
      */
     void updateStateDerivativeModel( const TimeType currentTime )
     {
+        // Update all accelerations, and sum them per body (in the order of accelerationModelsPerBody_, see
+        // createAccelerationModelList) for use in sumStateDerivativeContributions
+        const double currentTimeDouble = static_cast< double >( currentTime );
+        currentAccelerationSums_.setZero( 3, bodiesToBeIntegratedNumerically_.size( ) );
         for( unsigned int i = 0; i < accelerationModelList_.size( ); i++ )
         {
-            accelerationModelList_.at( i )->updateMembers( currentTime );
+            accelerationModelList_[ i ]->updateMembers( currentTimeDouble );
+            currentAccelerationSums_.col( accelerationModelBodyIndices_[ i ] ) +=
+                    ( accelerationModelList_[ i ]->getAccelerationScalingFactor( ) *
+                      accelerationModelList_[ i ]->getUnscaledAccelerationReference( ) )
+                            .template cast< StateScalarType >( );
         }
 
         for( unsigned int i = 0; i < updateRemovedAccelerations_.size( ); i++ )
@@ -242,7 +251,7 @@ public:
 
         for( unsigned int i = 0; i < centralBodyStatesWrtGlobalOrigin_.size( ); i++ )
         {
-            currentCartesianLocalSoluton.block( i * 6, 0, 6, 1 ) += centralBodyStatesWrtGlobalOrigin_[ i ];
+            currentCartesianLocalSoluton.template block< 6, 1 >( i * 6, 0 ) += centralBodyStatesWrtGlobalOrigin_[ i ];
         }
     }
 
@@ -392,6 +401,8 @@ protected:
     {
         // Iterate over all accelerations and update their internal state.
         accelerationModelList_.clear( );
+        accelerationModelBodyIndices_.clear( );
+        int currentAccelerationIndex = 0;
         for( outerAccelerationIterator = accelerationModelsPerBody_.begin( );
              outerAccelerationIterator != accelerationModelsPerBody_.end( );
              outerAccelerationIterator++ )
@@ -405,8 +416,10 @@ protected:
                 for( unsigned int j = 0; j < innerAccelerationIterator->second.size( ); j++ )
                 {
                     accelerationModelList_.push_back( innerAccelerationIterator->second.at( j ) );
+                    accelerationModelBodyIndices_.push_back( bodyOrder_.at( currentAccelerationIndex ) );
                 }
             }
+            currentAccelerationIndex++;
         }
     }
 
@@ -428,38 +441,16 @@ protected:
 
         stateDerivative.setZero( );
 
-        int currentBodyIndex = 0;
-        int currentAccelerationIndex = 0;
-
-        // Iterate over all bodies with accelerations.
-        for( outerAccelerationIterator = accelerationModelsPerBody_.begin( );
-             outerAccelerationIterator != accelerationModelsPerBody_.end( );
-             outerAccelerationIterator++ )
+        // Set the accelerations, summed per body in updateStateDerivativeModel (which must be called first), and the velocities as
+        // derivatives of the positions.
+        for( unsigned int i = 0; i < bodyOrder_.size( ); i++ )
         {
-            currentBodyIndex = bodyOrder_[ currentAccelerationIndex ];
-
-            // Iterate over all accelerations acting on body
-            for( innerAccelerationIterator = outerAccelerationIterator->second.begin( );
-                 innerAccelerationIterator != outerAccelerationIterator->second.end( );
-                 innerAccelerationIterator++ )
-            {
-                for( unsigned int j = 0; j < innerAccelerationIterator->second.size( ); j++ )
-                {
-                    // Calculate acceleration and add to state derivative.
-                    stateDerivative.block( currentBodyIndex * 6 + 3, 0, 3, 1 ) +=
-                            ( innerAccelerationIterator->second[ j ]->getAccelerationScalingFactor( ) *
-                              innerAccelerationIterator->second[ j ]->getUnscaledAccelerationReference( ) )
-                                    .template cast< StateScalarType >( );
-                }
-            }
-
+            stateDerivative.template block< 3, 1 >( bodyOrder_[ i ] * 6 + 3, 0 ) = currentAccelerationSums_.col( bodyOrder_[ i ] );
             if( addPositionDerivatives )
             {
-                // Add body velocity as derivative of its position.
-                stateDerivative.block( currentBodyIndex * 6, 0, 3, 1 ) =
-                        ( stateOfSystemToBeIntegrated.segment( currentBodyIndex * 6 + 3, 3 ) );
+                stateDerivative.template block< 3, 1 >( bodyOrder_[ i ] * 6, 0 ) =
+                        stateOfSystemToBeIntegrated.template segment< 3 >( bodyOrder_[ i ] * 6 + 3 );
             }
-            currentAccelerationIndex++;
         }
     }
 
@@ -500,6 +491,13 @@ protected:
 
     // Vector of acceleration models, containing all entries of accelerationModelsPerBody_.
     std::vector< std::shared_ptr< basic_astrodynamics::AccelerationModel< Eigen::Vector3d > > > accelerationModelList_;
+
+    // Index (in bodiesToBeIntegratedNumerically_) of the body undergoing each acceleration in accelerationModelList_.
+    std::vector< int > accelerationModelBodyIndices_;
+
+    // Sum of the accelerations of each body (column index as in bodiesToBeIntegratedNumerically_), set by
+    // updateStateDerivativeModel
+    Eigen::Matrix< StateScalarType, 3, Eigen::Dynamic > currentAccelerationSums_;
 
     // Object responsible for providing the current integration origins from the global origins.
     std::shared_ptr< CentralBodyData< StateScalarType, TimeType > > centralBodyData_;

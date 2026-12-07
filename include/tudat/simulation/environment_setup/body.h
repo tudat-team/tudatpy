@@ -310,7 +310,7 @@ public:
     template< typename StateScalarType = double, typename TimeType = double, bool setStateInBody = true >
     Eigen::Matrix< StateScalarType, 3, 1 > getPositionInBaseFrameFromEphemeris( const TimeType time )
     {
-        return getStateInBaseFrameFromEphemeris< StateScalarType, TimeType, setStateInBody >( time ).segment( 0, 3 );
+        return getStateInBaseFrameFromEphemeris< StateScalarType, TimeType, setStateInBody >( time ).template segment< 3 >( 0 );
     }
 
     //! Templated function to get the current berycentric state of the body from its ephemeris andcglobal-to-ephemeris-frame
@@ -357,7 +357,10 @@ public:
      */
     Eigen::Vector3d getPosition( );
 
-    void getPositionByReference( Eigen::Vector3d& position );
+    void getPositionByReference( Eigen::Vector3d& position )
+    {
+        position = currentState_.segment< 3 >( 0 );
+    }
 
     //! Get current velocity.
     /*!

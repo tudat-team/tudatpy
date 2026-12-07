@@ -105,7 +105,7 @@ Eigen::Vector3d Body::getPosition( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (position only)" );
     }
-    return currentState_.segment( 0, 3 );
+    return currentState_.segment< 3 >( 0 );
 }
 
 Eigen::Vector3d Body::getVelocity( )
@@ -114,7 +114,7 @@ Eigen::Vector3d Body::getVelocity( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (velocity only)" );
     }
-    return currentState_.segment( 3, 3 );
+    return currentState_.segment< 3 >( 3 );
 }
 
 Eigen::Matrix< long double, 6, 1 > Body::getLongState( )
@@ -132,7 +132,7 @@ Eigen::Matrix< long double, 3, 1 > Body::getLongPosition( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (position only)" );
     }
-    return currentLongState_.segment( 0, 3 );
+    return currentLongState_.segment< 3 >( 0 );
 }
 
 Eigen::Matrix< long double, 3, 1 > Body::getLongVelocity( )
@@ -141,7 +141,7 @@ Eigen::Matrix< long double, 3, 1 > Body::getLongVelocity( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (velocity only)" );
     }
-    return currentLongState_.segment( 3, 3 );
+    return currentLongState_.segment< 3 >( 3 );
 }
 
 void Body::setCurrentRotationToLocalFrameFromEphemeris( const double time )
@@ -641,11 +641,6 @@ int Body::getIsBodyGlobalFrameOrigin( )
 void Body::setIsBodyGlobalFrameOrigin( const int bodyIsGlobalFrameOrigin )
 {
     bodyIsGlobalFrameOrigin_ = bodyIsGlobalFrameOrigin;
-}
-
-void Body::getPositionByReference( Eigen::Vector3d& position )
-{
-    position = currentState_.segment( 0, 3 );
 }
 
 std::string Body::getBodyName( )
