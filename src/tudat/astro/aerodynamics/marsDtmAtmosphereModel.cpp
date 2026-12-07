@@ -175,6 +175,13 @@ std::tuple< double, double > computeSolarLongitude( const double longitude,
     return std::make_tuple( Ls, EoC );
 }
 
+double computeSolarLongitudeFromTime( const double time )
+{
+    basic_astrodynamics::DateTime dateTime = basic_astrodynamics::DateTime::fromTime( time );
+    return std::get< 0 >( computeSolarLongitude(
+            0.0, dateTime.getDay( ), dateTime.getMonth( ), dateTime.getYear( ), dateTime.getHour( ), dateTime.getMinute( ) ) );
+}
+
 MarsDtmAtmosphereModel::MarsDtmAtmosphereModel( const std::function< double( const double ) > f107Function ):
     polarRadius_( 3378.0e3 ),                                                                      // polar radius of Mars
     filename_( paths::getAtmosphereTablesPath( ) + "/dtm_mars.dat" ),                              // file name of the coefficients
@@ -559,6 +566,7 @@ double MarsDtmAtmosphereModel::getTotalDensity( const double altitude,
     double avogadroConstant_ = 6.022E23;  // physical_constants::AVOGADRO_CONSTANT;
     double rho0;
     double rho = 0;
+    double molarDensity = 0.0;
     int indexm = 0;
     for( int col = 7; col < 25; col += 2 )
     {
@@ -567,8 +575,10 @@ double MarsDtmAtmosphereModel::getTotalDensity( const double altitude,
         double gl = computeGl_Subr( latitude, longitude, minutes_, hours_, day_, month_, year_, col );
 
         rho += rho0 * fi * exp( gl );
+        molarDensity += rho0 * fi * exp( gl ) / mmass_[ indexm ];  // mol/cm3
         indexm += 1;
     }
+    currentMolarDensity_ = molarDensity * 1.0E6;  // mol/m3
     return rho * 1000;
 }
 

@@ -534,7 +534,7 @@ public:
      *  Function to reset the cosine spherical harmonic coefficients (geodesy normalized)
      *  \param cosineCoefficients New cosine spherical harmonic coefficients (geodesy normalized)
      */
-    void setCosineCoefficients( const Eigen::MatrixXd& cosineCoefficients )
+    virtual void setCosineCoefficients( const Eigen::MatrixXd& cosineCoefficients )
     {
         if( ( cosineCoefficients.rows( ) != cosineCoefficients_.rows( ) ) || ( cosineCoefficients.cols( ) != cosineCoefficients_.cols( ) ) )
         {
@@ -554,7 +554,7 @@ public:
      *  Function to reset the cosine spherical harmonic coefficients (geodesy normalized)
      *  \param sineCoefficients New sine spherical harmonic coefficients (geodesy normalized)
      */
-    void setSineCoefficients( const Eigen::MatrixXd& sineCoefficients )
+    virtual void setSineCoefficients( const Eigen::MatrixXd& sineCoefficients )
     {
         if( ( sineCoefficients.rows( ) != sineCoefficients_.rows( ) ) || ( sineCoefficients.cols( ) != sineCoefficients_.cols( ) ) )
         {

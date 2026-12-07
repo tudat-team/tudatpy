@@ -296,11 +296,6 @@ double LegendreCache::getLegendrePolynomial( const int degree, const int order )
     }
 }
 
-double LegendreCache::getLegendrePolynomialWithoutCheck( const int degree, const int order ) const
-{
-    return legendreValues_.at( degree * ( maximumOrder_ + 1 ) + order );
-}
-
 //! Get first derivative of Legendre polynomial value from the cache.
 double LegendreCache::getLegendrePolynomialDerivative( const int degree, const int order ) const
 {
@@ -320,11 +315,6 @@ double LegendreCache::getLegendrePolynomialDerivative( const int degree, const i
     {
         return getLegendrePolynomialDerivativeWithoutCheck( degree, order );
     }
-}
-
-double LegendreCache::getLegendrePolynomialDerivativeWithoutCheck( const int degree, const int order ) const
-{
-    return legendreDerivatives_.at( degree * ( maximumOrder_ + 1 ) + order );
 }
 
 //! Get second derivative of Legendre polynomial value from the cache.
@@ -350,11 +340,6 @@ double LegendreCache::getLegendrePolynomialSecondDerivative( const int degree, c
     {
         return getLegendrePolynomialSecondDerivativeWithoutCheck( degree, order );
     }
-}
-
-double LegendreCache::getLegendrePolynomialSecondDerivativeWithoutCheck( const int degree, const int order ) const
-{
-    return legendreSecondDerivatives_.at( degree * ( maximumOrder_ + 1 ) + order );
 }
 
 double LegendreCache::getVerticalLegendreValuesComputationMultipliersOne( const int degree, const int order )

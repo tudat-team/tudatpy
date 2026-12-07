@@ -30,7 +30,7 @@
 #include "tudat/simulation/estimation_setup/orbitDeterminationManager.h"
 #include "tudat/simulation/estimation_setup/simulateObservations.h"
 #include "tudat/simulation/propagation_setup/createAccelerationModels.h"
-#include "tudat/simulation/propagation_setup/dynamicsSimulator.h"
+#include "tudat/simulation/propagation_setup/singleArcDynamicsSimulator.h"
 
 namespace tudat
 {
@@ -299,7 +299,8 @@ void checkObservationPartials( const SystemOfBodies& bodies,
     std::shared_ptr< CovarianceAnalysisInput< double, double > > covarianceInput =
             std::make_shared< CovarianceAnalysisInput< double, double > >( observations );
     covarianceInput->defineCovarianceSettings( true, true, true, false );
-    Eigen::MatrixXd analyticalPartials = orbitDeterminationManager.computeCovariance( covarianceInput )->getUnnormalizedDesignMatrix( );
+    Eigen::MatrixXd analyticalPartials =
+            std::get< Eigen::MatrixXd >( orbitDeterminationManager.computeCovariance( covarianceInput )->getUnnormalizedDesignMatrix( ) );
 
     // Compute numerical partials
     const Eigen::VectorXd nominalParameters = parametersToEstimate->getFullParameterValues< double >( );
