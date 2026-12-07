@@ -515,7 +515,7 @@ void expose_rotation_model_setup( py::module& m )
  .. math::
     UT1_{t < 1962} = TT - \Delta T, \qquad \left(UT1 - UTC\right)_{t < 1962} = 0
 
- Note that for this model the original frame must be J2000 or GCRS (in the case of the former, the frame bias between GCRS and J2000 is automatically corrected for). The target frame (e.g. body-fixed frame) name is ITRS.
+ Note that for this model the original frame must be GCRS, J2000, EME2000 or ECLIPJ2000. GCRS and J2000 have the same (ICRF) axes, as in SPICE, where J2000 denotes the ICRF. For EME2000 (mean equator and equinox of J2000.0), the frame bias between GCRS and EME2000 is applied. The target frame (e.g. body-fixed frame) name is ITRS.
 
  By default, all of the above quantities are computed directly at each epoch. To reduce computation time, the three most expensive
  contributions can instead be pre-computed using the `*_interpolation_settings` arguments.
