@@ -29,14 +29,12 @@
 namespace tudat
 {
 
-// Length of the period [s] held by Time::fullPeriods_; the seconds into the period are a long double, whose grid gets
-// coarser at each power of 2 (where long double == double, e.g. arm64 macOS: 4.5e-13 s above 2048 s). Default one hour;
-// a build can choose a shorter period, e.g. -DTUDAT_TIME_NORMALIZATION_PERIOD=1800 (must divide 43200).
-#ifndef TUDAT_TIME_NORMALIZATION_PERIOD
-#define TUDAT_TIME_NORMALIZATION_PERIOD 3600
-#endif
-static constexpr int TIME_NORMALIZATION_INTEGER_TERM = TUDAT_TIME_NORMALIZATION_PERIOD;
-static_assert( 43200 % TIME_NORMALIZATION_INTEGER_TERM == 0, "TUDAT_TIME_NORMALIZATION_PERIOD must divide 43200 s" );
+// Length [s] of the period counted by Time::fullPeriods_; the seconds into the current period are held in a long double.
+// Where long double has only double precision (e.g. arm64 macOS, MSVC), its grid gets coarser at each power of two of the
+// seconds (4.5e-13 s above 2048 s), so a 3600 s period loses precision in the second half of each hour. With 900 s the
+// seconds stay below 1024 s (grid <= 1.1e-13 s). Must divide 43200 s (dateTime.h converts whole hours/minutes to periods).
+static constexpr int TIME_NORMALIZATION_INTEGER_TERM = 900;
+static_assert( 43200 % TIME_NORMALIZATION_INTEGER_TERM == 0, "TIME_NORMALIZATION_INTEGER_TERM must divide 43200 s" );
 
 static constexpr long double TIME_NORMALIZATION_TERM =
         mathematical_constants::getFloatingInteger< long double >( TIME_NORMALIZATION_INTEGER_TERM );

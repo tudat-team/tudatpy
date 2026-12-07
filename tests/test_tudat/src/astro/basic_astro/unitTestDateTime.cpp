@@ -84,25 +84,21 @@ BOOST_AUTO_TEST_CASE( testDateTimeConversions )
                                               std::get< 2 >( times.at( k ) ) );
                     Time currentTime = currentDateTime.epoch< Time >( );
 
-                    // Check that hours into current day are calculated correctly
-                    int fullPeriodsUntilStartOfCurrentDay = 24 * ( currentTime.getFullPeriods( ) / 24 );
-                    if( currentTime.getFullPeriods( ) < 0 && ( currentTime.getFullPeriods( ) % 24 != 0 ) )
+                    // Check that full periods into current day (which starts at noon) are calculated correctly
+                    int fullPeriodsUntilStartOfCurrentDay =
+                            TIME_NORMALIZATION_TERMS_PER_DAY * ( currentTime.getFullPeriods( ) / TIME_NORMALIZATION_TERMS_PER_DAY );
+                    if( currentTime.getFullPeriods( ) < 0 && ( currentTime.getFullPeriods( ) % TIME_NORMALIZATION_TERMS_PER_DAY != 0 ) )
                     {
-                        fullPeriodsUntilStartOfCurrentDay -= 24;
+                        fullPeriodsUntilStartOfCurrentDay -= TIME_NORMALIZATION_TERMS_PER_DAY;
                     }
-                    if( currentDateTime.getHour( ) >= 12 )
-                    {
-                        BOOST_CHECK_EQUAL( currentTime.getFullPeriods( ) - fullPeriodsUntilStartOfCurrentDay,
-                                           currentDateTime.getHour( ) - 12 );
-                    }
-                    else
-                    {
-                        BOOST_CHECK_EQUAL( currentTime.getFullPeriods( ) - fullPeriodsUntilStartOfCurrentDay,
-                                           currentDateTime.getHour( ) + 12 );
-                    }
+                    int wholeSecondsSinceNoon = ( ( currentDateTime.getHour( ) + 12 ) % 24 ) * 3600 + currentDateTime.getMinute( ) * 60;
+                    BOOST_CHECK_EQUAL( currentTime.getFullPeriods( ) - fullPeriodsUntilStartOfCurrentDay,
+                                       wholeSecondsSinceNoon / TIME_NORMALIZATION_INTEGER_TERM );
 
-                    // Check that seconds into current hour are computed correctly
-                    long double expectedSecondsIntoFullPeriod = 60.0L * currentDateTime.getMinute( ) + currentDateTime.getSeconds( );
+                    // Check that seconds into current period are computed correctly
+                    long double expectedSecondsIntoFullPeriod =
+                            static_cast< long double >( wholeSecondsSinceNoon % TIME_NORMALIZATION_INTEGER_TERM ) +
+                            currentDateTime.getSeconds( );
                     BOOST_CHECK_CLOSE_FRACTION( expectedSecondsIntoFullPeriod,
                                                 currentTime.getSecondsIntoFullPeriod( ),
                                                 std::numeric_limits< long double >::epsilon( ) * 3600.0L );
