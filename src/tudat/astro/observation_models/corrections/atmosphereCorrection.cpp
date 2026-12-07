@@ -63,19 +63,19 @@ bool MeasuredTroposphericCorrection::isMeasurementAvailable( const double time )
               nextMeasurement->first - std::prev( nextMeasurement )->first <= maximumInterpolationGap_ );
 }
 
-double MeasuredTroposphericCorrection::computeZenithCorrection( const double stationTime, const int component )
+double MeasuredTroposphericCorrection::computeZenithCorrection( const double stationTimeUtc, const int component )
 {
-    const bool useMeasurement = !forceFallback_ && isMeasurementAvailable( stationTime );
+    const bool useMeasurement = !forceFallback_ && isMeasurementAvailable( stationTimeUtc );
     if( component == 1 )
     {
         isFallbackUsed_ = !useMeasurement;
     }
     if( ( component == 1 || useMeasuredDryDelay_ ) && useMeasurement )
     {
-        return interpolator_->interpolate( stationTime )( component );
+        return interpolator_->interpolate( stationTimeUtc )( component );
     }
-    return component == 0 ? fallbackCorrection_->getDryZenithRangeCorrectionFunction( )( stationTime )
-                          : fallbackCorrection_->getWetZenithRangeCorrectionFunction( )( stationTime );
+    return component == 0 ? fallbackCorrection_->getDryZenithRangeCorrectionFunction( )( stationTimeUtc )
+                          : fallbackCorrection_->getWetZenithRangeCorrectionFunction( )( stationTimeUtc );
 }
 
 bool TabulatedMediaReferenceCorrection::isTimeValid( const double time )
@@ -472,32 +472,34 @@ double MappedTroposphericCorrection::calculateLightTimeCorrectionWithMultiLegLin
 {
     // Retrieve state and time of receiver and transmitter
     Eigen::Vector6d transmitterState, receiverState;
-    double transmissionTime, receptionTime;
+    double transmissionTimeTdb, receptionTimeTdb;
     getTransmissionReceptionTimesAndStates( linkEndsStates,
                                             linkEndsTimes,
                                             currentMultiLegTransmitterIndex,
                                             transmitterState,
                                             receiverState,
-                                            transmissionTime,
-                                            receptionTime );
+                                            transmissionTimeTdb,
+                                            receptionTimeTdb );
 
-    double stationTime;
+    double stationTimeTdb;
     if( isUplinkCorrection_ )
     {
-        stationTime = transmissionTime;
+        stationTimeTdb = transmissionTimeTdb;
     }
     else
     {
-        stationTime = receptionTime;
+        stationTimeTdb = receptionTimeTdb;
     }
 
+    const auto stationTimeUtc = sofa_interface::approximateConvertTdbToUtc( stationTimeTdb );
+
     // Moyer (2000), eq. 10-1
-    double delay =
-            ( dryZenithRangeCorrectionFunction_( stationTime ) *
-                      elevationMapping_->computeDryTroposphericMapping( transmitterState, receiverState, transmissionTime, receptionTime ) +
-              wetZenithRangeCorrectionFunction_( stationTime ) *
-                      elevationMapping_->computeWetTroposphericMapping(
-                              transmitterState, receiverState, transmissionTime, receptionTime ) ) /
+    double delay = ( dryZenithRangeCorrectionFunction_( stationTimeUtc ) *
+                             elevationMapping_->computeDryTroposphericMapping(
+                                     transmitterState, receiverState, transmissionTimeTdb, receptionTimeTdb ) +
+                     wetZenithRangeCorrectionFunction_( stationTimeUtc ) *
+                             elevationMapping_->computeWetTroposphericMapping(
+                                     transmitterState, receiverState, transmissionTimeTdb, receptionTimeTdb ) ) /
             physical_constants::getSpeedOfLight< double >( );
     return delay;
 }
@@ -1013,7 +1015,7 @@ double TabulatedIonosphericCorrection::calculateLightTimeCorrectionWithMultiLegL
         stationTime = legReceptionTime;
         currentFrequency = ancillarySettings->getIntermediateDoubleData( received_frequency_intermediate, true );
     }
-    double stationTimeUtc = sofa_interface::convertTTtoUTC( stationTime );
+    double stationTimeUtc = sofa_interface::approximateConvertTdbToUtc( stationTime );
 
     if( !std::isnan( currentFrequency ) )
     {
@@ -1041,7 +1043,8 @@ std::pair< double, double > TabulatedIonosphericCorrection::getLinkEndTimePertur
 
     // Validity boundaries are in UTC, at the level of the step sizes the time scale difference is irrelevant
     const double stationTime = isUplinkCorrection_ ? transmissionTime : receptionTime;
-    return referenceCorrectionCalculator_->getTimeStepsWithinValidity( sofa_interface::convertTTtoUTC( stationTime ), timePerturbation_ );
+    return referenceCorrectionCalculator_->getTimeStepsWithinValidity( sofa_interface::approximateConvertTdbToUtc( stationTime ),
+                                                                       timePerturbation_ );
 }
 
 double JakowskiVtecCalculator::calculateVtec( const double time, const Eigen::Vector3d subIonosphericPointGeodeticPosition )
