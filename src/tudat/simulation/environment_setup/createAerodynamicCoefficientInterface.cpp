@@ -471,9 +471,10 @@ std::shared_ptr< aerodynamics::AerodynamicCoefficientInterface > createAerodynam
                 throw std::runtime_error( "Error, trying to set panelled coefficients but body " + body +
                                           " has no vehicle system assigned" );
             }
-            if( !vehicle->isPanelGeometryDefined( ) )
+            // Panel vertices are only needed for self-shadowing; without it, panel normals and areas suffice
+            if( !vehicle->isPanelGeometryDefined( ) && panelledCoefficientSettings->getMaximumNumberOfPixels( ) != 0 )
             {
-                throw std::runtime_error( "Error, trying to set panelled coefficients but body " + body +
+                throw std::runtime_error( "Error, trying to set panelled coefficients with self-shadowing but body " + body +
                                           " has no panelled geometry defined" );
             }
             if( vehicle->isPanelGeometryDefined( ) && panelledCoefficientSettings->getMaximumNumberOfPixels( ) < 2 &&
