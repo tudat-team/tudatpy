@@ -109,8 +109,8 @@ public:
                                          const double area,
                                          const Eigen::Vector3d frameOrigin = Eigen::Vector3d::Zero( ),
                                          const std::string& frameOrientation = "" ):
-        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal ), area_( area ), vertexA_( vertexA ),
-        vertexB_( vertexB ), vertexC_( vertexC ), frameOrigin_( frameOrigin ), geometry3dLoaded_( true )
+        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal ), area_( area ), panelTemperature_( 273.0 ),
+        vertexA_( vertexA ), vertexB_( vertexB ), vertexC_( vertexC ), frameOrigin_( frameOrigin ), geometry3dLoaded_( true )
     {
         Eigen::Vector3d positionVector;
         positionVector( 0 ) = ( vertexA_( 0 ) + vertexB_( 0 ) + vertexC_( 0 ) ) / 3;
