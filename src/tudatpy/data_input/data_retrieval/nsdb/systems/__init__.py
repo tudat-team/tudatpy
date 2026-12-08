@@ -7,8 +7,16 @@ shared machinery in :mod:`..reader`.  A new system is a handful of lines.
 from __future__ import annotations
 
 from .base import Category, NSDBReader
+from .mars import MarsNSDB
 from .neptune import NeptuneNSDB
 from .pluto import PlutoNSDB
 from .uranus import UranusNSDB
 
-__all__ = ["Category", "NSDBReader", "NeptuneNSDB", "PlutoNSDB", "UranusNSDB"]
+__all__ = [
+    "Category",
+    "MarsNSDB",
+    "NSDBReader",
+    "NeptuneNSDB",
+    "PlutoNSDB",
+    "UranusNSDB",
+]

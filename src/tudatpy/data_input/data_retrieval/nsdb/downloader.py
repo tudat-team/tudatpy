@@ -36,6 +36,30 @@ _ROW_TWO_COUNTS = re.compile(
 #: The header line that announces a split count column.
 _TWO_COUNTS = re.compile(r"\bP1\s+Other\b", re.IGNORECASE)
 
+#: Mars's page splits the count five ways, ``M1/M M2/M M1/M2 M1 M2``: the
+#: mutual events and the two satellites' own positions.  A count that does not
+#: apply is written ``-`` rather than left blank.  The type column writes
+#: ``phot rel``, ``CCD, abs``, or a bare ``phot``/``space`` with no
+#: absolute/relative marker at all.
+_ROW_FIVE_COUNTS = re.compile(
+    r"^\s*(\d{4})\s*-\s*(\d{4})\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+"
+    r"(\S+\s*,?\s*(?:abs|rel)?)\s{2,}(.+?)\s{2,}"
+    r".*?-\s+([a-z]{2}\d{4})\s+(\S+)\s*$",
+    re.IGNORECASE,
+)
+
+#: The same row, for the entries whose site runs straight into the reference
+#: with a single space: mm0017 writes "Viking, Mariner... Duxbury, Callahan".
+_ROW_FIVE_COUNTS_TIGHT = re.compile(
+    r"^\s*(\d{4})\s*-\s*(\d{4})\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+"
+    r"(\S+\s*,?\s*(?:abs|rel)?)\s+(.+?)\s{2,}"
+    r".*?-\s+([a-z]{2}\d{4})\s+(\S+)\s*$",
+    re.IGNORECASE,
+)
+
+#: The header line that announces Mars's five count columns.
+_FIVE_COUNTS = re.compile(r"\bM1/M\s+M2/M\s+M1/M2\b", re.IGNORECASE)
+
 
 class NSDBDownloader:
     """Fetches descriptors and data files, going through the cache.
@@ -142,14 +166,32 @@ class NSDBDownloader:
         text = response.text
         summaries: list[DatasetSummary] = []
         seen: set[str] = set()
-        # Pluto's page counts the P1 satellite and the others separately, so its
-        # rows carry two numbers where every other page carries one.
-        pattern = _ROW_TWO_COUNTS if _TWO_COUNTS.search(text) else _ROW
+        # Pluto's page counts the P1 satellite and the others separately, and
+        # Mars's counts the mutual events and each satellite's own positions,
+        # so those rows carry more numbers than the common one-count page.
+        if _FIVE_COUNTS.search(text):
+            pattern = _ROW_FIVE_COUNTS
+        elif _TWO_COUNTS.search(text):
+            pattern = _ROW_TWO_COUNTS
+        else:
+            pattern = _ROW
         for line in text.splitlines():
             match = pattern.match(line)
+            if match is None and pattern is _ROW_FIVE_COUNTS:
+                match = _ROW_FIVE_COUNTS_TIGHT.match(line)
             if match is None:
                 continue
-            if pattern is _ROW_TWO_COUNTS:
+            if pattern is _ROW_FIVE_COUNTS:
+                groups = match.groups()
+                start, end = groups[0], groups[1]
+                count = sum(int(value) for value in groups[2:7] if value.isdigit())
+                kind, site, identifier, entry_date = groups[7:]
+                # A site that runs into the reference with one space leaves the
+                # absolute/relative marker in the site field: mm0026 writes
+                # "673 - Table Mount. Jacobson R.A.(2012)Private c.".
+                if site.strip() in {"abs", "rel"}:
+                    kind, site = f"{kind} {site.strip()}", ""
+            elif pattern is _ROW_TWO_COUNTS:
                 start, end, first, second, kind, site, identifier, entry_date = match.groups()
                 count = int(first or 0) + int(second or 0)
             else:

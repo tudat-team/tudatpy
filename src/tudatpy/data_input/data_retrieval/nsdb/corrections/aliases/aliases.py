@@ -53,6 +53,10 @@ INFORMATION_KEYS: dict[str, str] = {
 COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     (re.compile(r"^absolute"), CoordinateKind.RA_DEC),
     (re.compile(r"right ascension.*declination"), CoordinateKind.RA_DEC),
+    # "1 - X, Y" is the ESOC catalogue's label for a pair whose meaning the
+    # row's own type column decides, so the label alone says only that it is a
+    # pair of offsets.
+    (re.compile(r"^\d+\s*-\s*x\s*,\s*y\b"), CoordinateKind.CARTESIAN_XY),
     # "X, Y (pos angle, separation)" declares both axes in one label, so the
     # pair is a position angle and a separation rather than two offsets.  The
     # parenthesised form is required: "X, Y relative to the given Pluto's
@@ -92,7 +96,10 @@ FRAME_CENTERS: tuple[tuple[re.Pattern[str], FrameCenter], ...] = (
     (re.compile(r"geocent|geoocent"), FrameCenter.GEOCENTRIC),
     (re.compile(r"barycent"), FrameCenter.BARYCENTRIC),
     (re.compile(r"heliocent"), FrameCenter.HELIOCENTRIC),
-    (re.compile(r"spacecraft|space craft|satellite|gaia"), FrameCenter.SPACECRAFT),
+    # "Orbiter" is how mm0017 names Viking and Mariner, and "MARS EXPRESS
+    # probe" and "MARS EXPRESS spacecraft" are the same spacecraft.
+    (re.compile(r"spacecraft|space craft|satellite|gaia|orbiter|probe"),
+     FrameCenter.SPACECRAFT),
 )
 
 #: Reference-frame pattern to kind.
@@ -237,6 +244,10 @@ def time_scale(phrase: object) -> str:
     text = re.sub(r"\b([a-z]) ([a-z])\b", r"\1\2", text)  # "m t" -> "mt"
     text = re.sub(r"\s+", " ", text).strip()
 
+    # "UTC (UT1)" names the scale and the one it is realised against; the
+    # recorded times are UTC.
+    if text.startswith("utc"):
+        return "utc"
     if text in TIME_SCALES:
         return TIME_SCALES[text]
     # "greenwich mt", "paris mt", "washington mt", "mt hamilton mt" and the bare

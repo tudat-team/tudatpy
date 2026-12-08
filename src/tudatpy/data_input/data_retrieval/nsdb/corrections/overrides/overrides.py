@@ -69,6 +69,39 @@ class DatasetOverride:
             fields do not sit where the descriptor says they do.
         position_angle_reversed: Whether the position angle runs from the
             observed body to the reference rather than the other way round.
+        position_angle_offset: A constant angle in degrees added to every
+            position angle, for a source that measures it from a different
+            direction: the ESOC catalogue counts from south through east, so
+            its angles are 180 degrees from the usual north-through-east.
+        position_angle_offset_column: The column whose code says which offset
+            applies, with ``position_angle_offsets`` giving the angle per code.
+            The ESOC catalogue changes convention partway through: its modern
+            rows count from south, its nineteenth-century ones from north.
+        presence_columns: The two columns whose value says whether the
+            corresponding value is present, in the same order as the values.
+            The ESOC catalogue writes 0.0 for an absent value and flags it in
+            a separate column, so a zero is not a measurement.
+        swap_values: Whether the two value columns are in the opposite order to
+            the one the descriptor declares.  mm0012 writes the separation
+            first and the position angle second, where every other ESOC file
+            writes the position angle first.
+        row_body_column: Column whose value names the observed body and the
+            body it is measured against, and the value-to-(satellite,
+            reference) map.  The ESOC catalogue stores Phobos against Mars,
+            Deimos against Mars and Deimos against Phobos in one file, with a
+            code saying which each row is.
+        row_equinox_column: Column whose value is the equinox of that row, when
+            the descriptor gives one equinox for the whole file but the rows
+            differ.  mm0023 mixes B1950 and J2000 rows.
+        row_center_column: Column whose value is the frame centre of that row,
+            and the value-to-centre map.  mm0023 mixes geocentric and
+            topocentric rows.
+        row_type_column: Column whose value selects the observable per row, and
+            the value-to-kind map.  The ESOC catalogue (mm0001, mm0006-mm0018)
+            stores separation/position angle, X/Y offsets and differential
+            RA/Dec in the same two value columns, with a type code saying which
+            each row is.  Reading the whole file as one kind misreads the rows
+            of the other two.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -88,6 +121,18 @@ class DatasetOverride:
     satellites: dict[str, str] = field(default_factory=dict)
     sexagesimal: dict[str, str] = field(default_factory=dict)
     position_angle_reversed: bool = False
+    position_angle_offset: float = 0.0
+    position_angle_offset_column: str | None = None
+    position_angle_offsets: dict[str, float] = field(default_factory=dict)
+    presence_columns: tuple[str, str] | None = None
+    swap_values: bool = False
+    row_body_column: str | None = None
+    row_body_pairs: dict[str, tuple[str, str]] = field(default_factory=dict)
+    row_equinox_column: str | None = None
+    row_center_column: str | None = None
+    row_center_centers: dict[str, str] = field(default_factory=dict)
+    row_type_column: str | None = None
+    row_type_kinds: dict[str, str] = field(default_factory=dict)
     unsupported: str | None = None
 
     @property

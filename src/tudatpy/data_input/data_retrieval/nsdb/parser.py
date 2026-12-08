@@ -18,6 +18,11 @@ from .errors import NSDBParseError
 #: A rule of four or more hyphens, marking the start of the worked data example.
 _SEPARATOR = re.compile(r"^-{4,}\s*$")
 
+#: A heading that ends the numbered column list: the notes that follow describe
+#: the columns rather than continuing the last one, and appending them to its
+#: description makes that column match every marker.
+_FORMAT_END = re.compile(r"^(?:notes?|comments?)\b", re.IGNORECASE)
+
 #: ``key: value``.  Keys are words, spaces and periods only; excluding ``-`` and
 #: ``:`` is what stops a continuation line being promoted to a key.
 _FIELD = re.compile(r"^([\w .]+):\s*(.*)$")
@@ -209,7 +214,7 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
     """
     columns: list[FormatColumn] = []
     for line in block.split("\n"):
-        if _SEPARATOR.match(line.strip()):
+        if _SEPARATOR.match(line.strip()) or _FORMAT_END.match(line.strip()):
             break
         span = _FORMAT_SPAN.match(line)
         if span is not None:

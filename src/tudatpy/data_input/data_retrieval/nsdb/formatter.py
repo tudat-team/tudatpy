@@ -8,6 +8,7 @@ override (which is recorded in a file), never a silent guess.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -68,6 +69,8 @@ _ARCMINUTES = (
     "arcminute of declination",
     "arcminutes of declination",
     "arcmin. of declination",
+    # mm0019 spells the component out as "Minutes of degree of Declination".
+    "minutes of degree of declination",
 )
 #: The arcsecond is written as two apostrophes or as a double quote.
 _ARCSECONDS = (
@@ -76,6 +79,8 @@ _ARCSECONDS = (
     "arcsecond of declination",
     "arcseconds of declination",
     "arcsec. of declination",
+    "secondes of degree of declination",
+    "seconds of degree of declination",
 )
 
 
@@ -99,8 +104,14 @@ def _find(columns, needles, *, exclude=()) -> str | None:
     return None
 
 
-def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
-    """Read the data file, honouring declared byte spans when present."""
+def _read_data(
+    path: Path, record: DatasetRecord, override: DatasetOverride | None = None
+) -> pd.DataFrame:
+    """Read the data file, honouring declared byte spans when present.
+
+    An override may rename a column by its 1-based position, for the files
+    whose descriptor names a column by what it holds on some rows only.
+    """
     if record.is_fixed_width:
         spans = [(column.start, column.end) for column in record.format_columns]
         names = [column.description for column in record.format_columns]
@@ -152,6 +163,12 @@ def _read_data(path: Path, record: DatasetRecord) -> pd.DataFrame:
         frame.columns = names[: frame.shape[1]]
     for column in frame.columns[:declared]:
         frame[column] = _to_numeric(_repair_ocr(frame[column]))
+    if override is not None and override.columns:
+        renamed = {}
+        for position, name in override.columns.items():
+            if 1 <= position <= len(frame.columns):
+                renamed[frame.columns[position - 1]] = name
+        frame = frame.rename(columns=renamed)
     return frame
 
 
@@ -771,7 +788,13 @@ def format_frame(
             values[mask] = NOT_GIVEN
             frame[target] = values
     else:
-        if kind is CoordinateKind.POSITION_ANGLE_SEPARATION:
+        if kind is CoordinateKind.POSITION_ANGLE_SEPARATION and override is not None and override.columns:
+            # The ESOC catalogue names its two value columns by position, not
+            # by quantity, so the position angle and the separation are the
+            # two renamed columns rather than anything the description says.
+            first = _find_xy(columns, "x")
+            second = _find_xy(columns, "y")
+        elif kind is CoordinateKind.POSITION_ANGLE_SEPARATION:
             # A descriptor may name a second angle that is not the observable:
             # pm0014 carries the HST's WFC roll angle, "position angle of the
             # HST's V3 axis", beside Charon's own position angle.  The roll
@@ -816,6 +839,9 @@ def format_frame(
                 continue
             series = data[source]
             mask = _sentinel_mask(series, _column_for(record, source), override)
+            absent = data.get(f"_absent_{source}")
+            if absent is not None:
+                mask = mask | absent.to_numpy(dtype=bool)
             values = _scaled(series, source, override)
             values[mask] = NOT_GIVEN
             frame[target] = values
@@ -833,7 +859,14 @@ def format_frame(
     frame["source_set_id"] = record.identifier
     frame["observatory_code"] = _observatory_column(data, columns, record)
     frame["reference"] = (record.reference or "").split("\n")[0]
-    frame["original_equinox"] = parameters.get("epoch_of_equinox", "")
+    # The descriptor may give a code list rather than a single equinox, as the
+    # ESOC catalogue does; the override's own value is what the frame is
+    # actually reduced to, so it is what a caller should see.
+    frame["original_equinox"] = (
+        override.epoch_of_equinox
+        if override is not None and override.epoch_of_equinox
+        else parameters.get("epoch_of_equinox", "")
+    )
     frame["original_reference_frame"] = parameters.get("reference_frame", "")
     frame["original_reduction"] = parameters.get("reduction", "")
     frame["first_unit"] = "rad"
@@ -867,14 +900,33 @@ def format_frame(
     # A differential pair is an offset from a reference body, not a direction,
     # so rotating it as though it were a position would be meaningless.
     if kind is CoordinateKind.RA_DEC and observation_type is ObservationType.ABSOLUTE:
-        _precess_to_j2000(frame, equinox)
+        if override is not None and override.row_equinox_column:
+            _precess_rows_to_j2000(frame, data, override.row_equinox_column)
+        else:
+            _precess_to_j2000(frame, equinox)
+
+    # A dataset may mix frame centres row by row, as mm0023 does with its
+    # geocentric and topocentric rows.  The frame's own centre is then the
+    # first row's, and the column carries the one each row belongs to.
+    center = _frame_center(parameters.get("center_of_frame", ""), record)
+    if override is not None and override.row_center_column:
+        source = _find(data.columns, (override.row_center_column,))
+        if source is not None:
+            codes = data[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+            mapped = codes.map(
+                {str(k): v for k, v in override.row_center_centers.items()}
+            )
+            if mapped.notna().any():
+                frame["frame_center"] = mapped.fillna(center.value)
+                first = mapped.dropna().iloc[0]
+                center = FrameCenter(first)
 
     satellite = next(iter(record.satellites), "")
     return StandardFrame(
         data=frame,
         observation_type=observation_type,
         coordinate_kind=kind,
-        frame_center=_frame_center(parameters.get("center_of_frame", ""), record),
+        frame_center=center,
         reference_frame=aliases.reference_frame(parameters.get("reference_frame", "")),
         time_scale=scale,
         satellite=satellite,
@@ -884,6 +936,36 @@ def format_frame(
         ),
         unsigned_offsets=bool(override is not None and override.unsigned_offsets),
     )
+
+
+def _precess_rows_to_j2000(frame: pd.DataFrame, data: pd.DataFrame, column: str) -> None:
+    """Precess each row from its own equinox, when the file records one per row.
+
+    mm0023 mixes B1950 and J2000 rows in one file, so a single equinox for the
+    whole frame would rotate half of them by the wrong amount.
+    """
+    source = _find(data.columns, (column,))
+    if source is None:
+        return
+    equinoxes = data[source].astype(str).str.strip()
+    for equinox, positions in equinoxes.groupby(equinoxes).groups.items():
+        subset = frame.loc[positions]
+        ra = subset["first_value"].to_numpy(dtype=float)
+        dec = subset["second_value"].to_numpy(dtype=float)
+        given = np.isfinite(ra) & np.isfinite(dec) & (ra != NOT_GIVEN) & (dec != NOT_GIVEN)
+        if not given.any():
+            continue
+        try:
+            rotated_ra, rotated_dec = precession.precess_radec(
+                ra[given],
+                dec[given],
+                from_equinox=equinox,
+                epoch_tdb=subset["epoch_tdb"].to_numpy(dtype=float)[given],
+            )
+        except (ValueError, KeyError):
+            continue
+        frame.loc[subset.index[given], "first_value"] = rotated_ra
+        frame.loc[subset.index[given], "second_value"] = rotated_dec
 
 
 def _frame_center(value: str, record: DatasetRecord) -> FrameCenter:
@@ -992,6 +1074,25 @@ def _satellite_column(
     An override's ``satellites`` map wins over the descriptor, for the datasets
     whose list is wrong or truncated.
     """
+    # A dataset whose rows name their own body and reference overrides the
+    # descriptor's list entirely: the ESOC catalogue stores three different
+    # pairs in one file, keyed by a code column.
+    if override is not None and override.row_body_column and override.row_body_pairs:
+        source = _find(columns, (override.row_body_column,))
+        if source is not None:
+            codes = (
+                data[source]
+                .astype(str)
+                .str.strip()
+                .str.replace(r"\.0$", "", regex=True)
+            )
+            pairs = codes.map(
+                {str(k): v for k, v in override.row_body_pairs.items()}
+            )
+            return pairs.map(
+                lambda pair: aliases.satellite_name(pair[0]) if isinstance(pair, tuple) else ""
+            ).astype(object)
+
     names = list(record.satellites)
     if not names:
         return pd.Series("", index=data.index, dtype=object)
@@ -1050,7 +1151,16 @@ def _observatory_column(
     default = record.primary_observatory_code or ""
     column = _component(
         columns,
-        ("n obs", "observatory code", "code of observatory", "number of observatory"),
+        (
+            "n obs",
+            "observatory code",
+            "code of observatory",
+            "number of observatory",
+            # mm0023 names the column "Observatory (MPC code)", and the ESOC
+            # files "Observatory N"; both are the station, not the observer.
+            "observatory (mpc code)",
+            "observatory n",
+        ),
         # um0034's plate identifier names the observatory in its description but
         # holds a plate label such as "P34", not a code.
         exclude=("plate", "identificator", "identifier"),
@@ -1098,6 +1208,24 @@ def _reference_satellite_column(
     and 1-5 for the satellites.  A dataset with no such column is referred to
     the planet throughout.
     """
+    # A dataset whose rows name their own body and reference overrides the
+    # descriptor's list entirely.
+    if override is not None and override.row_body_column and override.row_body_pairs:
+        source = _find(columns, (override.row_body_column,))
+        if source is not None:
+            codes = (
+                data[source]
+                .astype(str)
+                .str.strip()
+                .str.replace(r"\.0$", "", regex=True)
+            )
+            pairs = codes.map(
+                {str(k): v for k, v in override.row_body_pairs.items()}
+            )
+            return pairs.map(
+                lambda pair: aliases.satellite_name(pair[1]) if isinstance(pair, tuple) else ""
+            ).astype(object)
+
     # The descriptor's "relative to" field names the reference when it is the
     # same for every row; the data file's own column overrides it when it varies.
     default = _reference_body(record.informations.get("relative_to", ""), record)
@@ -1133,5 +1261,135 @@ def read_frame(
     data_path: str | Path,
     override: DatasetOverride | None = None,
 ) -> StandardFrame:
-    """Read a data file and convert it in one step."""
-    return format_frame(record, _read_data(Path(data_path), record), override)
+    """Read a data file and convert it in one step.
+
+    A dataset whose rows carry their own type code is split by it: each kind is
+    formatted on its own and the results are concatenated, with a
+    ``coordinate_kind`` column recording which kind each row is.  The frame's
+    own ``coordinate_kind`` is then the kind of the first group, and a caller
+    that needs one kind filters on the column.
+    """
+    data = _read_data(Path(data_path), record, override)
+    if override is not None and override.row_type_column and override.row_type_kinds:
+        return _format_by_row_type(record, data, override)
+    return format_frame(record, data, override)
+
+
+def _format_by_row_type(
+    record: DatasetRecord, data: pd.DataFrame, override: DatasetOverride
+) -> StandardFrame:
+    """Format a dataset whose rows carry their own observable type.
+
+    The ESOC catalogue stores separation/position angle, X/Y offsets and
+    differential RA/Dec in the same two value columns, with a type code saying
+    which each row is.  Each kind is formatted separately, because the columns
+    mean different things, and the results are stacked.
+    """
+    column = _find(data.columns, (override.row_type_column,))
+    if column is None:
+        raise NSDBFormatError(
+            f"{record.identifier}: the row-type column "
+            f"{override.row_type_column!r} is not in the file."
+        )
+    data = data.reset_index(drop=True)
+    codes = (
+        data[column]
+        .astype(str)
+        .str.strip()
+        .str.replace(r"\.0$", "", regex=True)
+        .to_numpy()
+    )
+    frames = []
+    for code, kind in override.row_type_kinds.items():
+        subset = data[codes == str(code)].reset_index(drop=True)
+        if subset.empty:
+            continue
+        # The type column is not a measurement, so it is dropped before the
+        # kind-specific reader sees the columns.
+        subset = subset.drop(columns=[column]).reset_index(drop=True)
+        if override.presence_columns:
+            # A value the file marks absent is not a measurement, so it is
+            # replaced with the sentinel before the kind-specific reader runs.
+            # The flags are in the file's own column order, so they are read
+            # before any swap, which is what keeps each beside its own value.
+            subset = subset.copy()
+            for value_name, flag_name in zip(
+                ("X, arcsec", "Y, arcsec"), override.presence_columns
+            ):
+                flag = _find(subset.columns, (flag_name,))
+                if flag is None:
+                    continue
+                absent = subset[flag].astype(str).str.strip().isin({"0", "0.0"})
+                # The value is scaled on the way out, so the sentinel is
+                # recorded in a flag column rather than written into the raw
+                # value, where it would be scaled along with the measurements.
+                subset[f"_absent_{value_name}"] = absent
+        if override.swap_values and kind == "position_angle_separation":
+            # The two value columns are in the opposite order to the declared
+            # one, so their contents are exchanged before the kind-specific
+            # reader runs.  Only the separation/position-angle rows are
+            # affected: the X/Y and differential RA/Dec rows already write
+            # their two components in the declared order.  The absence flags
+            # travel with their values.
+            subset = subset.copy()
+            for left, right in (
+                ("X, arcsec", "Y, arcsec"),
+                ("_absent_X, arcsec", "_absent_Y, arcsec"),
+            ):
+                if left in subset.columns and right in subset.columns:
+                    subset[left], subset[right] = (
+                        subset[right].copy(),
+                        subset[left].copy(),
+                    )
+        if kind == "position_angle_separation" and (
+            override.position_angle_offset or override.position_angle_offset_column
+        ):
+            # The offset belongs to the position angle, which is the first value
+            # column once the swap has run.  A separation-only row leaves that
+            # column absent, so it is left alone.
+            angle = subset["X, arcsec"].to_numpy(dtype=float)
+            offset = np.full(len(subset), override.position_angle_offset)
+            if override.position_angle_offset_column:
+                source = _find(subset.columns, (override.position_angle_offset_column,))
+                if source is not None:
+                    row_codes = (
+                        subset[source]
+                        .astype(str)
+                        .str.strip()
+                        .str.replace(r"\.0$", "", regex=True)
+                    )
+                    offset = row_codes.map(
+                        {
+                            str(k): v
+                            for k, v in override.position_angle_offsets.items()
+                        }
+                    ).fillna(0.0).to_numpy(dtype=float)
+            # A row that carries only a separation leaves the position angle
+            # absent, and shifting the separation by 180 degrees would be
+            # nonsense, so the offset is applied where the angle is present.
+            # The column is still in the source's own unit, so the offset is
+            # added in that unit rather than in radians.
+            present = subset["_absent_Y, arcsec"].to_numpy(dtype=bool)
+            subset = subset.copy()
+            subset["X, arcsec"] = np.where(present, angle + offset, angle)
+        # The columns are already renamed and swapped, so the kind-specific
+        # reader must not apply the rename again.
+        # The unit override applies to the position angle only, so it is
+        # dropped for the other kinds, whose columns are arcseconds.
+        kind_override = replace(
+            override,
+            coordinate_kind=kind,
+            row_type_column=None,
+            units=override.units if kind == "position_angle_separation" else {},
+        )
+        frame = format_frame(record, subset, kind_override)
+        frame.data["coordinate_kind"] = kind
+        frames.append(frame)
+    if not frames:
+        raise NSDBFormatError(
+            f"{record.identifier}: no row carries a type code in "
+            f"{sorted(override.row_type_kinds)}."
+        )
+    first = frames[0]
+    merged = pd.concat([frame.data for frame in frames], ignore_index=True)
+    return replace(first, data=merged)
