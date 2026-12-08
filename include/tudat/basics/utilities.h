@@ -149,7 +149,7 @@ std::vector< KeyType > createVectorFromMapKeys( const std::map< KeyType, VectorA
  * \return Sum of return values of function1 and function2
  */
 template< typename S >
-S sumFunctionReturn( const std::function< S( ) > function1, const std::function< S( ) > function2 )
+S sumFunctionReturn( const std::function< S( ) >& function1, const std::function< S( ) >& function2 )
 {
     return function1( ) + function2( );
 }
