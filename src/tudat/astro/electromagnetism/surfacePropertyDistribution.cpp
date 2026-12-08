@@ -10,6 +10,8 @@
 
 #include "tudat/astro/electromagnetism/surfacePropertyDistribution.h"
 
+#include <algorithm>
+
 #include "tudat/math/basic/legendrePolynomials.h"
 #include "tudat/astro/basic_astro/physicalConstants.h"
 
@@ -29,12 +31,14 @@ void SurfacePropertyDistribution::updateMembers( const double currentTime )
 
 double SphericalHarmonicsSurfacePropertyDistribution::getValue( double latitude, double longitude )
 {
-    sphericalHarmonicsCache_.update( TUDAT_NAN, sin( latitude ), longitude, TUDAT_NAN );
+    const double expansionLongitude =
+            ( referenceBodyDirectionFunction_ == nullptr ) ? longitude : longitude - referenceBodyLongitude_ + mathematical_constants::PI;
+    sphericalHarmonicsCache_.update( TUDAT_NAN, sin( latitude ), expansionLongitude, TUDAT_NAN );
 
     double value = 0;
     for( int degree = 0; degree <= maximumDegree_; degree++ )
     {
-        for( int order = 0; order <= degree; order++ )
+        for( int order = 0; order <= std::min( degree, maximumOrder_ ); order++ )
         {
             const double legendrePolynomial = legendreCache_.getLegendrePolynomial( degree, order );
             value += legendrePolynomial *

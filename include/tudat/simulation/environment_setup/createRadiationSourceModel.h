@@ -631,11 +631,13 @@ std::shared_ptr< electromagnetism::LuminosityModel > createLuminosityModel( cons
  *
  * @param modelSettings Settings of the panel radiosity model
  * @param sourceBodyName Body to which the panel radiosity model belongs
+ * @param bodies System of bodies
  * @return Unique pointer to panel radiosity model
  */
 std::unique_ptr< electromagnetism::SourcePanelRadiosityModel > createPanelRadiosityModel(
         const std::shared_ptr< PanelRadiosityModelSettings >& modelSettings,
-        const std::string& sourceBodyName );
+        const std::string& sourceBodyName,
+        const SystemOfBodies& bodies );
 
 /*!
  * Create panel radiosity model updater from a list of panel radiosity model settings.
