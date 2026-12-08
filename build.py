@@ -246,41 +246,29 @@ class StubGenerator:
         "BoundaryInterpolationType": "tudatpy.kernel.math.interpolators",
         "FdetDateFormat": "tudatpy.kernel.data",
         "FrequencyGapHandling": "tudatpy.kernel.dynamics.environment",
-        "IAUConventions": (
-            "tudatpy.kernel.dynamics.environment_setup.rotation_model"
-        ),
+        "IAUConventions": ("tudatpy.kernel.dynamics.environment_setup.rotation_model"),
         "IntegratedObservationPropertyHandling": (
             "tudatpy.kernel.estimation.observations_setup.observations_dependent_variables"
         ),
-        "LagrangeInterpolatorBoundaryHandling": (
-            "tudatpy.kernel.math.interpolators"
-        ),
+        "LagrangeInterpolatorBoundaryHandling": ("tudatpy.kernel.math.interpolators"),
         "LightTimeFailureHandling": (
             "tudatpy.kernel.estimation.observable_models_setup.light_time_corrections"
         ),
-        "LinkEndType": (
-            "tudatpy.kernel.estimation.observable_models_setup.links"
-        ),
+        "LinkEndType": ("tudatpy.kernel.estimation.observable_models_setup.links"),
         "MaximumIterationHandling": "tudatpy.kernel.math.root_finders",
         "MinimumIntegrationTimeStepHandling": (
             "tudatpy.kernel.dynamics.propagation_setup.integrator"
         ),
-        "OrderToIntegrate": (
-            "tudatpy.kernel.dynamics.propagation_setup.integrator"
-        ),
+        "OrderToIntegrate": ("tudatpy.kernel.dynamics.propagation_setup.integrator"),
         "PositionElementTypes": "tudatpy.kernel.astro.element_conversion",
         "PositionAngleReferenceFrame": "tudatpy.kernel.estimation.observations_setup.ancillary_settings.PositionAngleReferenceFrame",
         "RadiationPressureTargetModelType": (
             "tudatpy.kernel.dynamics.environment_setup.radiation_pressure"
         ),
-        "RotationalPropagatorType": (
-            "tudatpy.kernel.dynamics.propagation_setup.propagator"
-        ),
+        "RotationalPropagatorType": ("tudatpy.kernel.dynamics.propagation_setup.propagator"),
         "TimeScales": "tudatpy.kernel.astro.time_representation",
         "TrackingTxtFileReadFilterType": "tudatpy.kernel.data",
-        "TranslationalPropagatorType": (
-            "tudatpy.kernel.dynamics.propagation_setup.propagator"
-        ),
+        "TranslationalPropagatorType": ("tudatpy.kernel.dynamics.propagation_setup.propagator"),
         "TroposphericMappingModel": (
             "tudatpy.kernel.estimation.observable_models_setup.light_time_corrections"
         ),
@@ -308,8 +296,7 @@ class StubGenerator:
         build_dir = Path(build_dir).absolute()
         if not build_dir.exists():
             raise FileNotFoundError(
-                f"Failed to generate stubs: "
-                f"Build directory {build_dir} does not exist."
+                f"Failed to generate stubs: " f"Build directory {build_dir} does not exist."
             )
 
         # Source directory of tudatpy
@@ -337,9 +324,7 @@ class StubGenerator:
         # Function names used for deprecation assignments
         self.deprecation_function_names = [
             stat.name
-            for stat in self.__parse_script(
-                self.python_source_dir / "_deprecation.py"
-            ).body
+            for stat in self.__parse_script(self.python_source_dir / "_deprecation.py").body
             if isinstance(stat, ast.FunctionDef)
         ]
 
@@ -381,15 +366,11 @@ class StubGenerator:
 
         # Unparse content and replace placeholder with backslashes
         unparsed_lines = ast.unparse(content).splitlines()
-        unparsed_content = "\n".join(
-            [line.replace("¿", "\\") for line in unparsed_lines]
-        )
+        unparsed_content = "\n".join([line.replace("¿", "\\") for line in unparsed_lines])
 
         return unparsed_content
 
-    def __fix_tudatpy_imports(
-        self, module: ast.Module, stub: Path
-    ) -> ast.Module:
+    def __fix_tudatpy_imports(self, module: ast.Module, stub: Path) -> ast.Module:
         """Fix imports from tudatpy
 
         - Replace kernel imports with submodule imports
@@ -422,9 +403,7 @@ class StubGenerator:
                     else:
 
                         # Remove tudatpy.kernel. prefix from import
-                        relative_alias = alias.name.replace(
-                            "tudatpy.kernel.", ""
-                        )
+                        relative_alias = alias.name.replace("tudatpy.kernel.", "")
                         internal_imports.append(relative_alias)
 
                 # Keep original external import statements
@@ -486,10 +465,7 @@ class StubGenerator:
             if isinstance(statement, ast.ImportFrom):
 
                 # Remove `from __future__ import annotations`
-                if (
-                    ast.unparse(statement)
-                    == "from __future__ import annotations"
-                ):
+                if ast.unparse(statement) == "from __future__ import annotations":
                     continue
 
             # Regular import statements
@@ -532,9 +508,7 @@ class StubGenerator:
         if isinstance(annotation, ast.Name):
             return annotation.id == "None"
 
-        if isinstance(annotation, ast.BinOp) and isinstance(
-            annotation.op, ast.BitOr
-        ):
+        if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
             # Python 3.10 union syntax: `Type | None`.
             return self.__annotation_contains_none(
                 annotation.left
@@ -548,8 +522,7 @@ class StubGenerator:
                 # Classic typing syntax: `typing.Union[Type, None]`.
                 if isinstance(annotation.slice, ast.Tuple):
                     return any(
-                        self.__annotation_contains_none(item)
-                        for item in annotation.slice.elts
+                        self.__annotation_contains_none(item) for item in annotation.slice.elts
                     )
                 return self.__annotation_contains_none(annotation.slice)
 
@@ -614,9 +587,7 @@ class StubGenerator:
 
         # Replace `argument: Type = None` with
         # `argument: typing.Optional[Type] = None`.
-        argument.annotation = self.__make_annotation_optional(
-            argument.annotation
-        )
+        argument.annotation = self.__make_annotation_optional(argument.annotation)
 
     def __make_none_defaults_optional(self, module: ast.Module) -> ast.Module:
         """Rewrite None-default stub annotations to Optional.
@@ -626,9 +597,7 @@ class StubGenerator:
 
         def update_body(body: list[ast.stmt]) -> None:
             for statement in body:
-                if isinstance(
-                    statement, (ast.FunctionDef, ast.AsyncFunctionDef)
-                ):
+                if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     self.__make_none_defaults_optional_in_function(statement)
                 elif isinstance(statement, ast.ClassDef):
                     update_body(statement.body)
@@ -658,10 +627,7 @@ class StubGenerator:
             for item in statement.body:
 
                 # Skip if item is an autogenerated method
-                if (
-                    isinstance(item, ast.FunctionDef)
-                    and item.name in self.ignored_methods
-                ):
+                if isinstance(item, ast.FunctionDef) and item.name in self.ignored_methods:
                     continue
 
                 # Add item to updated class body
@@ -749,10 +715,7 @@ class StubGenerator:
             item = item.relative_to(self.python_source_dir)
 
             # Create directory if the module should not be ignored
-            if (
-                item.parts[0] not in self.ignored_modules
-                and item not in self.ignored_module_paths
-            ):
+            if item.parts[0] not in self.ignored_modules and item not in self.ignored_module_paths:
                 (self.stubs_dir / item).mkdir(exist_ok=True, parents=True)
 
         return None
@@ -811,9 +774,7 @@ class StubGenerator:
             else:
                 shutil.copy(
                     stub,
-                    self.stubs_dir
-                    / relative_path.with_suffix("")
-                    / "extension.pyi",
+                    self.stubs_dir / relative_path.with_suffix("") / "extension.pyi",
                 )
 
         return None
@@ -834,10 +795,7 @@ class StubGenerator:
                 continue
 
             # Skip if it belongs to an ignored module
-            if (
-                item.relative_to(self.mock_env.prefix / "tudatpy").parts[0]
-                in self.ignored_modules
-            ):
+            if item.relative_to(self.mock_env.prefix / "tudatpy").parts[0] in self.ignored_modules:
                 continue
 
             # Generate stub with stubgen
@@ -880,9 +838,7 @@ class StubGenerator:
 
         return None
 
-    def __retrieve_items_in_all(
-        self, statement: ast.Assign | ast.AnnAssign
-    ) -> list[str]:
+    def __retrieve_items_in_all(self, statement: ast.Assign | ast.AnnAssign) -> list[str]:
         """Retrieve items in __all__ = [item1, item2, ...] statement
 
         :param statement: __all__ statement
@@ -896,8 +852,7 @@ class StubGenerator:
 
         if not isinstance(statement.value, ast.List):
             raise NotImplementedError(
-                f"Failed to expand {ast.unparse(statement)}: "
-                f"Expected __all__ = [...]"
+                f"Failed to expand {ast.unparse(statement)}: " f"Expected __all__ = [...]"
             )
 
         # Update __all__ in the stub and generate expanded import statement
@@ -905,12 +860,9 @@ class StubGenerator:
         for _name in statement.value.elts:
 
             # All items in __all__ should be strings
-            if not (
-                isinstance(_name, ast.Constant) and isinstance(_name.value, str)
-            ):
+            if not (isinstance(_name, ast.Constant) and isinstance(_name.value, str)):
                 raise NotImplementedError(
-                    f"Failed to expand {ast.unparse(statement)}: "
-                    f"Unexpected item in __all__."
+                    f"Failed to expand {ast.unparse(statement)}: " f"Unexpected item in __all__."
                 )
 
             # Update __all__ list
@@ -928,16 +880,12 @@ class StubGenerator:
         module = self.__parse_script(script)
         module_all: ast.Assign | ast.AnnAssign | None = None
         for statement in module.body:
-            if isinstance(statement, ast.Assign) or isinstance(
-                statement, ast.AnnAssign
-            ):
+            if isinstance(statement, ast.Assign) or isinstance(statement, ast.AnnAssign):
                 if "__all__" in ast.unparse(statement):
                     module_all = statement
                     break
         if module_all is None:
-            raise ValueError(
-                f"Script {script} does not contain an __all__ statement."
-            )
+            raise ValueError(f"Script {script} does not contain an __all__ statement.")
 
         return module_all
 
@@ -1018,11 +966,7 @@ class StubGenerator:
         stub = self.__parse_script(stub_path)
 
         # Parse __init__.py of module
-        init_path = (
-            self.python_source_dir
-            / module_path.relative_to(self.stubs_dir)
-            / "__init__.py"
-        )
+        init_path = self.python_source_dir / module_path.relative_to(self.stubs_dir) / "__init__.py"
         init = self.__parse_script(init_path)
 
         # Initialize containers for the contents of the stub
@@ -1103,32 +1047,24 @@ class StubGenerator:
                     if is_star_import(statement):
 
                         # Get submodule stubs path from statement
-                        submodule_stubs_path = (
-                            module_path / statement.module.replace(".", "/")
-                        )
+                        submodule_stubs_path = module_path / statement.module.replace(".", "/")
 
                         # Generate __init__.pyi if it does not exist
                         if not module_has_init_stub(submodule_stubs_path):
-                            self.__generate_single_init_stub(
-                                submodule_stubs_path
-                            )
+                            self.__generate_single_init_stub(submodule_stubs_path)
 
                         # Get contents in __all__ statement from __init__.pyi
                         submodule_all_statement = self.__find_all_statement(
                             submodule_stubs_path / "__init__.pyi"
                         )
-                        submodule_contents = self.__retrieve_items_in_all(
-                            submodule_all_statement
-                        )
+                        submodule_contents = self.__retrieve_items_in_all(submodule_all_statement)
 
                         # If there is nothing to import, skip statement
                         if len(submodule_contents) == 0:
                             continue
 
                         # Replace star with imported items
-                        __aliases = [
-                            ast.alias(item) for item in submodule_contents
-                        ]
+                        __aliases = [ast.alias(item) for item in submodule_contents]
                         statement.names = __aliases
 
                     # Add all imported items, or their aliases, to __all__
@@ -1148,9 +1084,7 @@ class StubGenerator:
                     if is_star_import(statement):
 
                         # Process star import
-                        statement, stub_all = self.__expand_kernel_star_import(
-                            statement, stub_all
-                        )
+                        statement, stub_all = self.__expand_kernel_star_import(statement, stub_all)
                     else:
 
                         # Import from extension instead of kernel
@@ -1175,9 +1109,7 @@ class StubGenerator:
                 stub_body.append(statement)
 
             # Assign statements
-            if isinstance(statement, ast.Assign) or isinstance(
-                statement, ast.AnnAssign
-            ):
+            if isinstance(statement, ast.Assign) or isinstance(statement, ast.AnnAssign):
 
                 # __all__ statement
                 if "__all__ =" in ast.unparse(statement):
@@ -1223,9 +1155,7 @@ class StubGenerator:
         # Add __all__ to the stub
         if len(stub_all) > 0:
             all_stmt = ast.parse(
-                "__all__ = ["
-                + ", ".join([f"'{_name}'" for _name in stub_all])
-                + "]"
+                "__all__ = [" + ", ".join([f"'{_name}'" for _name in stub_all]) + "]"
             ).body[0]
             stub_body.append(all_stmt)
 
@@ -1270,9 +1200,7 @@ class StubGenerator:
 
         # Generate __all__ statement
         all_stmt = ast.parse(
-            "__all__ = ["
-            + ", ".join([f"'{_name}'" for _name in submodules])
-            + "]"
+            "__all__ = [" + ", ".join([f"'{_name}'" for _name in submodules]) + "]"
         ).body[0]
         init_body.append(all_stmt)
 
@@ -1341,9 +1269,7 @@ class Builder:
         # Resolve conda prefix
         self.conda_prefix = Path(os.environ["CONDA_PREFIX"])
         if not self.conda_prefix.exists():
-            raise FileNotFoundError(
-                f"Conda prefix {self.conda_prefix} does not exist."
-            )
+            raise FileNotFoundError(f"Conda prefix {self.conda_prefix} does not exist.")
 
         # Source directory of tudatpy
         self.python_source_dir = Path(__file__).parent / "src/tudatpy"
@@ -1397,25 +1323,15 @@ class Builder:
                 # (Ninja) write the extension directly to the output directory.
                 kernel_candidates.insert(
                     0,
-                    self.extension_source_dir
-                    / self.args.build_type
-                    / f"kernel{ext}",
+                    self.extension_source_dir / self.args.build_type / f"kernel{ext}",
                 )
             kernel_source = next(
-                (
-                    candidate
-                    for candidate in kernel_candidates
-                    if candidate.is_file()
-                ),
+                (candidate for candidate in kernel_candidates if candidate.is_file()),
                 None,
             )
             if kernel_source is None:
-                checked_paths = ", ".join(
-                    str(path) for path in kernel_candidates
-                )
-                raise FileNotFoundError(
-                    f"Compiled kernel not found. Checked: {checked_paths}"
-                )
+                checked_paths = ", ".join(str(path) for path in kernel_candidates)
+                raise FileNotFoundError(f"Compiled kernel not found. Checked: {checked_paths}")
             shutil.copy(
                 kernel_source,
                 mock_prefix / f"tudatpy/kernel{ext}",
@@ -1506,9 +1422,7 @@ class Builder:
                 if self.args.build_with_mcd:
                     gfortran_path = self.conda_prefix / "bin" / "gfortran"
                     if gfortran_path.exists():
-                        cmake_command.append(
-                            f"-DCMAKE_Fortran_COMPILER={gfortran_path}"
-                        )
+                        cmake_command.append(f"-DCMAKE_Fortran_COMPILER={gfortran_path}")
                     else:
                         print(
                             f"WARNING: gfortran not found at {gfortran_path}. "
