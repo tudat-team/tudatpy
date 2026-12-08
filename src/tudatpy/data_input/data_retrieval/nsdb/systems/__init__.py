@@ -10,6 +10,7 @@ from .base import Category, NSDBReader
 from .mars import MarsNSDB
 from .neptune import NeptuneNSDB
 from .pluto import PlutoNSDB
+from .saturn import SaturnNSDB
 from .uranus import UranusNSDB
 
 __all__ = [
@@ -18,5 +19,6 @@ __all__ = [
     "NSDBReader",
     "NeptuneNSDB",
     "PlutoNSDB",
+    "SaturnNSDB",
     "UranusNSDB",
 ]

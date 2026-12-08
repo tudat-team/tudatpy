@@ -113,9 +113,12 @@ def _read_data(
     whose descriptor names a column by what it holds on some rows only.
     """
     if record.is_fixed_width:
-        spans = [(column.start, column.end) for column in record.format_columns]
+        # The descriptor counts bytes from one and includes both ends, while
+        # read_fwf counts from zero and excludes the end.
+        spans = [(column.start - 1, column.end) for column in record.format_columns]
         names = [column.description for column in record.format_columns]
-        return pd.read_fwf(path, colspecs=spans, names=names, header=None)
+        frame = pd.read_fwf(path, colspecs=spans, names=names, header=None)
+        return _rename_columns(frame, override)
 
     names = _unique_names(record)
     # Read as text first: a handful of files use a comma as the decimal separator
@@ -163,12 +166,25 @@ def _read_data(
         frame.columns = names[: frame.shape[1]]
     for column in frame.columns[:declared]:
         frame[column] = _to_numeric(_repair_ocr(frame[column]))
-    if override is not None and override.columns:
-        renamed = {}
-        for position, name in override.columns.items():
-            if 1 <= position <= len(frame.columns):
-                renamed[frame.columns[position - 1]] = name
-        frame = frame.rename(columns=renamed)
+    return _rename_columns(frame, override)
+
+
+def _rename_columns(
+    frame: pd.DataFrame, override: DatasetOverride | None
+) -> pd.DataFrame:
+    """Rename a column by its 1-based position, when an override says so."""
+    if override is None or not override.columns:
+        return frame
+    renamed = {}
+    for position, name in override.columns.items():
+        if 1 <= position <= len(frame.columns):
+            renamed[frame.columns[position - 1]] = name
+    frame = frame.rename(columns=renamed)
+    # A file whose columns are named only by position is read as text, so the
+    # renamed columns are converted here rather than before the rename.
+    for name in renamed.values():
+        if name in frame.columns:
+            frame[name] = _to_numeric(_repair_ocr(frame[name]))
     return frame
 
 
@@ -256,6 +272,8 @@ _OCR_REPAIRS: tuple[tuple[re.Pattern[str], str], ...] = (
     # "5.3C02" and "28.225C": a stray letter inside or after the day field.
     (re.compile(r"^(?P<sign>-?\d+\.\d+)[A-Za-z]\d+$"), r"\g<sign>"),
     (re.compile(r"^(?P<sign>-?\d+\.\d+)[A-Za-z]$"), r"\g<sign>"),
+    # ".00.82" and ".20.58": a stray leading point before the seconds field.
+    (re.compile(r"^\.(?P<value>\d+\.\d+)$"), r"\g<value>"),
 )
 
 
@@ -384,7 +402,12 @@ def _epoch_layout(data: pd.DataFrame, columns):
     """
     year = _component(columns, "year")
     month = _component(columns, "month")
-    day = _component(columns, "day")
+    # The day of the month is written "Day of the moment of observation" or
+    # "UTC date of observation (DD.dddddd)", the latter carrying the fraction
+    # of a day in place of an hour column.
+    day = _component(
+        columns, ("day", "date of observation"), exclude=("year", "month")
+    )
     if year is not None and month is not None and day is not None:
         hour = _component(columns, ("hour", "hours"), exclude=_COORDINATE_WORDS)
         # A day field may carry the hour on its end, with no hour column of its
@@ -577,7 +600,10 @@ def _find_xy(columns, axis: str) -> str | None:
     """
     for column in columns:
         text = _normalise(column)
-        if text == axis or (text.startswith(axis) and text[len(axis)] in ", ("):
+        # "X, arcsec", "X (arcsec)" and sm0046's "X=Delta(alpha)*cos(delta)".
+        if text == axis or (
+            text.startswith(axis) and text[len(axis)] in ", (="
+        ):
             return column
     for column in columns:
         text = _normalise(column)
@@ -615,8 +641,10 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
     parts = [_component(columns, marker) if marker else None for marker in markers]
     if parts[0] is None or parts[1] is None:
         return None
-    major = data[parts[0]].astype(float)
-    middle = data[parts[1]].astype(float)
+    # sm0079 writes the sign as a field of its own, "- 0 04 29.006", so the
+    # degree column holds nothing but the sign and does not read as a number.
+    major = pd.to_numeric(data[parts[0]], errors="coerce")
+    middle = pd.to_numeric(data[parts[1]], errors="coerce")
     # A declination between -1 and 0 degrees is written "-00 49 55.7", so the
     # sign lives in the text of the degree field rather than in its value:
     # np.sign(-0.0) is 0.0, and the sign would be lost.  Some files instead
@@ -627,10 +655,14 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
     sign = np.sign(major).replace(0.0, 1.0)
     for text in texts:
         sign = sign.where(~text.str.startswith("-"), -1.0)
+    if major.isna().any():
+        for text in texts:
+            sign = sign.where(~(text == "-"), -1.0)
+        major = major.fillna(0.0)
     if parts[2] is None:
         magnitude = major.abs() + middle.abs() / 60.0
     else:
-        minor = data[parts[2]].astype(float)
+        minor = pd.to_numeric(data[parts[2]], errors="coerce").fillna(0.0)
         magnitude = major.abs() + middle.abs() / 60.0 + minor.abs() / 3600.0
     return sign * magnitude * scale
 
@@ -748,6 +780,21 @@ def format_frame(
         pair = _ra_dec(data, columns, override)
         if pair is not None:
             frame["first_value"], frame["second_value"] = pair
+        elif override is not None and override.columns:
+            # The file names its two value columns by position, not by
+            # quantity, so the pair is the two renamed columns.
+            first = _find_xy(columns, "x")
+            second = _find_xy(columns, "y")
+            if first is None or second is None:
+                raise NSDBFormatError(
+                    f"{record.identifier}: cannot locate the RA/Dec columns among {columns}."
+                )
+            for target, source in (("first_value", first), ("second_value", second)):
+                series = data[source]
+                mask = _sentinel_mask(series, _column_for(record, source), override)
+                values = _scaled(series, source, override)
+                values[mask] = NOT_GIVEN
+                frame[target] = values
         else:
             # "delta of right ascension" carries the word "delta", so the
             # declination search must not claim it.
@@ -901,7 +948,9 @@ def format_frame(
     # so rotating it as though it were a position would be meaningless.
     if kind is CoordinateKind.RA_DEC and observation_type is ObservationType.ABSOLUTE:
         if override is not None and override.row_equinox_column:
-            _precess_rows_to_j2000(frame, data, override.row_equinox_column)
+            _precess_rows_to_j2000(
+                frame, data, override.row_equinox_column, override.row_equinoxes
+            )
         else:
             _precess_to_j2000(frame, equinox)
 
@@ -938,16 +987,26 @@ def format_frame(
     )
 
 
-def _precess_rows_to_j2000(frame: pd.DataFrame, data: pd.DataFrame, column: str) -> None:
+def _precess_rows_to_j2000(
+    frame: pd.DataFrame,
+    data: pd.DataFrame,
+    column: str,
+    codes: dict[str, str] | None = None,
+) -> None:
     """Precess each row from its own equinox, when the file records one per row.
 
     mm0023 mixes B1950 and J2000 rows in one file, so a single equinox for the
-    whole frame would rotate half of them by the wrong amount.
+    whole frame would rotate half of them by the wrong amount.  A file may write
+    a code rather than a name, which ``codes`` translates.
     """
     source = _find(data.columns, (column,))
     if source is None:
         return
     equinoxes = data[source].astype(str).str.strip()
+    if codes:
+        equinoxes = equinoxes.map(
+            {str(k): v for k, v in codes.items()}
+        ).fillna(equinoxes)
     for equinox, positions in equinoxes.groupby(equinoxes).groups.items():
         subset = frame.loc[positions]
         ra = subset["first_value"].to_numpy(dtype=float)
@@ -1094,16 +1153,20 @@ def _satellite_column(
             ).astype(object)
 
     names = list(record.satellites)
-    if not names:
+    if not names and not (override is not None and override.satellites):
         return pd.Series("", index=data.index, dtype=object)
-    if len(names) == 1:
-        return pd.Series(aliases.satellite_name(names[0]), index=data.index, dtype=object)
 
     index_column = _component(
         columns,
         ("n sat", "number of satellite", "index of satellite", "observed satellite number"),
     )
     if index_column is None:
+        return pd.Series(
+            aliases.satellite_name(names[0]) if names else "",
+            index=data.index,
+            dtype=object,
+        )
+    if len(names) == 1 and not (override is not None and override.satellites):
         return pd.Series(aliases.satellite_name(names[0]), index=data.index, dtype=object)
 
     lookup = {}
@@ -1131,11 +1194,15 @@ def _satellite_column(
         corrected = raw.map(override.satellites)
         if corrected.notna().any():
             resolved = corrected.fillna(raw.str.lower().map(lookup))
-            return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
+            return (
+                resolved.fillna(names[0] if names else "")
+                .map(aliases.satellite_name)
+                .astype(object)
+            )
     resolved = raw.str.lower().map(lookup)
     if resolved.isna().all():
         resolved = raw.map(lambda value: lookup.get(str(int(value)) if value.isdigit() else ""))
-    return resolved.fillna(names[0]).map(aliases.satellite_name).astype(object)
+    return resolved.fillna(names[0] if names else "").map(aliases.satellite_name).astype(object)
 
 
 def _observatory_column(
@@ -1376,11 +1443,20 @@ def _format_by_row_type(
         # reader must not apply the rename again.
         # The unit override applies to the position angle only, so it is
         # dropped for the other kinds, whose columns are arcseconds.
+        # A file may change the unit with the row's type, as the
+        # Strugnell-Taylor catalogue does: an absolute position is in degrees
+        # and every other type in arcseconds, in the same two columns.
+        units = dict(override.units) if kind == "position_angle_separation" else {}
+        if override.row_unit_column and override.row_units:
+            unit = override.row_units.get(str(code))
+            if unit:
+                units["X, arcsec"] = unit
+                units["Y, arcsec"] = unit
         kind_override = replace(
             override,
             coordinate_kind=kind,
             row_type_column=None,
-            units=override.units if kind == "position_angle_separation" else {},
+            units=units,
         )
         frame = format_frame(record, subset, kind_override)
         frame.data["coordinate_kind"] = kind

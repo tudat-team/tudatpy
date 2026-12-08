@@ -1,11 +1,264 @@
 """Saturn dataset overrides.
 
-Placeholder: no entries yet.  Add them here as the system is brought up, one
-:class:`~..overrides.DatasetOverride` per dataset that needs a correction.
+One entry per dataset whose data contradicts its own descriptor.
 """
 
 from __future__ import annotations
 
 from ...overrides.overrides import DatasetOverride
 
-OVERRIDES: tuple[DatasetOverride, ...] = ()
+#: The Strugnell-Taylor catalogue's per-row type code, and the pair of
+#: quantities each value means.  The same two columns hold an absolute
+#: position, a pair of X/Y offsets, a differential RA/Dec or a position angle
+#: and separation, depending on this code.
+_STRUGNELL_TYPES = {
+    "0": "ra_dec",
+    "1": "cartesian_xy",
+    "2": "cartesian_xy",
+    "3": "position_angle_separation",
+}
+
+#: The Strugnell-Taylor datasets, which all share the same row layout: a type
+#: code, a pair of presence flags, and a subject/reference satellite code.
+_STRUGNELL_DATASETS = (
+    "sm0034",
+    "sm0035",
+    "sm0036",
+    "sm0044",
+)
+
+#: sm0039's descriptor gives a FORTRAN format string rather than a column list,
+#: so its fields are named here by position.  The order is the one the
+#: descriptor's own prose recalls, and the data file confirms it.
+_SM0039_COLUMNS = {
+    1: "Opposition number",
+    2: "Year of observation",
+    3: "Month of observation",
+    4: "UTC date of observation",
+    5: "TT-UTC",
+    6: "Observatory code",
+    7: "Reference code",
+    8: "Observation type",
+    9: "Subject satellite",
+    10: "Presence flag for first observation",
+    11: "X, arcsec",
+    12: "Y, arcsec",
+    13: "Epoch of equinox",
+    14: "Centre of frame",
+    15: "Residual for first observation",
+    16: "Residual for second observation",
+    17: "Reference satellite",
+    18: "Index reserved",
+    19: "Number of the series",
+    20: "X pixel",
+    21: "Y pixel",
+}
+
+#: The satellite number each code names, as the descriptors' own "relative to"
+#: legend gives it.  0 is the planet.
+_SATURN_SATELLITES = {
+    "0": "Saturn",
+    "1": "Mimas",
+    "2": "Enceladus",
+    "3": "Tethys",
+    "4": "Dione",
+    "5": "Rhea",
+    "6": "Titan",
+    "7": "Hyperion",
+    "8": "Iapetus",
+    "9": "Phoebe",
+}
+
+#: The subject and reference satellite of each row, keyed by the code the file
+#: writes: ``Ns*10 + Nr``, so 23 is Tethys against Enceladus.  An absolute row
+#: writes the subject alone, with no reference, so the single digit is the
+#: subject against the planet.
+_STRUGNELL_PAIRS = {
+    f"{subject}{reference}": (_SATURN_SATELLITES[subject], _SATURN_SATELLITES[reference])
+    for subject in _SATURN_SATELLITES
+    for reference in _SATURN_SATELLITES
+}
+_STRUGNELL_PAIRS.update(
+    {
+        subject: (_SATURN_SATELLITES[subject], "Saturn")
+        for subject in _SATURN_SATELLITES
+        if subject != "0"
+    }
+)
+#: The plate centre is not a physical body, so a row measured against it has no
+#: satellite of its own to place.  The descriptor writes it "C" followed by the
+#: reference satellite's number, or "C*" when there is none.
+_STRUGNELL_PAIRS.update(
+    {
+        f"C{reference}": ("", _SATURN_SATELLITES[reference])
+        for reference in _SATURN_SATELLITES
+        if reference != "0"
+    }
+)
+_STRUGNELL_PAIRS["C*"] = ("", "Saturn")
+
+_STRUGNELL_OVERRIDES = tuple(
+    DatasetOverride(
+        identifier,
+        note="The Strugnell-Taylor catalogue stores an absolute position, a "
+        "pair of X/Y offsets, a differential RA/Dec and a position angle with "
+        "separation in the same two value columns, with a type code in the "
+        "'Observation type' column saying which each row is.  Reading the "
+        "whole file as one kind misreads the rows of the other three.  The "
+        "subject and reference satellite are a per-row code too, written as "
+        "Ns*10+Nr.",
+        row_type_column="observation type",
+        row_type_kinds=_STRUGNELL_TYPES,
+        row_body_column="subject satellite",
+        row_body_pairs=_STRUGNELL_PAIRS,
+        presence_columns=(
+            "presence flag for first observation",
+            "presence flag for second observation",
+        ),
+        # The equinox and the frame centre are per-row codes: 0 is B1950, 1 the
+        # equinox of date and 2 J2000, while 0 is topocentric, 1 geocentric and
+        # 2 heliocentric.
+        row_equinox_column="epoch of equinox",
+        row_equinoxes={"0": "b1950", "1": "date", "2": "j2000"},
+        row_center_column="centre of frame",
+        row_center_centers={"0": "topocentric", "1": "geocentric"},
+        # An absolute position is in degrees and every other type in
+        # arcseconds, in the same two columns.
+        row_unit_column="observation type",
+        row_units={"0": "degree", "1": "arcsec", "2": "arcsec", "3": "arcsec"},
+        # The two value columns are named by position, not by quantity, because
+        # the quantity depends on the row's type code.
+        columns={
+            12: "X, arcsec",
+            13: "Y, arcsec",
+        },
+    )
+    for identifier in _STRUGNELL_DATASETS
+)
+
+#: The satellite number each of these files names, as its own legend gives it.
+_SATURN_NUMBERED = {
+    "1": "Mimas",
+    "2": "Enceladus",
+    "3": "Tethys",
+    "4": "Dione",
+    "5": "Rhea",
+    "6": "Titan",
+    "7": "Hyperion",
+    "8": "Iapetus",
+}
+
+#: sm0019's descriptor gives a FORTRAN format string rather than a column
+#: list, so its fields are named here by position.
+_SM0019_COLUMNS = {
+    1: "Number of satellite (N sat)",
+    2: "Julian date of observation",
+    3: "Hour of right ascension (alpha, h)",
+    4: "Minute of right ascension (alpha, m)",
+    5: "Second of right ascension (alpha, s)",
+    6: "Degree of declination (delta, deg)",
+    7: "Minute of declination (delta, ')",
+    8: "Second of declination (delta, '')",
+}
+
+OVERRIDES: tuple[DatasetOverride, ...] = (
+    *_STRUGNELL_OVERRIDES,
+    DatasetOverride(
+        "sm0058",
+        note="The equinox and the frame centre are recorded per row: the "
+        "equinox column writes 1950.0 or 2000.0, and the centre column 0 for "
+        "geocentric and 1 for topocentric.  A single equinox for the file "
+        "would rotate half the rows by the wrong amount, and a single centre "
+        "would place half the observations at the wrong origin.",
+        row_equinox_column="epoch of equinox",
+        row_center_column="center of frame",
+        row_center_centers={"0": "geocentric", "1": "topocentric"},
+    ),
+    DatasetOverride(
+        "sm0065",
+        note="The descriptor lists no satellites at all, though the file's "
+        "first column is the satellite number.",
+        satellites=_SATURN_NUMBERED,
+    ),
+    DatasetOverride(
+        "sm0021",
+        note="The file records CCD pixel coordinates of each satellite in the "
+        "frame, not an astrometric position.  Turning them into a direction "
+        "needs the plate solution, which the descriptor does not carry.",
+        unsupported="the observable is a CCD pixel coordinate, not a position",
+    ),
+    DatasetOverride(
+        "sm0022",
+        note="The file records CCD pixel coordinates of each satellite in the "
+        "frame, not an astrometric position.  Turning them into a direction "
+        "needs the plate solution, which the descriptor does not carry.",
+        unsupported="the observable is a CCD pixel coordinate, not a position",
+    ),
+    DatasetOverride(
+        "sm0076",
+        note="The observable is the satellite's position along a reference "
+        "line through a reference point, with the position angle of the line "
+        "normal to it.  That is a one-dimensional measurement of a Hipparcos "
+        "transit, not a direction, and the reference point's own position is "
+        "carried beside it rather than being the observed body.",
+        unsupported="the observable is a position along a reference line, not a direction",
+    ),
+    DatasetOverride(
+        "sm0019",
+        note="The descriptor gives a FORTRAN format string rather than a "
+        "column list, so the fields are named by position.",
+        columns=_SM0019_COLUMNS,
+        satellites=_SATURN_NUMBERED,
+    ),
+    DatasetOverride(
+        "sm0020",
+        note="The descriptor declares a differential pair, but names its two "
+        "value columns 'Position {Delta}RA' and 'Position {Delta}DE', which "
+        "the right-ascension and declination markers do not match.",
+        columns={9: "X, arcsec", 10: "Y, arcsec"},
+        row_body_column="subject satellite",
+        row_body_pairs=_STRUGNELL_PAIRS,
+    ),
+    DatasetOverride(
+        "sm0039",
+        note="The descriptor gives a FORTRAN format string rather than a "
+        "column list, so the fields are named by position.  The layout is the "
+        "Strugnell-Taylor one: a type code, a pair of presence flags and a "
+        "subject/reference satellite code.",
+        columns=_SM0039_COLUMNS,
+        row_type_column="observation type",
+        row_type_kinds=_STRUGNELL_TYPES,
+        row_body_column="subject satellite",
+        row_body_pairs=_STRUGNELL_PAIRS,
+        presence_columns=(
+            "presence flag for first observation",
+            "presence flag for second observation",
+        ),
+        row_equinox_column="epoch of equinox",
+        row_equinoxes={"0": "b1950", "1": "date", "2": "j2000"},
+        row_center_column="centre of frame",
+        row_center_centers={"0": "topocentric", "1": "geocentric"},
+    ),
+    DatasetOverride(
+        "sm0041",
+        note="The descriptor declares X, Y, but the file's two value columns "
+        "are the observed right ascension and declination; the X/Y pair it "
+        "means is the 'Original coordinate in X/Y direction' pair at the end "
+        "of the row.  The subject and reference satellite are a per-row code, "
+        "written as Ns*10+Nr.",
+        columns={10: "X, arcsec", 11: "Y, arcsec"},
+        row_body_column="subject satellite",
+        row_body_pairs=_STRUGNELL_PAIRS,
+    ),
+    DatasetOverride(
+        "sm0045",
+        note="The descriptor declares X, Y, but the file's two value columns "
+        "are named only by position, 'First coordinate' and 'Second "
+        "coordinate'; the X/Y pair it means is the 'Original X/Y coordinate' "
+        "pair at the end of the row.  The subject and reference satellite are "
+        "a per-row code, written as Ns*10+Nr.",
+        columns={9: "X, arcsec", 10: "Y, arcsec"},
+        row_body_column="subject satellite",
+        row_body_pairs=_STRUGNELL_PAIRS,
+    ),
+)

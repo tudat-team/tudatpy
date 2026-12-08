@@ -55,11 +55,20 @@ _OBSERVATORY = re.compile(r"^(?:(\d+|[A-Z]\d{2})\s*-?\s*)?(.*)$")
 #: ``1 - Pulkovo 26-inch refractor``.
 _TELESCOPE = re.compile(r"^(\d+)\s+-\s+(.+)$")
 
-#: ``Column 1- 3. Opposition number``.
-_FORMAT_SPAN = re.compile(r"^\s*(\d+)\.\s*Column\s+(\d+)\s*-\s*(\d+)\.\s*(.+)$", re.IGNORECASE)
+#: ``Column 1- 3. Opposition number``, and ``Column    35. Observation type``
+#: for a field one byte wide.
+_FORMAT_SPAN = re.compile(
+    r"^\s*(\d+)\.\s*Column\s+(\d+)(?:\s*-\s*(\d+))?\.\s*(.+)$", re.IGNORECASE
+)
 
 #: ``1. Opposition number (1 - 1874, 112 - 1989)``.
 _FORMAT_PLAIN = re.compile(r"^\s*(\d+)\.\s*(.+)$")
+
+#: The CDS byte-by-byte table, ``  1-  3  I3    ---    Opp     Opposition ...``.
+#: The label is the fourth field; the explanation that follows it is prose.
+_FORMAT_BYTES = re.compile(
+    r"^\s*(\d+)\s*-\s*(\d+)\s+\S+\s+\S+\s+(\S+)\s{2,}(.+)$"
+)
 
 #: ``(999 if not given)``.
 #: ``(999.99 if not given)``, and the bare ``(* if not measured)`` marker.
@@ -214,17 +223,38 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
     """
     columns: list[FormatColumn] = []
     for line in block.split("\n"):
-        if _SEPARATOR.match(line.strip()) or _FORMAT_END.match(line.strip()):
+        # A CDS table puts a rule above its header and another below it, so a
+        # separator only ends the list once a column has been read.
+        if _FORMAT_END.match(line.strip()) or (
+            columns and _SEPARATOR.match(line.strip())
+        ):
             break
         span = _FORMAT_SPAN.match(line)
         if span is not None:
             index, start, end, description = span.groups()
+            # A one-byte field has no range, so its start is its end.
+            end = end or start
             columns.append(FormatColumn(int(index), description.strip(), int(start), int(end)))
             continue
         plain = _FORMAT_PLAIN.match(line)
         if plain is not None:
             index, description = plain.groups()
             columns.append(FormatColumn(int(index), description.strip()))
+            continue
+        # A CDS table gives the byte span and a short label, with the prose
+        # explanation after it.  The label is what names the column, so the
+        # explanation is kept beside it rather than dropped.
+        byte_span = _FORMAT_BYTES.match(line)
+        if byte_span is not None:
+            start, end, label, explanation = byte_span.groups()
+            columns.append(
+                FormatColumn(
+                    len(columns) + 1,
+                    f"{label.strip()} {explanation.strip()}",
+                    int(start),
+                    int(end),
+                )
+            )
             continue
         if columns and line.strip() and not _FORMAT_PLAIN.match(line):
             previous = columns[-1]

@@ -60,6 +60,22 @@ _ROW_FIVE_COUNTS_TIGHT = re.compile(
 #: The header line that announces Mars's five count columns.
 _FIVE_COUNTS = re.compile(r"\bM1/M\s+M2/M\s+M1/M2\b", re.IGNORECASE)
 
+#: Saturn's main page counts each of its eight satellites separately, ``S1`` to
+#: ``S8``, and writes ``-`` for one that does not appear.  Its type column also
+#: carries a receptor suffix, ``phot rel/S`` or ``CCD  rel/S5``, and a bare
+#: ``rel.``/``abs`` with no receptor at all.
+_ROW_EIGHT_COUNTS = re.compile(
+    r"^\s*(\d{4})\s*-\s*(\d{4})\s+"
+    r"(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+"
+    r"(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+(\d+|-)\s+"
+    r"(\S+(?:\s*,?\s*(?:abs|rel))?(?:/\S+)?)\s{2,}(.+?)\s{2,}"
+    r".*?-\s+([a-z]{2}\d{4})\s+(\S+)\s*$",
+    re.IGNORECASE,
+)
+
+#: The header line that announces Saturn's eight count columns.
+_EIGHT_COUNTS = re.compile(r"\bS1\s+S2\s+S3\s+S4\b", re.IGNORECASE)
+
 
 class NSDBDownloader:
     """Fetches descriptors and data files, going through the cache.
@@ -169,7 +185,9 @@ class NSDBDownloader:
         # Pluto's page counts the P1 satellite and the others separately, and
         # Mars's counts the mutual events and each satellite's own positions,
         # so those rows carry more numbers than the common one-count page.
-        if _FIVE_COUNTS.search(text):
+        if _EIGHT_COUNTS.search(text):
+            pattern = _ROW_EIGHT_COUNTS
+        elif _FIVE_COUNTS.search(text):
             pattern = _ROW_FIVE_COUNTS
         elif _TWO_COUNTS.search(text):
             pattern = _ROW_TWO_COUNTS
@@ -181,7 +199,12 @@ class NSDBDownloader:
                 match = _ROW_FIVE_COUNTS_TIGHT.match(line)
             if match is None:
                 continue
-            if pattern is _ROW_FIVE_COUNTS:
+            if pattern is _ROW_EIGHT_COUNTS:
+                groups = match.groups()
+                start, end = groups[0], groups[1]
+                count = sum(int(value) for value in groups[2:10] if value.isdigit())
+                kind, site, identifier, entry_date = groups[10:]
+            elif pattern is _ROW_FIVE_COUNTS:
                 groups = match.groups()
                 start, end = groups[0], groups[1]
                 count = sum(int(value) for value in groups[2:7] if value.isdigit())

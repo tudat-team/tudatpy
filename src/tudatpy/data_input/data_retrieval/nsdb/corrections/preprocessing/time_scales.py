@@ -265,6 +265,10 @@ _ZONE_LABELS: dict[str, float] = {
     "90 degree time": -6.0,  # 90th meridian west
     "90th meridian time": -6.0,
     "90 meridian time": -6.0,
+    # Moscow zone time, which the Pulkovo and Nikolaev datasets record in.
+    "mz": 3.0,
+    "moscow zone time": 3.0,
+    "moscow time": 3.0,
 }
 
 #: Placement of US zone abbreviations, to disambiguate from other uses of "CST".

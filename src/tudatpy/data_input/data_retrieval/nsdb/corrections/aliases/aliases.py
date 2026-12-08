@@ -52,6 +52,11 @@ INFORMATION_KEYS: dict[str, str] = {
 #: Coordinate label pattern to kind.  Order matters: the first match wins.
 COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     (re.compile(r"^absolute"), CoordinateKind.RA_DEC),
+    # "0 - absolute (alpha, delta)," is the Strugnell-Taylor catalogue's label
+    # for a type-coded pair whose first code is an absolute position.
+    (re.compile(r"^\d+\s*-\s*absolute\b"), CoordinateKind.RA_DEC),
+    # "relatives" is sm0020's label for a differential pair.
+    (re.compile(r"^relatives?$"), CoordinateKind.RA_DEC),
     (re.compile(r"right ascension.*declination"), CoordinateKind.RA_DEC),
     # "1 - X, Y" is the ESOC catalogue's label for a pair whose meaning the
     # row's own type column decides, so the label alone says only that it is a
@@ -293,6 +298,8 @@ SATELLITE_NAMES: dict[str, str] = {
     "s/2001 u 2": "Ferdinand",
     "s/2001 u 3": "Francisco",
     "s/2003 u 3": "Margaret",
+    # Saturnian misspellings: sm0023 and sm0024 write "Hiperion" for Hyperion.
+    "hiperion": "Hyperion",
     # Plutonian designations that have since been named.  The descriptors write
     # the short form "2005 P1" as well as the full "S/2011 (134340) 1".
     "2005 p1": "Hydra",

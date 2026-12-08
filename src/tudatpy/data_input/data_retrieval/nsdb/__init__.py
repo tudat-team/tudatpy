@@ -55,6 +55,7 @@ from .systems import (
     NSDBReader,
     NeptuneNSDB,
     PlutoNSDB,
+    SaturnNSDB,
     UranusNSDB,
 )
 
@@ -85,6 +86,7 @@ __all__ = [
     "MarsNSDB",
     "NeptuneNSDB",
     "PlutoNSDB",
+    "SaturnNSDB",
     "UranusNSDB",
     "ObservationType",
     "ReceptorType",

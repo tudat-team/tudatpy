@@ -73,6 +73,10 @@ class DatasetOverride:
             position angle, for a source that measures it from a different
             direction: the ESOC catalogue counts from south through east, so
             its angles are 180 degrees from the usual north-through-east.
+        row_unit_column: The column whose code says which unit the value
+            columns are in, with ``row_units`` giving the unit per code.  The
+            Strugnell-Taylor catalogue writes an absolute position in degrees
+            and every other type in arcseconds, in the same two columns.
         position_angle_offset_column: The column whose code says which offset
             applies, with ``position_angle_offsets`` giving the angle per code.
             The ESOC catalogue changes convention partway through: its modern
@@ -93,6 +97,9 @@ class DatasetOverride:
         row_equinox_column: Column whose value is the equinox of that row, when
             the descriptor gives one equinox for the whole file but the rows
             differ.  mm0023 mixes B1950 and J2000 rows.
+        row_equinoxes: The equinox each code names, when the column writes a
+            number rather than a name: the Strugnell-Taylor catalogue writes
+            0 for B1950, 1 for the equinox of date and 2 for J2000.
         row_center_column: Column whose value is the frame centre of that row,
             and the value-to-centre map.  mm0023 mixes geocentric and
             topocentric rows.
@@ -122,6 +129,8 @@ class DatasetOverride:
     sexagesimal: dict[str, str] = field(default_factory=dict)
     position_angle_reversed: bool = False
     position_angle_offset: float = 0.0
+    row_unit_column: str | None = None
+    row_units: dict[str, str] = field(default_factory=dict)
     position_angle_offset_column: str | None = None
     position_angle_offsets: dict[str, float] = field(default_factory=dict)
     presence_columns: tuple[str, str] | None = None
@@ -129,6 +138,8 @@ class DatasetOverride:
     row_body_column: str | None = None
     row_body_pairs: dict[str, tuple[str, str]] = field(default_factory=dict)
     row_equinox_column: str | None = None
+    row_equinoxes: dict[str, str] = field(default_factory=dict)
+    row_equinoxes: dict[str, str] = field(default_factory=dict)
     row_center_column: str | None = None
     row_center_centers: dict[str, str] = field(default_factory=dict)
     row_type_column: str | None = None
