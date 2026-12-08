@@ -149,7 +149,7 @@ protected:
         if( referenceBodyDirectionFunction_ != nullptr )
         {
             const Eigen::Vector3d referenceBodyDirection = referenceBodyDirectionFunction_( );
-            referenceBodyLongitude_ = std::atan2( referenceBodyDirection.y( ), referenceBodyDirection.x( ) );
+            currentReferenceBodyLongitude_ = std::atan2( referenceBodyDirection.y( ), referenceBodyDirection.x( ) );
         }
     }
 
@@ -172,7 +172,7 @@ private:
     std::function< Eigen::Vector3d( ) > referenceBodyDirectionFunction_;
 
     // Body-fixed longitude of the reference body at the current time
-    double referenceBodyLongitude_{ TUDAT_NAN };
+    double currentReferenceBodyLongitude_{ TUDAT_NAN };
 };
 
 /*!

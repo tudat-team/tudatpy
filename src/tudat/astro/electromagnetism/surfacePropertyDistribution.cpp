@@ -31,8 +31,9 @@ void SurfacePropertyDistribution::updateMembers( const double currentTime )
 
 double SphericalHarmonicsSurfacePropertyDistribution::getValue( double latitude, double longitude )
 {
-    const double expansionLongitude =
-            ( referenceBodyDirectionFunction_ == nullptr ) ? longitude : longitude - referenceBodyLongitude_ + mathematical_constants::PI;
+    const double expansionLongitude = ( referenceBodyDirectionFunction_ == nullptr )
+            ? longitude
+            : longitude - currentReferenceBodyLongitude_ + mathematical_constants::PI;
     sphericalHarmonicsCache_.update( TUDAT_NAN, sin( latitude ), expansionLongitude, TUDAT_NAN );
 
     double value = 0;
