@@ -24,11 +24,12 @@ namespace aerodynamics
 
 void McdAtmosphereModel::validateMcdVerticalCoordinateKey( ) const
 {
-    if( validateVerticalCoordinateKey_ && marsClimateDatabaseClimateModel_->getZkey( ) != getMcdAtmosphereVerticalCoordinateKey( ) )
+    if( validateVerticalCoordinateKey_ && marsClimateDatabaseClimateModel_->getZkey( ) != static_cast< int >( verticalCoordinate_ ) )
     {
         throw std::runtime_error( "Error when querying MCD atmosphere: the shared MarsClimateDatabaseClimateModel has zkey=" +
                                   std::to_string( marsClimateDatabaseClimateModel_->getZkey( ) ) +
-                                  ", but McdAtmosphereModel requires zkey=3 (height above local surface). "
+                                  ", but McdAtmosphereModel uses zkey=" + std::to_string( static_cast< int >( verticalCoordinate_ ) ) +
+                                  ". "
                                   "Do not change the MCD climate model vertical-coordinate key after creating an MCD atmosphere model." );
     }
 }
