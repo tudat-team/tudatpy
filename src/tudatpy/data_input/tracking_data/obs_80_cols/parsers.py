@@ -552,7 +552,7 @@ def identify_object(row: pd.Series) -> pd.Series:
     elif prov_id:
         is_survey = prov_id[:3] in unpackers.SURVEY_MAP
         if len(prov_id) == 7 and (
-            is_survey or (prov_id[6].isalpha() and prov_id[6] not in ["I", "Z"])
+            is_survey or (prov_id[6].isupper() and prov_id[6] != "I")
         ):
             result["obj_type"] = "Minor Planet"
             result["unpacked_name"] = unpackers.unpack_provisional_minor_planet(prov_id)
@@ -669,7 +669,7 @@ def parse_80cols_identification_fields(line: str) -> dict[str, str]:
             elif ident_data.get("type") in ["Comet", "Interstellar Object"]:
                 ident_data["desig"] = packed_prov_desig.strip() or "NaN"
     elif packed_prov_desig:
-        if packed_prov_desig[6].isalpha() and packed_prov_desig[6] not in ["I", "Z"]:
+        if packed_prov_desig[6].isupper() and packed_prov_desig[6] != "I":
             ident_data["type"] = "Minor Planet"
             ident_data["desig"] = unpackers.unpack_provisional_minor_planet(packed_prov_desig)
         else:
