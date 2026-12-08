@@ -402,7 +402,7 @@ protected:
         // Iterate over all accelerations and update their internal state.
         accelerationModelList_.clear( );
         accelerationModelBodyIndices_.clear( );
-        int currentAccelerationIndex = 0;
+        int currentBodyIndex = 0;
         for( outerAccelerationIterator = accelerationModelsPerBody_.begin( );
              outerAccelerationIterator != accelerationModelsPerBody_.end( );
              outerAccelerationIterator++ )
@@ -416,10 +416,10 @@ protected:
                 for( unsigned int j = 0; j < innerAccelerationIterator->second.size( ); j++ )
                 {
                     accelerationModelList_.push_back( innerAccelerationIterator->second.at( j ) );
-                    accelerationModelBodyIndices_.push_back( bodyOrder_.at( currentAccelerationIndex ) );
+                    accelerationModelBodyIndices_.push_back( bodyOrder_.at( currentBodyIndex ) );
                 }
             }
-            currentAccelerationIndex++;
+            currentBodyIndex++;
         }
     }
 
