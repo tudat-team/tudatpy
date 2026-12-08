@@ -92,6 +92,7 @@ void Body::setLongState( const Eigen::Matrix< long double, 6, 1 >& longState )
 
 Eigen::Vector7d Body::getRotationalStateVector( )
 {
+    computePendingRotationDerivative( );
     Eigen::Vector7d rotationalStateVector;
     rotationalStateVector.segment( 0, 4 ) =
             linear_algebra::convertQuaternionToVectorFormat( Eigen::Quaterniond( currentRotationToGlobalFrame_ ) );
@@ -146,6 +147,8 @@ Eigen::Matrix< long double, 3, 1 > Body::getLongVelocity( )
 
 void Body::setCurrentRotationToLocalFrameFromEphemeris( const double time )
 {
+    // A postponed rotation derivative belongs to the rotation that is overwritten here
+    computePendingRotationDerivative( );
     if( rotationalEphemeris_ != nullptr )
     {
         currentRotationToLocalFrame_ = rotationalEphemeris_->getRotationToTargetFrame( time );
@@ -177,7 +180,29 @@ void Body::setCurrentRotationalStateToLocalFrame( const Eigen::Vector7d currentR
     currentRotationToLocalFrameDerivative_ =
             -linear_algebra::getCrossProductMatrix( currentRotationalStateFromLocalToGlobalFrame.block< 3, 1 >( 4, 0 ) ) *
             currentRotationMatrixToLocalFrame;
+    isRotationDerivativePending_ = false;
     isRotationSet_ = true;
+}
+
+void Body::computePendingRotationDerivative( )
+{
+    if( isRotationDerivativePending_ )
+    {
+        if( isPendingRotationDerivativeTimeDouble_ )
+        {
+            currentRotationToLocalFrameDerivative_ = rotationalEphemeris_->getDerivativeOfRotationToTargetFrameTemplated< double >(
+                    static_cast< double >( pendingRotationDerivativeTime_ ) );
+        }
+        else
+        {
+            currentRotationToLocalFrameDerivative_ =
+                    rotationalEphemeris_->getDerivativeOfRotationToTargetFrameTemplated< Time >( pendingRotationDerivativeTime_ );
+        }
+        currentAngularVelocityVectorInGlobalFrame_ = ephemerides::getRotationalVelocityVectorInBaseFrameFromMatrices(
+                Eigen::Matrix3d( currentRotationToLocalFrame_ ), currentRotationToLocalFrameDerivative_.transpose( ) );
+        currentAngularVelocityVectorInLocalFrame_ = currentRotationToLocalFrame_ * currentAngularVelocityVectorInGlobalFrame_;
+        isRotationDerivativePending_ = false;
+    }
 }
 
 Eigen::Quaterniond Body::getCurrentRotationToGlobalFrame( )
@@ -227,6 +252,7 @@ Eigen::Matrix3d Body::getCurrentRotationMatrixToLocalFrame( )
 
 Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToGlobalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (rotation derivative body-fixed to global frame)" );
@@ -241,6 +267,7 @@ Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToGlobalFrame( )
 
 Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToLocalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (rotation derivative global to body-fixed  frame)" );
@@ -255,6 +282,7 @@ Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToLocalFrame( )
 
 Eigen::Vector3d Body::getCurrentAngularVelocityVectorInGlobalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (angular velocity vector in global frame)" );
@@ -264,6 +292,7 @@ Eigen::Vector3d Body::getCurrentAngularVelocityVectorInGlobalFrame( )
 
 Eigen::Vector3d Body::getCurrentAngularVelocityVectorInLocalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (angular velocity vector in body-fixed frame)" );
