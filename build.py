@@ -127,6 +127,12 @@ class BuildParser(argparse.ArgumentParser):
             help="Build with Mars Climate Database support [Default: False]",
         )
         cmake_group.add_argument(
+            "--long-double-state",
+            dest="build_with_long_double_state",
+            action="store_true",
+            help="Set `STATE_SCALAR_TYPE` to `long double` instead of `double`. [Default: False]",
+        )
+        cmake_group.add_argument(
             "--no-serialization",
             dest="build_with_serialization",
             action="store_false",
@@ -272,7 +278,13 @@ class StubGenerator:
     }
 
     # Ignored modules and methods
-    ignored_modules: list[str] = ["temp", "io", "numerical_simulation", "_deprecation.py", "data"]
+    ignored_modules: list[str] = [
+        "temp",
+        "io",
+        "numerical_simulation",
+        "_deprecation.py",
+        "data",
+    ]
     ignored_module_paths: list[Path] = [
         Path("estimation/observations_setup/observations_wrapper"),
     ]
@@ -1403,6 +1415,7 @@ class Builder:
                     f"-DTUDAT_BUILD_WITH_PROFILING_SYMBOLS={'ON' if self.args.build_with_profiling_symbols else 'OFF'}",
                     f"-DTUDAT_BUILD_WITH_REDUCED_OPTIMIZATION={'ON' if self.args.development_compiler_settings else 'OFF'}",
                     f"-DCMAKE_UNITY_BUILD={'OFF' if self.args.development_compiler_settings else 'ON'}",
+                    f"-DTUDATPY_LONG_DOUBLE_STATE={'ON' if self.args.build_with_long_double_state else 'OFF'}",
                 ]
 
                 # Add Fortran compiler path if building with MCD

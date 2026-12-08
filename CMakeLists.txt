@@ -189,6 +189,13 @@ else()
     )
 endif()
 
+# Build with `long double` as `STATE_SCALAR_TYPE`
+option(
+    TUDATPY_LONG_DOUBLE_STATE
+    "Set `STATE_SCALAR_TYPE` to `long double` instead of `double`"
+    OFF
+)
+
 # Build as part of a GitHub Actions workflow
 # Option enables the use of ccache by MSVC
 # see https://github.com/ccache/ccache/wiki/MS-Visual-Studio
