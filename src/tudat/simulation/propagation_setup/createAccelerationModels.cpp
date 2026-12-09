@@ -508,6 +508,7 @@ std::shared_ptr< gravitation::SphericalHarmonicsGravitationalAccelerationModel >
                     },
                     [ bodyExertingAcceleration ]( ) { return bodyExertingAcceleration->getCurrentRotationToGlobalFrame( ); },
                     useMutualAttraction );
+            accelerationModel->setNumberOfThreads( sphericalHarmonicsSettings->numberOfThreads_ );
         }
     }
     return accelerationModel;
