@@ -79,6 +79,12 @@ void expose_radiation_pressure_setup( py::module& m )
             .value( "albedo_dlam1",
                     tss::SphericalHarmonicsSurfacePropertyDistributionModel::albedo_dlam1,
                     R"doc(DLAM-1 lunar albedo distribution from :cite:p:`floberghagen1999`.)doc" )
+            .value( "albedo_mars_lemoine1992",
+                    tss::SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992,
+                    R"doc(Mars albedo distribution (zonal) from :cite:t:`Lemoine1992`, Tables 9.8-9.10, for the solar longitude given to :func:`predefined_spherical_harmonic_surface_property_distribution`.)doc" )
+            .value( "emissivity_mars_lemoine1992",
+                    tss::SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992,
+                    R"doc(Mars thermal emission from :cite:t:`Lemoine1992`, Tables D.1-D.21, normalized by a quarter of the solar irradiance and expanded in local time w.r.t. the Sun, for the solar longitude given to :func:`predefined_spherical_harmonic_surface_property_distribution`. Use as emissivity distribution of :func:`thermal_emission_blackbody_variable_emissivity`.)doc" )
             .value( "custom",
                     tudat::simulation_setup::SphericalHarmonicsSurfacePropertyDistributionModel::custom,
                     R"doc(Custom surface property distribution.)doc" )
@@ -295,10 +301,11 @@ void expose_radiation_pressure_setup( py::module& m )
      )doc" );
 
     m.def( "spherical_harmonic_surface_property_distribution",
-           py::overload_cast< const Eigen::MatrixXd&, const Eigen::MatrixXd& >(
+           py::overload_cast< const Eigen::MatrixXd&, const Eigen::MatrixXd&, const std::string& >(
                    &tss::sphericalHarmonicsSurfacePropertyDistributionSettings ),
            py::arg( "cosine_coefficients" ),
            py::arg( "sine_coefficients" ),
+           py::arg( "local_time_reference_body" ) = "",
            R"doc(
 
  Function for creating radiative surface property distribution settings according to a spherical harmonic model.
@@ -311,6 +318,10 @@ void expose_radiation_pressure_setup( py::module& m )
     k(\phi,\theta)=\sum_{l=0}^{l_{max}}\sum_{m=0}^{l}{P}_{lm}(\sin\phi)\left({C}_{lm}\cos m\theta+{S}_{lm}\sin m\theta\right)
 
  with the angles :math:`\phi` and :math:`\theta` the body-fixed latitude and longitude of the evaluation point.
+ If ``local_time_reference_body`` is set, :math:`\theta` is instead the local time w.r.t. that body (typically the Sun): the angle
+ from the local midnight meridian, :math:`\theta=\lambda-\lambda_{r}+\pi`, with :math:`\lambda` the body-fixed longitude and
+ :math:`\lambda_{r}` the body-fixed longitude of the reference body. The distribution then follows the reference body, as for
+ the Mars thermal emission models of :cite:t:`Lemoine1992` (Eq. D.1).
 
 
  Parameters
@@ -319,6 +330,8 @@ void expose_radiation_pressure_setup( py::module& m )
      Cosine coefficients of surface distribution. Entry (i,j) denotes coefficient :math:`{C}_{ij}` at degree i and order j.
  sine_coefficients : numpy.ndarray
      Sine coefficients of surface distribution. Entry (i,j) denotes coefficient :math:`{S}_{ij}` at degree i and order j.
+ local_time_reference_body : str, default = ""
+     Body w.r.t. which the longitude argument is the local time (typically ``"Sun"``). If empty, the body-fixed longitude is used.
  Returns
  -------
  SurfacePropertyDistributionSettings
@@ -333,9 +346,10 @@ void expose_radiation_pressure_setup( py::module& m )
 
     m.def( "predefined_spherical_harmonic_surface_property_"
            "distribution",
-           py::overload_cast< tss::SphericalHarmonicsSurfacePropertyDistributionModel >(
+           py::overload_cast< tss::SphericalHarmonicsSurfacePropertyDistributionModel, const double >(
                    &tss::sphericalHarmonicsSurfacePropertyDistributionSettings ),
            py::arg( "predefined_model" ),
+           py::arg( "solar_longitude" ) = TUDAT_NAN,
            R"doc(
 
  Function for creating radiative surface property distribution settings according to a predefined spherical harmonic model.
@@ -347,6 +361,9 @@ void expose_radiation_pressure_setup( py::module& m )
  ----------
  predefined_model : SphericalHarmonicsSurfacePropertyDistributionModel
      Identifier for predefined spherical harmonic surface property model.
+ solar_longitude : float, default = nan
+     Solar longitude (in radians) of the body, used to select the seasonal model of the Mars models of :cite:t:`Lemoine1992`
+     (required for these models, ignored for the others). The model is selected once, at creation.
  Returns
  -------
  SurfacePropertyDistributionSettings

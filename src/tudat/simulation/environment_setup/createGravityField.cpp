@@ -171,7 +171,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
                                                   const int maximumOrder,
                                                   std::pair< Eigen::MatrixXd, Eigen::MatrixXd >& coefficients,
                                                   const int gravitationalParameterIndex,
-                                                  const int referenceRadiusIndex )
+                                                  const int referenceRadiusIndex,
+                                                  const bool setZeroDegreeCosineCoefficientToOne )
 {
     // Attempt to open gravity file.
     std::fstream stream( fileName.c_str( ), std::ios::in );
@@ -282,7 +283,10 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
     }
 
     // Set cosine coefficient at (0,0) to 1.
-    cosineCoefficients( 0, 0 ) = 1.0;
+    if( setZeroDegreeCosineCoefficientToOne )
+    {
+        cosineCoefficients( 0, 0 ) = 1.0;
+    }
     coefficients = std::make_pair( cosineCoefficients, sineCoefficients );
 
     return std::make_pair( gravitationalParameter, referenceRadius );

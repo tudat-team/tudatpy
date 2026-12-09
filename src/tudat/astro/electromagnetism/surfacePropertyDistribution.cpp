@@ -10,6 +10,8 @@
 
 #include "tudat/astro/electromagnetism/surfacePropertyDistribution.h"
 
+#include <algorithm>
+
 #include "tudat/math/basic/legendrePolynomials.h"
 #include "tudat/astro/basic_astro/physicalConstants.h"
 
@@ -23,18 +25,21 @@ void SurfacePropertyDistribution::updateMembers( const double currentTime )
     if( currentTime_ != currentTime )
     {
         currentTime_ = currentTime;
-        updateMembers_( currentTime );
+        updateTimeDependentMembers( currentTime );
     }
 }
 
 double SphericalHarmonicsSurfacePropertyDistribution::getValue( double latitude, double longitude )
 {
-    sphericalHarmonicsCache_.update( TUDAT_NAN, sin( latitude ), longitude, TUDAT_NAN );
+    const double expansionLongitude = ( referenceBodyDirectionFunction_ == nullptr )
+            ? longitude
+            : longitude - currentReferenceBodyLongitude_ + mathematical_constants::PI;
+    sphericalHarmonicsCache_.update( TUDAT_NAN, sin( latitude ), expansionLongitude, TUDAT_NAN );
 
     double value = 0;
     for( int degree = 0; degree <= maximumDegree_; degree++ )
     {
-        for( int order = 0; order <= degree; order++ )
+        for( int order = 0; order <= std::min( degree, maximumOrder_ ); order++ )
         {
             const double legendrePolynomial = legendreCache_.getLegendrePolynomial( degree, order );
             value += legendrePolynomial *
@@ -59,7 +64,7 @@ double SecondDegreeZonalPeriodicSurfacePropertyDistribution::getValue( double la
     return value;
 }
 
-void SecondDegreeZonalPeriodicSurfacePropertyDistribution::updateMembers_( const double currentTime )
+void SecondDegreeZonalPeriodicSurfacePropertyDistribution::updateTimeDependentMembers( const double currentTime )
 {
     const double daysSinceReferenceEpoch = ( currentTime - referenceEpoch ) / physical_constants::JULIAN_DAY;
     a1 = c0 + c1 * cos( angularFrequency * daysSinceReferenceEpoch ) + c2 * sin( angularFrequency * daysSinceReferenceEpoch );

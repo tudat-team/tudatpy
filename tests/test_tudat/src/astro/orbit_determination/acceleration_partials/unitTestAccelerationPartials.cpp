@@ -2218,6 +2218,137 @@ BOOST_AUTO_TEST_CASE( testPanelledSurfaceRadiationPressureAccelerationPartials )
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtAccelerationScaling, testPartialWrtAccelerationScaling, 1.0E-8 );
 }
 
+//! Test partials of the radiation pressure acceleration from Mars, using the albedo and thermal emission models of Lemoine (1992)
+//! (thermal emission in local time w.r.t. the Sun), on a cannonball target
+BOOST_AUTO_TEST_CASE( testMarsLemoineRadiationPressureAccelerationPartials )
+{
+    spice_interface::loadStandardSpiceKernels( );
+    const double testTime = 1.0E7;
+
+    // Create Sun, Mars with the Lemoine (1992) models (for solar longitude 69 deg), and vehicle with cannonball target
+    BodyListSettings bodySettings = getDefaultBodySettings( { "Sun", "Mars" }, "SSB", "J2000" );
+    const double solarLongitude = convertDegreesToRadians( 69.0 );
+    bodySettings.at( "Mars" )->radiationSourceModelSettings = extendedRadiationSourceModelSettings(
+            { albedoPanelRadiosityModelSettingsGeneric(
+                      sphericalHarmonicsSurfacePropertyDistributionSettings(
+                              SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992, solarLongitude ),
+                      "Sun" ),
+              delayedThermalPanelRadiosityModelSettingsGeneric(
+                      sphericalHarmonicsSurfacePropertyDistributionSettings(
+                              SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992, solarLongitude ),
+                      "Sun" ) },
+            { 6, 12 } );
+    bodySettings.addSettings( "Vehicle" );
+    bodySettings.at( "Vehicle" )->rigidBodyPropertiesSettings = constantRigidBodyPropertiesSettings( 1000.0 );
+    bodySettings.at( "Vehicle" )->radiationPressureTargetModelSettings = cannonballRadiationPressureTargetModelSettings( 10.0, 1.2 );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+    std::shared_ptr< Body > vehicle = bodies.at( "Vehicle" );
+    std::shared_ptr< Body > mars = bodies.at( "Mars" );
+    std::shared_ptr< Body > sun = bodies.at( "Sun" );
+
+    // Set current states of Sun and Mars, and rotation of Mars
+    sun->setState( getBodyCartesianStateAtEpoch( "Sun", "SSB", "J2000", "NONE", testTime ) );
+    mars->setState( getBodyCartesianStateAtEpoch( "Mars", "SSB", "J2000", "NONE", testTime ) );
+    mars->setCurrentRotationalStateToLocalFrameFromEphemeris( testTime );
+
+    // Set vehicle state: circular orbit 400 km above the subsolar point (dayside: both albedo and thermal emission)
+    const Eigen::Vector3d sunDirection = ( sun->getPosition( ) - mars->getPosition( ) ).normalized( );
+    const double orbitRadius = mars->getShapeModel( )->getAverageRadius( ) + 400.0E3;
+    Eigen::Vector6d vehicleStateWrtMars;
+    vehicleStateWrtMars << orbitRadius * sunDirection,
+            std::sqrt( mars->getGravitationalParameter( ) / orbitRadius ) * Eigen::Vector3d::UnitZ( ).cross( sunDirection ).normalized( );
+    vehicle->setState( mars->getState( ) + vehicleStateWrtMars );
+
+    // Update radiation source and target models
+    sun->getRadiationSourceModel( )->updateMembers( testTime );
+    mars->getRadiationSourceModel( )->updateMembers( testTime );
+    std::shared_ptr< CannonballRadiationPressureTargetModel > radiationPressureInterface =
+            std::dynamic_pointer_cast< CannonballRadiationPressureTargetModel >( vehicle->getRadiationPressureTargetModel( ) );
+    radiationPressureInterface->updateMembers( testTime );
+
+    // Create links to set state functions of bodies
+    std::function< void( Eigen::Vector6d ) > marsStateSetFunction = std::bind( &Body::setState, mars, std::placeholders::_1 );
+    std::function< void( Eigen::Vector6d ) > vehicleStateSetFunction = std::bind( &Body::setState, vehicle, std::placeholders::_1 );
+
+    std::vector< std::shared_ptr< EstimatableParameterSettings > > parametersNames;
+    parametersNames.push_back( std::make_shared< InitialTranslationalStateEstimatableParameterSettings< double > >(
+            "Vehicle", vehicleStateWrtMars, "Mars", "J2000" ) );
+    parametersNames.push_back( std::make_shared< InitialTranslationalStateEstimatableParameterSettings< double > >(
+            "Mars", mars->getState( ), "SSB", "J2000" ) );
+    std::shared_ptr< EstimatableParameterSet< double > > parametersToEstimate =
+            createParametersToEstimate< double >( parametersNames, bodies, nullptr );
+
+    // Create acceleration model.
+    std::shared_ptr< RadiationPressureAcceleration > accelerationModel =
+            createRadiationPressureAccelerationModel( vehicle, mars, "Vehicle", "Mars", bodies );
+    accelerationModel->updateMembers( testTime );
+
+    // Create partial-calculating object.
+    std::shared_ptr< AccelerationPartial > accelerationPartial = createAnalyticalAccelerationPartial(
+            accelerationModel, std::make_pair( "Vehicle", vehicle ), std::make_pair( "Mars", mars ), bodies, parametersToEstimate );
+
+    std::shared_ptr< EstimatableParameter< double > > radiationPressureCoefficient =
+            std::make_shared< RadiationPressureCoefficient >( radiationPressureInterface, "Vehicle" );
+    std::shared_ptr< EstimatableParameter< double > > parallelScalingFactor = std::make_shared< RadiationPressureScalingFactor >(
+            accelerationModel, source_direction_radiation_pressure_scaling_factor, "Vehicle", "Mars" );
+    std::shared_ptr< EstimatableParameter< double > > perpendicularScalingFactor = std::make_shared< RadiationPressureScalingFactor >(
+            accelerationModel, source_perpendicular_direction_radiation_pressure_scaling_factor, "Vehicle", "Mars" );
+    std::shared_ptr< EstimatableParameter< double > > accelerationScalingParameter =
+            std::make_shared< FullAccelerationScalingFactorParameter >( accelerationModel, "Vehicle", "Mars" );
+
+    // Calculate analytical partials.
+    accelerationPartial->update( testTime );
+    Eigen::MatrixXd partialWrtMarsPosition = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtPositionOfAcceleratingBody( partialWrtMarsPosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtMarsVelocity = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtVelocityOfAcceleratingBody( partialWrtMarsVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
+    Eigen::MatrixXd partialWrtVehiclePosition = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtPositionOfAcceleratedBody( partialWrtVehiclePosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtVehicleVelocity = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtVelocityOfAcceleratedBody( partialWrtVehicleVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
+    Eigen::Vector3d partialWrtRadiationPressureCoefficient = accelerationPartial->wrtParameter( radiationPressureCoefficient );
+    Eigen::MatrixXd partialWrtParallelScaling = accelerationPartial->wrtParameter( parallelScalingFactor );
+    Eigen::MatrixXd partialWrtPerpendicularScaling = accelerationPartial->wrtParameter( perpendicularScalingFactor );
+    Eigen::Vector3d partialWrtAccelerationScaling = accelerationPartial->wrtParameter( accelerationScalingParameter );
+
+    // Declare perturbations in position and velocity for numerical partials
+    Eigen::Vector3d positionPerturbation;
+    positionPerturbation << 100.0, 100.0, 100.0;
+    Eigen::Vector3d velocityPerturbation;
+    velocityPerturbation << 1.0, 1.0, 1.0;
+
+    // Calculate numerical partials.
+    std::function< void( ) > updateFunction =
+            std::bind( &RadiationPressureTargetModel::updateMembers, radiationPressureInterface, testTime );
+    Eigen::Matrix3d testPartialWrtMarsPosition = calculateAccelerationWrtStatePartials(
+            marsStateSetFunction, accelerationModel, mars->getState( ), positionPerturbation, 0, updateFunction, testTime );
+    Eigen::Matrix3d testPartialWrtVehiclePosition = calculateAccelerationWrtStatePartials(
+            vehicleStateSetFunction, accelerationModel, vehicle->getState( ), positionPerturbation, 0, updateFunction, testTime );
+    Eigen::Matrix3d testPartialWrtMarsVelocity = calculateAccelerationWrtStatePartials(
+            marsStateSetFunction, accelerationModel, mars->getState( ), velocityPerturbation, 3, updateFunction, testTime );
+    Eigen::Matrix3d testPartialWrtVehicleVelocity = calculateAccelerationWrtStatePartials(
+            vehicleStateSetFunction, accelerationModel, vehicle->getState( ), velocityPerturbation, 3, updateFunction, testTime );
+    Eigen::Vector3d testPartialWrtRadiationPressureCoefficient =
+            calculateAccelerationWrtParameterPartials( radiationPressureCoefficient, accelerationModel, 1.0E-2, updateFunction, testTime );
+    Eigen::MatrixXd testPartialWrtParallelScaling =
+            calculateAccelerationWrtParameterPartials( parallelScalingFactor, accelerationModel, 10.0, updateFunction, testTime );
+    Eigen::MatrixXd testPartialWrtPerpendicularScaling =
+            calculateAccelerationWrtParameterPartials( perpendicularScalingFactor, accelerationModel, 10.0, updateFunction, testTime );
+    Eigen::Vector3d testPartialWrtAccelerationScaling =
+            calculateAccelerationWrtParameterPartials( accelerationScalingParameter, accelerationModel, 10.0, emptyFunction, testTime );
+
+    // Compare numerical and analytical results.
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtMarsPosition, partialWrtMarsPosition, 1.0E-5 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtMarsVelocity, partialWrtMarsVelocity, std::numeric_limits< double >::epsilon( ) );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtVehiclePosition, partialWrtVehiclePosition, 1.0E-5 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
+            testPartialWrtVehicleVelocity, partialWrtVehicleVelocity, std::numeric_limits< double >::epsilon( ) );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtRadiationPressureCoefficient, partialWrtRadiationPressureCoefficient, 1.0E-12 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtParallelScaling, partialWrtParallelScaling, 1.0E-13 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtPerpendicularScaling, partialWrtPerpendicularScaling, 1.0E-13 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtAccelerationScaling, testPartialWrtAccelerationScaling, 1.0E-8 );
+}
+
 BOOST_AUTO_TEST_CASE( testThrustPartials )
 {
     // Load spice kernels.

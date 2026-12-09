@@ -758,6 +758,7 @@ std::shared_ptr< SphericalHarmonicsGravityFieldSettings > createHomogeneousTriAx
  *  \param gravitationalParameterIndex
  *  \param referenceRadiusIndex
  *  \param coefficients Spherical harmonics coefficients (first is cosine, second is sine).
+ *  \param setZeroDegreeCosineCoefficientToOne If true, C(0,0) is set to 1.0 (gravity fields); if false, it is kept as read
  *  \return Pair of gravitational parameter and reference radius, values are non-NaN if
  *  gravitationalParameterIndex and referenceRadiusIndex are >=0.
  */
@@ -766,7 +767,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
                                                   const int maximumOrder,
                                                   std::pair< Eigen::MatrixXd, Eigen::MatrixXd >& coefficients,
                                                   const int gravitationalParameterIndex = -1,
-                                                  const int referenceRadiusIndex = -1 );
+                                                  const int referenceRadiusIndex = -1,
+                                                  const bool setZeroDegreeCosineCoefficientToOne = true );
 
 //! Function to read a spherical harmonics ASCII data record (SHADR) gravity field file
 /*
