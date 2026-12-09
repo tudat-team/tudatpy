@@ -154,6 +154,9 @@ void expose_acceleration_setup( py::module& m )
             .value( "gravitational_parameter_rate_acceleration_type",
                     tba::AvailableAcceleration::gravitational_parameter_rate_acceleration,
                     R"doc(Point-mass acceleration due to a linear variation of the gravitational parameter of the exerting body.)doc" )
+            .value( "marsden_acceleration_type",
+                    tba::AvailableAcceleration::marsden_acceleration,
+                    R"doc(Marsden non-gravitational acceleration.)doc" )
             .value( "relativistic_acceleration_from_metric_type",
                     tba::AvailableAcceleration::relativistic_acceleration_from_metric,
                     R"doc(
@@ -355,12 +358,18 @@ source/reference-body UVW frame of :cite:t:`mcmahon2015`.
          Schwarzschild, Lense-Thirring and de Sitter terms (see 'General relativity and Space Geodesy' by L. Combrinck,
          2012).
 
-
-
-
-
       )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::RelativisticAccelerationCorrectionSettings )
             TUDATPY_DEF_EQ_NE( tss::RelativisticAccelerationCorrectionSettings );
+
+    py::class_< tss::MarsdenAccelerationSettings, std::shared_ptr< tss::MarsdenAccelerationSettings >, tss::AccelerationSettings >(
+            m,
+            "MarsdenAccelerationSettings",
+            R"doc(
+
+       `AccelerationSettings`-derived class to define settings for the Marsden acceleration.
+
+    )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::MarsdenAccelerationSettings )
+            TUDATPY_DEF_EQ_NE( tss::MarsdenAccelerationSettings );
 
     py::class_< tss::CustomAccelerationSettings, std::shared_ptr< tss::CustomAccelerationSettings >, tss::AccelerationSettings >(
             m,
@@ -1351,6 +1360,74 @@ AccelerationSettings
      Acceleration settings object.
 
      )doc" );
+
+    m.def( "marsden",
+           &tss::marsdenAcceleration,
+           py::arg( "a1" ),
+           py::arg( "a2" ),
+           py::arg( "a3" ),
+           py::arg( "normalization_constant" ) = 0.1112620426,
+           py::arg( "scale_distance" ) = 2.808,
+           py::arg( "exponent_m" ) = 2.15,
+           py::arg( "exponent_n" ) = 5.093,
+           py::arg( "exponent_k" ) = 4.6142,
+           py::arg( "time_offset" ) = 0.0,
+           R"doc(
+Create settings for the Marsden non-gravitational acceleration.
+
+Creates settings for the non-gravitational acceleration model of :cite:t:`marsden1973`, extended with the time offset
+:math:`\tau` between perihelion and peak activity of :cite:t:`yeomans1989`. The acceleration is defined in the RSW frame
+of the body w.r.t. the central body (Sun) as
+
+.. math::
+   \mathbf{a}_{RSW}(t) = \begin{pmatrix} A_1 \\ A_2 \\ A_3 \end{pmatrix} g\left(r(t-\tau)\right), \qquad
+   g(r) = \alpha \left(\frac{r}{r_0}\right)^{-m} \left(1 + \left(\frac{r}{r_0}\right)^{n}\right)^{-k}
+
+with :math:`r` the heliocentric distance in au. The distance at :math:`t-\tau` is computed from the current
+heliocentric position :math:`\mathbf{r}(t)` and velocity :math:`\mathbf{v}(t)` using a linear motion approximation:
+
+.. math::
+   r(t-\tau) = \left\| \mathbf{r}(t) - \tau\,\mathbf{v}(t) \right\|
+
+The acceleration is rotated to the inertial frame using the RSW frame at time :math:`t`.
+
+.. note::
+   The linear motion approximation of :math:`r(t-\tau)` is only accurate for :math:`|\tau| \ll r/v`.
+   :cite:t:`yeomans1989` evaluate :math:`g` at the true heliocentric distance at :math:`t-\tau`, so for larger
+   time offsets (in particular close to perihelion) this model is not equivalent to theirs, and published time offsets
+   (e.g. the DT values of JPL) will not reproduce the published accelerations.
+
+.. note::
+   The coefficients :math:`A_1, A_2, A_3` are given in m/s^2, whereas published values (e.g. by JPL) are typically
+   given in au/d^2.
+
+Parameters
+----------
+a1 : float
+    Radial acceleration coefficient :math:`A_1` [m/s^2].
+a2 : float
+    Transverse acceleration coefficient :math:`A_2` [m/s^2].
+a3 : float
+    Normal acceleration coefficient :math:`A_3` [m/s^2].
+normalization_constant : float, default=0.1112620426
+    Normalization constant :math:`\alpha` of g(r).
+scale_distance : float, default=2.808
+    Scale distance :math:`r_0` of g(r) [au].
+exponent_m : float, default=2.15
+    Exponent :math:`m` of g(r).
+exponent_n : float, default=5.093
+    Exponent :math:`n` of g(r).
+exponent_k : float, default=4.6142
+    Exponent :math:`k` of g(r).
+time_offset : float, default=0.0
+    Time offset :math:`\tau` between perihelion and peak activity [s].
+
+Returns
+-------
+MarsdenAccelerationSettings
+    Settings object for the Marsden acceleration.
+
+    )doc" );
 
     m.def( "yarkovsky",
            &tss::yarkovskyAcceleration,
