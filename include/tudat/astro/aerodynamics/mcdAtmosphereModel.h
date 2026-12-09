@@ -24,6 +24,9 @@ namespace tudat
 namespace aerodynamics
 {
 
+//! Vertical coordinate with which positions are passed to the Mars Climate Database (MCD argument zkey)
+enum McdVerticalCoordinate { mcd_radius_from_centre = 1, mcd_height_above_areoid = 2, mcd_height_above_surface = 3 };
+
 //! MCD Atmosphere Model class
 /*!
  * Class for Mars Climate Database atmosphere model.
@@ -36,8 +39,10 @@ namespace aerodynamics
 class McdAtmosphereModel : public AtmosphereModel
 {
 public:
-    McdAtmosphereModel( const std::shared_ptr< mcd_interface::MarsClimateDatabaseClimateModel > marsClimateDatabaseClimateModel ):
-        AtmosphereModel( false, false, false ), marsClimateDatabaseClimateModel_( marsClimateDatabaseClimateModel ),
+    McdAtmosphereModel( const std::shared_ptr< mcd_interface::MarsClimateDatabaseClimateModel > marsClimateDatabaseClimateModel,
+                        const McdVerticalCoordinate verticalCoordinate = mcd_radius_from_centre ):
+        AtmosphereModel( false, false, verticalCoordinate == mcd_radius_from_centre ),
+        marsClimateDatabaseClimateModel_( marsClimateDatabaseClimateModel ), verticalCoordinate_( verticalCoordinate ),
         validateVerticalCoordinateKey_( true )
     {
         requiredExtVar_ = { mcd_interface::ExtVar::ratio_of_specific_heats, mcd_interface::ExtVar::reduced_molecular_gas_constant };
@@ -45,7 +50,7 @@ public:
         requiresClimateModel_ = true;
 
         marsClimateDatabaseClimateModel_->addExtraVariableKeys( requiredExtVar_ );
-        marsClimateDatabaseClimateModel_->setZkey( getMcdAtmosphereVerticalCoordinateKey( ) );
+        marsClimateDatabaseClimateModel_->setZkey( static_cast< int >( verticalCoordinate_ ) );
     }
 
     //! Destructor
@@ -73,17 +78,19 @@ public:
         return validateVerticalCoordinateKey_;
     }
 
+    McdVerticalCoordinate getVerticalCoordinate( ) const
+    {
+        return verticalCoordinate_;
+    }
+
 protected:
     void validateMcdVerticalCoordinateKey( ) const;
-
-    static int getMcdAtmosphereVerticalCoordinateKey( )
-    {
-        return 3;
-    }
 
     std::shared_ptr< mcd_interface::MarsClimateDatabaseClimateModel > marsClimateDatabaseClimateModel_;
 
     std::vector< mcd_interface::ExtVar > requiredExtVar_;
+
+    McdVerticalCoordinate verticalCoordinate_;
 
     bool validateVerticalCoordinateKey_;
 };

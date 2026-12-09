@@ -150,7 +150,7 @@ private:
                         // Associate state with current time, so that bodies with an ephemeris defined w.r.t. this body use it
                         bodyList_.at( std::get< 0 >( bodiesWithIntegratedStates[ i ] ) )
                                 ->template setPropagatedState< StateScalarType, TimeType >(
-                                        integratedStateIterator_->second.segment( i * 6, 6 ), currentTime );
+                                        integratedStateIterator_->second.template segment< 6 >( i * 6 ), currentTime );
                     }
                     break;
                 }

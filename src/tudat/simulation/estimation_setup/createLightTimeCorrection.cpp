@@ -1073,7 +1073,8 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
                                   const simulation_setup::SystemOfBodies& bodies,
                                   std::shared_ptr< interpolators::InterpolatorSettings > interpolatorSettings,
                                   const std::vector< std::pair< std::string, std::string > >& stationSubset,
-                                  double subsetPaddingDeg )
+                                  double subsetPaddingDeg,
+                                  const bool useRotatedMapInterpolation )
 {
     // Use default interpolator if none provided
     if( interpolatorSettings == nullptr )
@@ -1114,6 +1115,12 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
             maxLat = std::max( maxLat, latDeg );
             minLon = std::min( minLon, lonDeg );
             maxLon = std::max( maxLon, lonDeg );
+        }
+
+        // Rotated maps are evaluated up to one map interval of Earth rotation (w.r.t. the Sun) away in longitude
+        if( useRotatedMapInterpolation && times.size( ) > 1 )
+        {
+            subsetPaddingDeg += 360.0 / 86400.0 * ( times.back( ) - times.front( ) ) / static_cast< double >( times.size( ) - 1 );
         }
 
         // Expand bounding box by padding
@@ -1186,8 +1193,8 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
                     { times, latitudes, longitudes }, tecGrid, interpolatorSettings );
 
     // Create model and assign to Earth
-    std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel =
-            std::make_shared< environment::TabulatedIonosphereModel >( interpolator, tecData.referenceIonosphereHeight_ );
+    std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel = std::make_shared< environment::TabulatedIonosphereModel >(
+            interpolator, tecData.referenceIonosphereHeight_, times, useRotatedMapInterpolation );
 
     // Build RMS interpolator if RMS maps are available
     if( !tecData.rmsMaps.empty( ) && tecData.rmsMaps.size( ) == tecData.tecMaps.size( ) )

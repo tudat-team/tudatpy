@@ -121,68 +121,71 @@ std::shared_ptr< estimatable_parameters::CustomSingleAccelerationPartialCalculat
 
     std::shared_ptr< estimatable_parameters::CustomSingleAccelerationPartialCalculatorSet > partialCalculatorSet =
             std::make_shared< estimatable_parameters::CustomSingleAccelerationPartialCalculatorSet >( );
-    for( unsigned int i = 0; i < parameterSet->getEstimatedInitialStateParameters( ).size( ); i++ )
+
+    // Retrieve the parameter lists once (each retrieval creates the list)
+    const std::vector<
+            std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::Matrix< ParameterScalarType, Eigen::Dynamic, 1 > > > >
+            initialStateParameters = parameterSet->getEstimatedInitialStateParameters( );
+    const std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > > doubleParameters =
+            parameterSet->getEstimatedDoubleParameters( );
+    const std::vector< std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > > vectorParameters =
+            parameterSet->getEstimatedVectorParameters( );
+    for( unsigned int i = 0; i < initialStateParameters.size( ); i++ )
     {
         std::vector< std::shared_ptr< estimatable_parameters::CustomAccelerationPartialSettings > > customPartialSettings =
-                parameterSet->getEstimatedInitialStateParameters( ).at( i )->getCustomPartialSettings( );
+                initialStateParameters.at( i )->getCustomPartialSettings( );
         for( unsigned int j = 0; j < customPartialSettings.size( ); j++ )
         {
             if( customPartialSettings.at( j )->accelerationMatches( acceleratedBody.first, acceleratingBody.first, accelerationType ) )
             {
-                switch( parameterSet->getEstimatedInitialStateParameters( ).at( i )->getParameterName( ).first )
+                switch( initialStateParameters.at( i )->getParameterName( ).first )
                 {
                     case estimatable_parameters::initial_body_state:
                     case estimatable_parameters::arc_wise_initial_body_state: {
-                        partialCalculatorSet->customInitialStatePartials_
-                                [ parameterSet->getEstimatedInitialStateParameters( ).at( i )->getParameterName( ) ] =
-                                createCustomAccelerationPartial( customPartialSettings.at( j ),
-                                                                 parameterSet->getEstimatedInitialStateParameters( ).at( i ),
-                                                                 bodies );
+                        partialCalculatorSet->customInitialStatePartials_[ initialStateParameters.at( i )->getParameterName( ) ] =
+                                createCustomAccelerationPartial( customPartialSettings.at( j ), initialStateParameters.at( i ), bodies );
 
                         break;
                     }
 
                     default:
                         throw std::runtime_error( "Error when creating custom partial calculator for " +
-                                                  parameterSet->getEstimatedInitialStateParameters( ).at( i )->getParameterDescription( ) +
+                                                  initialStateParameters.at( i )->getParameterDescription( ) +
                                                   ", parameter not supported for this option" );
                 }
             }
         }
     }
 
-    for( unsigned int i = 0; i < parameterSet->getEstimatedDoubleParameters( ).size( ); i++ )
+    for( unsigned int i = 0; i < doubleParameters.size( ); i++ )
     {
-        if( parameterSet->getEstimatedDoubleParameters( ).at( i )->getCustomPartialSettings( ).size( ) > 0 )
+        if( doubleParameters.at( i )->getCustomPartialSettings( ).size( ) > 0 )
         {
             throw std::runtime_error( "Error when creating custom partial calculator for " +
-                                      parameterSet->getEstimatedDoubleParameters( ).at( i )->getParameterDescription( ) +
-                                      ", parameter not supported for this option" );
+                                      doubleParameters.at( i )->getParameterDescription( ) + ", parameter not supported for this option" );
         }
     }
 
-    for( unsigned int i = 0; i < parameterSet->getEstimatedVectorParameters( ).size( ); i++ )
+    for( unsigned int i = 0; i < vectorParameters.size( ); i++ )
     {
         std::vector< std::shared_ptr< estimatable_parameters::CustomAccelerationPartialSettings > > customPartialSettings =
-                parameterSet->getEstimatedVectorParameters( ).at( i )->getCustomPartialSettings( );
+                vectorParameters.at( i )->getCustomPartialSettings( );
         for( unsigned int j = 0; j < customPartialSettings.size( ); j++ )
         {
             if( customPartialSettings.at( j )->accelerationMatches( acceleratedBody.first, acceleratingBody.first, accelerationType ) )
             {
-                switch( parameterSet->getEstimatedVectorParameters( ).at( i )->getParameterName( ).first )
+                switch( vectorParameters.at( i )->getParameterName( ).first )
                 {
                     case estimatable_parameters::custom_estimated_parameter: {
-                        partialCalculatorSet->customVectorParameterPartials_
-                                [ parameterSet->getEstimatedVectorParameters( ).at( i )->getParameterName( ) ] =
-                                createCustomAccelerationPartial(
-                                        customPartialSettings.at( j ), parameterSet->getEstimatedVectorParameters( ).at( i ), bodies );
+                        partialCalculatorSet->customVectorParameterPartials_[ vectorParameters.at( i )->getParameterName( ) ] =
+                                createCustomAccelerationPartial( customPartialSettings.at( j ), vectorParameters.at( i ), bodies );
 
                         break;
                     }
 
                     default:
                         throw std::runtime_error( "Error when creating custom partial calculator for " +
-                                                  parameterSet->getEstimatedVectorParameters( ).at( i )->getParameterDescription( ) +
+                                                  vectorParameters.at( i )->getParameterDescription( ) +
                                                   ", parameter not supported for this option" );
                 }
             }

@@ -31,6 +31,7 @@ set(basic_astrodynamics_SOURCES
         "torqueModelTypes.cpp"
         "torqueModel.cpp"
         "neQuick2Model.cpp"
+        "ionosphereModel.cpp"
         "frequencyBands.cpp"
         )
 
