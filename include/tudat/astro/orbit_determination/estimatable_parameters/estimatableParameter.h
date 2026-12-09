@@ -120,7 +120,9 @@ enum EstimatebleParametersEnum {
     camera_pointing_correction,
     ground_station_linear_velocity,
     displacement_love_number,
-    displacement_shida_number
+    displacement_shida_number,
+    marsden_acceleration_coefficients,
+    marsden_time_offset,
 };
 
 std::string getParameterTypeString( const EstimatebleParametersEnum parameterType );

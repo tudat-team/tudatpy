@@ -70,8 +70,8 @@
 #include "tudat/astro/orbit_determination/estimatable_parameters/specularDiffuseReflectivity.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/panelMaterialProperty.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/aerodynamicScalingCoefficient.h"
-
 #include <tudat/astro/orbit_determination/estimatable_parameters/exponentialAtmosphereParameter.h>
+#include <tudat/astro/orbit_determination/estimatable_parameters/marsdenAccelerationParameters.h>
 
 namespace tudat
 {
@@ -295,6 +295,36 @@ std::vector< std::shared_ptr< basic_astrodynamics::AccelerationModel3d > > getAc
                     {
                         if( basic_astrodynamics::getAccelerationModelType( accelerationModelListToCheck[ i ] ) ==
                             basic_astrodynamics::yarkovsky_acceleration )
+                        {
+                            accelerationModelList.push_back( accelerationModelListToCheck[ i ] );
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case marsden_acceleration_coefficients:
+        case marsden_time_offset: {
+            if( parameterSettings == nullptr )
+            {
+                throw std::runtime_error( "Error, expected Marsden acceleration parameter settings." );
+            }
+            else
+            {
+                // The body need not be propagated in this (e.g. single-arc part of a hybrid-arc) propagation
+                if( accelerationModelMap.count( parameterSettings->parameterType_.second.first ) != 0 &&
+                    accelerationModelMap.at( parameterSettings->parameterType_.second.first )
+                                    .count( parameterSettings->parameterType_.second.second ) != 0 )
+
+                {
+                    // Retrieve acceleration model.
+                    std::vector< std::shared_ptr< basic_astrodynamics::AccelerationModel< Eigen::Vector3d > > >
+                            accelerationModelListToCheck = accelerationModelMap.at( parameterSettings->parameterType_.second.first )
+                                                                   .at( parameterSettings->parameterType_.second.second );
+                    for( unsigned int i = 0; i < accelerationModelListToCheck.size( ); i++ )
+                    {
+                        if( basic_astrodynamics::getAccelerationModelType( accelerationModelListToCheck[ i ] ) ==
+                            basic_astrodynamics::marsden_acceleration )
                         {
                             accelerationModelList.push_back( accelerationModelListToCheck[ i ] );
                         }
@@ -642,6 +672,37 @@ std::vector< std::shared_ptr< basic_astrodynamics::AccelerationModel3d > > getAc
     utilities::removeDuplicates( accelerationModelList );
 
     return accelerationModelList;
+}
+
+//! Function to retrieve the Marsden acceleration models (e.g. one per arc) to which a Marsden acceleration parameter is linked
+template< typename StateScalarType, typename TimeType >
+std::vector< std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > > getMarsdenAccelerationsForParameter(
+        const std::shared_ptr< propagators::PropagatorSettings< StateScalarType > > propagatorSettings,
+        const std::shared_ptr< estimatable_parameters::EstimatableParameterSettings > parameterSettings )
+{
+    if( propagatorSettings == nullptr )
+    {
+        throw std::runtime_error( "Error when creating Marsden acceleration parameter, no propagatorSettings provided." );
+    }
+
+    std::vector< std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > > marsdenAccelerations;
+    for( const auto& accelerationModel :
+         getAccelerationModelsListForParametersFromBase< StateScalarType, TimeType >( propagatorSettings, parameterSettings ) )
+    {
+        std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > marsdenAcceleration =
+                std::dynamic_pointer_cast< basic_astrodynamics::MarsdenAcceleration >( accelerationModel );
+        if( marsdenAcceleration == nullptr )
+        {
+            throw std::runtime_error( "Error, expected MarsdenAcceleration in list when creating Marsden acceleration parameter" );
+        }
+        marsdenAccelerations.push_back( marsdenAcceleration );
+    }
+
+    if( marsdenAccelerations.empty( ) )
+    {
+        throw std::runtime_error( "Error, no MarsdenAcceleration objects found when creating Marsden acceleration parameter" );
+    }
+    return marsdenAccelerations;
 }
 
 template< typename InitialStateParameterType = double, typename TimeType = double >
@@ -1844,6 +1905,14 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > create
                 doubleParameterToEstimate = std::make_shared< RelativeGravitationalParameterRate >( rateAccelerations, currentBodyName );
                 break;
             }
+            case marsden_time_offset: {
+                doubleParameterToEstimate = std::make_shared< MarsdenTimeOffsetParameter >(
+                        getMarsdenAccelerationsForParameter< InitialStateParameterType, TimeType >( propagatorSettings,
+                                                                                                    doubleParameterName ),
+                        currentBodyName,
+                        doubleParameterName->parameterType_.second.second );
+                break;
+            }
             case source_direction_radiation_pressure_scaling_factor:
             case source_perpendicular_direction_radiation_pressure_scaling_factor: {
                 if( propagatorSettings == nullptr )
@@ -2514,6 +2583,23 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                             empiricalAccelerationSettings->parameterType_.second.second,
                             empiricalAccelerationSettings->componentsToEstimate_ );
                 }
+                break;
+            }
+            case marsden_acceleration_coefficients: {
+                std::shared_ptr< MarsdenAccelerationCoefficientsParameterSettings > marsdenSettings =
+                        std::dynamic_pointer_cast< MarsdenAccelerationCoefficientsParameterSettings >( vectorParameterName );
+                if( marsdenSettings == nullptr )
+                {
+                    throw std::runtime_error( "Error, expected Marsden acceleration coefficients parameter settings." );
+                }
+                vectorParameterToEstimate = std::make_shared< MarsdenAccelerationCoefficients >(
+                        getMarsdenAccelerationsForParameter< InitialStateParameterType, TimeType >( propagatorSettings,
+                                                                                                    vectorParameterName ),
+                        vectorParameterName->parameterType_.second.first,
+                        vectorParameterName->parameterType_.second.second,
+                        marsdenSettings->useA1_,
+                        marsdenSettings->useA2_,
+                        marsdenSettings->useA3_ );
                 break;
             }
             case three_coefficient_radiation_pressure_coefficients: {
