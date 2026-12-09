@@ -32,9 +32,8 @@
  * VERTICAL COORDINATES:
  * ---------------------
  * The reference INPUT_K files express their locations using zkey=1 (radial
- * distance from the planet center). The production McdAtmosphereModel expects
- * altitude above the local surface and therefore requires its shared climate
- * model to use zkey=3.
+ * distance from the planet center). By default, McdAtmosphereModel also queries
+ * the MCD with the distance from the planet center (zkey=1).
  *
  * The direct reference regressions are a deliberate exception: they disable
  * that production validation and query the climate model with zkey=2 (height
@@ -83,8 +82,17 @@
 #include "tudat/astro/basic_astro/unitConversions.h"
 #include "tudat/simulation/environment_setup/createAtmosphereModel.h"
 #include "tudat/simulation/environment_setup/defaultBodies.h"
-#include "tudat/simulation/propagation_setup/dynamicsSimulator.h"
+#include "tudat/simulation/propagation_setup/singleArcDynamicsSimulator.h"
 #include "tudat/simulation/environment_setup/createClimateModel.h"
+#include "tudat/interface/spice/spiceInterface.h"
+#include "tudat/math/integrators/createNumericalIntegrator.h"
+#include "tudat/simulation/environment_setup/createAerodynamicCoefficientInterface.h"
+#include "tudat/simulation/environment_setup/createBodiesFactory.h"
+#include "tudat/simulation/propagation_setup/accelerationSettings.h"
+#include "tudat/simulation/propagation_setup/createAccelerationModels.h"
+#include "tudat/simulation/propagation_setup/propagationOutputSettings.h"
+#include "tudat/simulation/propagation_setup/propagationSettings.h"
+#include "tudat/simulation/propagation_setup/propagationTerminationSettings.h"
 
 using namespace tudat::aerodynamics;
 
@@ -114,7 +122,7 @@ std::shared_ptr< aerodynamics::McdAtmosphereModel > createReferenceMcdAtmosphere
     auto atmosphereModel = std::make_shared< aerodynamics::McdAtmosphereModel >( climateModel );
 
     // The MCD reference cases use altitude above the areoid (zkey=2), whereas
-    // McdAtmosphereModel normally enforces height above the local surface.
+    // McdAtmosphereModel normally enforces the vertical coordinate it was created with.
     atmosphereModel->setValidateVerticalCoordinateKey( false );
     climateModel->setZkey( 2 );
     return atmosphereModel;
@@ -451,6 +459,37 @@ BOOST_AUTO_TEST_CASE( testMcdClimateModelCacheEviction )
     const auto reloadedFirstResult = climateModel.getCache( 5000.0, longitude, latitude, time );
     BOOST_CHECK( firstResult != reloadedFirstResult );
     BOOST_CHECK_EQUAL( firstResult->density_, reloadedFirstResult->density_ );
+}
+
+// Vertical-coordinate option: model flag and MCD key, and height above the areoid reproduces the reference-case set-up
+BOOST_AUTO_TEST_CASE( testMcdAtmosphereVerticalCoordinate )
+{
+    double time = convertDateToJ2000( 26, 8, 2006, 3, 30, 0 );
+    double altitude = 20000.0;  // meters
+    double latitude = unit_conversions::convertDegreesToRadians( 15.0 );
+    double longitude = unit_conversions::convertDegreesToRadians( 5.0 );
+
+    // Default: radius from the centre of Mars
+    auto defaultClimateModel = std::make_shared< mcd_interface::MarsClimateDatabaseClimateModel >( "", 1, 0, 5.0, 0.0, 1 );
+    auto defaultAtmosphereModel = std::make_shared< McdAtmosphereModel >( defaultClimateModel );
+    BOOST_CHECK( defaultAtmosphereModel->getUseRadius( ) );
+    BOOST_CHECK_EQUAL( defaultClimateModel->getZkey( ), 1 );
+
+    // Height above the local surface
+    auto surfaceClimateModel = std::make_shared< mcd_interface::MarsClimateDatabaseClimateModel >( "", 1, 0, 5.0, 0.0, 1 );
+    auto surfaceAtmosphereModel = std::make_shared< McdAtmosphereModel >( surfaceClimateModel, aerodynamics::mcd_height_above_surface );
+    BOOST_CHECK( !surfaceAtmosphereModel->getUseRadius( ) );
+    BOOST_CHECK_EQUAL( surfaceClimateModel->getZkey( ), 3 );
+
+    // Height above the areoid
+    auto areoidClimateModel = std::make_shared< mcd_interface::MarsClimateDatabaseClimateModel >( "", 1, 0, 5.0, 0.0, 1 );
+    auto areoidAtmosphereModel = std::make_shared< McdAtmosphereModel >( areoidClimateModel, aerodynamics::mcd_height_above_areoid );
+    BOOST_CHECK( !areoidAtmosphereModel->getUseRadius( ) );
+    BOOST_CHECK_EQUAL( areoidClimateModel->getZkey( ), 2 );
+    auto referenceAtmosphereModel = createReferenceMcdAtmosphereModel( 1, 0, 5.0, 0.0, 1 );
+    BOOST_CHECK_CLOSE_FRACTION( areoidAtmosphereModel->getDensity( altitude, longitude, latitude, time ),
+                                referenceAtmosphereModel->getDensity( altitude, longitude, latitude, time ),
+                                1.0e-15 );
 }
 
 BOOST_AUTO_TEST_SUITE_END( )

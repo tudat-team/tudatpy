@@ -144,42 +144,22 @@ Eigen::Vector3d PaneledRadiationPressureTargetModel::evaluateRadiationPressureFo
     Eigen::Vector3d forcePartialWrtDiffuseReflectivity = Eigen::Vector3d::Zero( );
 
     double radiationPressure = sourceIrradiance / physical_constants::SPEED_OF_LIGHT;
-    auto segmentFixedPanelsIterator = segmentFixedPanels_.begin( );
-    int counter = 0;
-    Eigen::Quaterniond currentOrientation;
 
-    for( unsigned int i = 0; i < segmentFixedPanels_.size( ) + 1; i++ )
+    // The body-fixed surface normals of all panels (also of those on a vehicle part) include the rotation of the part to the
+    // body-fixed frame, as used in updateRadiationPressureForcing
+    for( int i = 0; i < totalNumberOfPanels_; i++ )
     {
-        currentOrientation = Eigen::Quaterniond( Eigen::Matrix3d::Identity( ) );
-        if( i > 0 )
+        if( allPanels_.at( i )->getPanelTypeId( ) == panelTypeId )
         {
-            currentOrientation = segmentFixedToBodyFixedRotations_.at( segmentFixedPanelsIterator->first )( );
-        }
-
-        const std::vector< std::shared_ptr< system_models::VehicleExteriorPanel > >& currentPanels_ =
-                ( i == 0 ) ? bodyFixedPanels_ : segmentFixedPanels_.at( segmentFixedPanelsIterator->first );
-        for( unsigned int j = 0; j < currentPanels_.size( ); j++ )
-        {
-            surfaceNormals_[ counter ] = currentOrientation * currentPanels_.at( j )->getBodyFixedSurfaceNormal( )( );
-            surfacePanelCosines_[ counter ] = ( -sourceToTargetDirectionLocalFrame ).dot( surfaceNormals_[ counter ] );
-
-            if( currentPanels_.at( j )->getPanelTypeId( ) == panelTypeId )
+            const Eigen::Vector3d surfaceNormal = allPanels_.at( i )->getBodyFixedSurfaceNormal( )( );
+            const double surfacePanelCosine = ( -sourceToTargetDirectionLocalFrame ).dot( surfaceNormal );
+            if( surfacePanelCosine > 0 )
             {
-                if( surfacePanelCosines_[ counter ] > 0 )
-                {
-                    Eigen::Vector3d panelForce = radiationPressure * currentPanels_.at( j )->getPanelArea( ) *
-                            surfacePanelCosines_[ counter ] *
-                            currentPanels_.at( j )->getReflectionLaw( )->evaluateReactionVectorPartialWrtDiffuseReflectivity(
-                                    surfaceNormals_[ counter ], sourceToTargetDirectionLocalFrame );
-                    forcePartialWrtDiffuseReflectivity += panelForce;
-                }
+                Eigen::Vector3d panelForce = radiationPressure * allPanels_.at( i )->getPanelArea( ) * surfacePanelCosine *
+                        allPanels_.at( i )->getReflectionLaw( )->evaluateReactionVectorPartialWrtDiffuseReflectivity(
+                                surfaceNormal, sourceToTargetDirectionLocalFrame );
+                forcePartialWrtDiffuseReflectivity += panelForce;
             }
-
-            counter++;
-        }
-        if( i > 0 )
-        {
-            segmentFixedPanelsIterator++;
         }
     }
     return forcePartialWrtDiffuseReflectivity;
@@ -193,42 +173,22 @@ Eigen::Vector3d PaneledRadiationPressureTargetModel::evaluateRadiationPressureFo
     Eigen::Vector3d forcePartialWrtSpecularReflectivity = Eigen::Vector3d::Zero( );
 
     double radiationPressure = sourceIrradiance / physical_constants::SPEED_OF_LIGHT;
-    auto segmentFixedPanelsIterator = segmentFixedPanels_.begin( );
-    int counter = 0;
-    Eigen::Quaterniond currentOrientation;
 
-    for( unsigned int i = 0; i < segmentFixedPanels_.size( ) + 1; i++ )
+    // The body-fixed surface normals of all panels (also of those on a vehicle part) include the rotation of the part to the
+    // body-fixed frame, as used in updateRadiationPressureForcing
+    for( int i = 0; i < totalNumberOfPanels_; i++ )
     {
-        currentOrientation = Eigen::Quaterniond( Eigen::Matrix3d::Identity( ) );
-        if( i > 0 )
+        if( allPanels_.at( i )->getPanelTypeId( ) == panelTypeId )
         {
-            currentOrientation = segmentFixedToBodyFixedRotations_.at( segmentFixedPanelsIterator->first )( );
-        }
-
-        const std::vector< std::shared_ptr< system_models::VehicleExteriorPanel > >& currentPanels_ =
-                ( i == 0 ) ? bodyFixedPanels_ : segmentFixedPanels_.at( segmentFixedPanelsIterator->first );
-        for( unsigned int j = 0; j < currentPanels_.size( ); j++ )
-        {
-            surfaceNormals_[ counter ] = currentOrientation * currentPanels_.at( j )->getBodyFixedSurfaceNormal( )( );
-            surfacePanelCosines_[ counter ] = ( -sourceToTargetDirectionLocalFrame ).dot( surfaceNormals_[ counter ] );
-
-            if( currentPanels_.at( j )->getPanelTypeId( ) == panelTypeId )
+            const Eigen::Vector3d surfaceNormal = allPanels_.at( i )->getBodyFixedSurfaceNormal( )( );
+            const double surfacePanelCosine = ( -sourceToTargetDirectionLocalFrame ).dot( surfaceNormal );
+            if( surfacePanelCosine > 0 )
             {
-                if( surfacePanelCosines_[ counter ] > 0 )
-                {
-                    Eigen::Vector3d panelForce = radiationPressure * currentPanels_.at( j )->getPanelArea( ) *
-                            surfacePanelCosines_[ counter ] *
-                            currentPanels_.at( j )->getReflectionLaw( )->evaluateReactionVectorPartialWrtSpecularReflectivity(
-                                    surfaceNormals_[ counter ], sourceToTargetDirectionLocalFrame );
-                    forcePartialWrtSpecularReflectivity += panelForce;
-                }
+                Eigen::Vector3d panelForce = radiationPressure * allPanels_.at( i )->getPanelArea( ) * surfacePanelCosine *
+                        allPanels_.at( i )->getReflectionLaw( )->evaluateReactionVectorPartialWrtSpecularReflectivity(
+                                surfaceNormal, sourceToTargetDirectionLocalFrame );
+                forcePartialWrtSpecularReflectivity += panelForce;
             }
-
-            counter++;
-        }
-        if( i > 0 )
-        {
-            segmentFixedPanelsIterator++;
         }
     }
     return forcePartialWrtSpecularReflectivity;

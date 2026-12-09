@@ -297,7 +297,7 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
 {
     tudat::spice_interface::loadStandardSpiceKernels( );
 
-    for( int testIndex = 0; testIndex < 7; testIndex++ )
+    for( int testIndex = 0; testIndex < 8; testIndex++ )
     {
         // Create empty bodies, earth and sun.
         std::shared_ptr< Body > vehicle = std::make_shared< Body >( );
@@ -334,6 +334,7 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
         double diffuseReflectivity = 0.1;
         bool useInstantaneousReradiation = false;
         std::vector< std::shared_ptr< BodyPanelSettings > > panelSettingsList;
+        std::map< std::string, std::shared_ptr< RotationModelSettings > > partRotationModelSettings;
 
         if( testIndex < 6 )
         {
@@ -382,6 +383,27 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
                         panelName ) );
             }
         }
+        else if( testIndex == 7 )
+        {
+            // Panels on a separate vehicle part, with a constant (non-identity) rotation w.r.t. the vehicle-fixed frame
+            panelSettingsList.push_back( std::make_shared< BodyPanelSettings >(
+                    std::make_shared< FrameFixedBodyPanelGeometrySettings >( -Eigen::Vector3d::UnitX( ), 1.0 ),
+                    std::make_shared< SpecularDiffuseBodyPanelReflectionLawSettings >(
+                            specularReflectivity, diffuseReflectivity, useInstantaneousReradiation ),
+                    "SolarPanel" ) );
+            panelSettingsList.push_back( std::make_shared< BodyPanelSettings >(
+                    std::make_shared< FrameFixedBodyPanelGeometrySettings >( -Eigen::Vector3d::UnitY( ), 3.254, "Array" ),
+                    std::make_shared< SpecularDiffuseBodyPanelReflectionLawSettings >(
+                            specularReflectivity, diffuseReflectivity, useInstantaneousReradiation ),
+                    "SolarPanel" ) );
+            panelSettingsList.push_back( std::make_shared< BodyPanelSettings >(
+                    std::make_shared< FrameFixedBodyPanelGeometrySettings >( -Eigen::Vector3d::UnitZ( ), 8.654, "Array" ),
+                    std::make_shared< SpecularDiffuseBodyPanelReflectionLawSettings >(
+                            specularReflectivity, diffuseReflectivity, useInstantaneousReradiation ),
+                    "SolarPanel" ) );
+            partRotationModelSettings[ "Array" ] = constantRotationModelSettings(
+                    "", "Vehicle_Array", Eigen::Quaterniond( Eigen::AngleAxisd( 0.7, Eigen::Vector3d( 1.0, 2.0, -0.5 ).normalized( ) ) ) );
+        }
         else
         {
             panelSettingsList.push_back(
@@ -396,7 +418,8 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
                                                            "SolarPanel" ) );
         }
 
-        addBodyExteriorPanelledShape( std::make_shared< FullPanelledBodySettings >( panelSettingsList ), "Vehicle", bodies );
+        addBodyExteriorPanelledShape(
+                std::make_shared< FullPanelledBodySettings >( panelSettingsList, partRotationModelSettings ), "Vehicle", bodies );
 
         auto paneledRadiationPressureTargetSettings = std::make_shared< PaneledRadiationPressureTargetModelSettings >( );
 
@@ -509,7 +532,7 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtParallelScaling, partialWrtParallelScaling, 1.0E-13 );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtPerpendicularScaling, partialWrtPerpendicularScaling, 1.0E-13 );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSpecularReflectivity, testPartialWrtSpecularReflectivity, 1.0E-8 );
-        if( testIndex % 2 == 0 )
+        if( !useInstantaneousReradiation )
         {
             TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtDiffuseReflectivity, testPartialWrtDiffuseReflectivity, 1.0E-13 );
         }

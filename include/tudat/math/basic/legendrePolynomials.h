@@ -116,7 +116,11 @@ public:
      */
     double getLegendrePolynomial( const int degree, const int order ) const;
 
-    double getLegendrePolynomialWithoutCheck( const int degree, const int order ) const;
+    // Defined here (not in the source file), since it is called for each coefficient in spherical harmonic computations
+    double getLegendrePolynomialWithoutCheck( const int degree, const int order ) const
+    {
+        return legendreValues_.at( degree * ( maximumOrder_ + 1 ) + order );
+    }
 
     //! Get first derivative of Legendre polynomial value from the cache.
     /*!
@@ -127,7 +131,11 @@ public:
      */
     double getLegendrePolynomialDerivative( const int degree, const int order ) const;
 
-    double getLegendrePolynomialDerivativeWithoutCheck( const int degree, const int order ) const;
+    // Defined here (not in the source file), since it is called for each coefficient in spherical harmonic computations
+    double getLegendrePolynomialDerivativeWithoutCheck( const int degree, const int order ) const
+    {
+        return legendreDerivatives_.at( degree * ( maximumOrder_ + 1 ) + order );
+    }
 
     //! Get second derivative of Legendre polynomial value from the cache.
     /*!
@@ -138,7 +146,11 @@ public:
      */
     double getLegendrePolynomialSecondDerivative( const int degree, const int order ) const;
 
-    double getLegendrePolynomialSecondDerivativeWithoutCheck( const int degree, const int order ) const;
+    // Defined here (not in the source file), since it is called for each coefficient in spherical harmonic computations
+    double getLegendrePolynomialSecondDerivativeWithoutCheck( const int degree, const int order ) const
+    {
+        return legendreSecondDerivatives_.at( degree * ( maximumOrder_ + 1 ) + order );
+    }
 
     //! Function to get the maximum degree of cache.
     /*!

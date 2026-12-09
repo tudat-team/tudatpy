@@ -32,7 +32,7 @@ public:
         return currentAccelerations_[ bodyIndex ];
     }
 
-    Eigen::Vector3d getAccelerationOfBody( const std::string bodyName )
+    Eigen::Vector3d getAccelerationOfBody( const std::string& bodyName )
     {
         return getAccelerationOfBody( acceleratedBodyMap_.at( bodyName ) );
     }

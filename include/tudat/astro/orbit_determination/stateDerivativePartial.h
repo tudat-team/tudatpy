@@ -618,14 +618,14 @@ protected:
              isCurrentDoubleParameterPartialSetIterator_ != isCurrentDoubleParameterPartialSet_.end( );
              isCurrentDoubleParameterPartialSetIterator_++ )
         {
-            isCurrentDoubleParameterPartialSet_[ isCurrentDoubleParameterPartialSetIterator_->first ] = 0;
+            isCurrentDoubleParameterPartialSetIterator_->second = false;
         }
 
         for( isCurrentVectorParameterPartialSetIterator_ = isCurrentVectorParameterPartialSet_.begin( );
              isCurrentVectorParameterPartialSetIterator_ != isCurrentVectorParameterPartialSet_.end( );
              isCurrentVectorParameterPartialSetIterator_++ )
         {
-            isCurrentVectorParameterPartialSet_[ isCurrentVectorParameterPartialSetIterator_->first ] = 0;
+            isCurrentVectorParameterPartialSetIterator_->second = false;
         }
     }
 

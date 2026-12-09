@@ -18,7 +18,7 @@
 #include <tudat/astro/aerodynamics/mcdAtmosphereModel.h>
 #include <tudat/simulation/environment_setup/createAtmosphereModel.h>
 #include <tudat/simulation/environment_setup/createClimateModel.h>
-#include <tudat/paths.hpp>
+#include <tudat/io/basicInputOutput.h>
 
 // #include <pybind11/chrono.h>
 #include <pybind11/eigen.h>
@@ -1434,9 +1434,10 @@ In this example, we create Mars DTM atmosphere settings with a custom space weat
  :func:`~tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_atmosphere_model` to the same body's
  atmosphere settings.
 
- .. note:: **Altitude Convention**: the MCD atmosphere interface uses MCD's height-above-surface mode
-           (``zkey=3``). The altitude passed by Tudat is therefore interpreted as height above the local
-           surface. When ``high_resolution_mode=1``, MCD uses high-resolution MOLA topography to provide
+ .. note:: **Altitude Convention**: the vertical coordinate with which the MCD atmosphere is queried is set by
+           the ``vertical_coordinate`` argument of
+           :func:`~tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_atmosphere_model`
+           (default: distance from the centre of Mars, ``zkey=1``). When ``high_resolution_mode=1``, MCD uses high-resolution MOLA topography to provide
            more accurate atmospheric properties at locations with significant terrain variations.
 
 
@@ -1587,8 +1588,31 @@ In this example, we create Mars DTM atmosphere settings with a custom space weat
 
      )doc" );
 
+    py::enum_< ta::McdVerticalCoordinate >( m, "McdVerticalCoordinate", R"doc(
+
+         Enumeration of the vertical coordinates with which Tudat queries the Mars Climate Database (MCD argument ``zkey``).
+
+         .. warning:: In a propagation, use ``radius_from_centre`` (the default). With ``height_above_areoid`` and
+                      ``height_above_surface``, Tudat passes its altitude above the body shape model, which MCD
+                      interprets as height above its own areoid or topography. Do not use these two options in a
+                      propagation unless the body shape model is a high-fidelity model of that areoid or topography.
+                      They are intended for users who provide the altitude directly as input.
+
+      )doc" )
+            .value( "radius_from_centre",
+                    ta::McdVerticalCoordinate::mcd_radius_from_centre,
+                    R"doc(Distance from the centre of Mars (``zkey=1``); MCD computes the height above its own topography. Default; use this in a propagation.)doc" )
+            .value( "height_above_areoid",
+                    ta::McdVerticalCoordinate::mcd_height_above_areoid,
+                    R"doc(Height above the areoid (``zkey=2``). For altitudes provided directly as input; not for a propagation unless the body shape model is a high-fidelity model of the areoid.)doc" )
+            .value( "height_above_surface",
+                    ta::McdVerticalCoordinate::mcd_height_above_surface,
+                    R"doc(Height above the local surface (``zkey=3``). For altitudes provided directly as input; not for a propagation unless the body shape model is a high-fidelity model of the topography.)doc" )
+            .export_values( );
+
     m.def( "mars_climate_database_atmosphere_model",
            &tss::mcdAtmosphereSettings,
+           py::arg( "vertical_coordinate" ) = ta::McdVerticalCoordinate::mcd_radius_from_centre,
            R"doc(
 
 	Function for creating Mars Climate Database atmospheric settings.
@@ -1601,6 +1625,13 @@ In this example, we create Mars DTM atmosphere settings with a custom space weat
 	          :attr:`~tudatpy.dynamics.environment_setup.BodySettings.climate_model_settings`
 	          with :func:`~tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_climate_model`.
 	          Atmospheric properties are retrieved from that associated climate model.
+
+	Parameters
+	----------
+	vertical_coordinate : McdVerticalCoordinate, default = McdVerticalCoordinate.radius_from_centre
+	    Vertical coordinate with which the MCD is queried. With ``radius_from_centre``, Tudat passes the distance from
+	    the centre of Mars and MCD computes the height above its own topography. Always use ``radius_from_centre`` within
+	    a numerical propagation (see :class:`~tudatpy.dynamics.environment_setup.atmosphere.McdVerticalCoordinate`).
 
 	Examples
 	--------
