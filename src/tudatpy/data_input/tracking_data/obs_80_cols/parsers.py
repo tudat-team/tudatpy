@@ -551,9 +551,7 @@ def identify_object(row: pd.Series) -> pd.Series:
     # --- PATH B: ONLY PROVISIONAL ID IS PRESENT ---
     elif prov_id:
         is_survey = prov_id[:3] in unpackers.SURVEY_MAP
-        if len(prov_id) == 7 and (
-            is_survey or (prov_id[6].isupper() and prov_id[6] != "I")
-        ):
+        if len(prov_id) == 7 and (is_survey or (prov_id[6].isupper() and prov_id[6] != "I")):
             result["obj_type"] = "Minor Planet"
             result["unpacked_name"] = unpackers.unpack_provisional_minor_planet(prov_id)
         else:
