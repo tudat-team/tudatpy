@@ -54,7 +54,7 @@ public:
     virtual bool isTimeInvariant( ) = 0;
 
 protected:
-    virtual void updateMembers_( const double currentTime ) {};
+    virtual void updateTimeDependentMembers( const double currentTime ) {};
 
     double currentTime_{ TUDAT_NAN };
 };
@@ -144,7 +144,7 @@ public:
     }
 
 protected:
-    void updateMembers_( const double currentTime ) override
+    void updateTimeDependentMembers( const double currentTime ) override
     {
         if( referenceBodyDirectionFunction_ != nullptr )
         {
@@ -220,7 +220,7 @@ public:
     };
 
 private:
-    void updateMembers_( double currentTime ) override;
+    void updateTimeDependentMembers( double currentTime ) override;
 
     const double a0;
     double a1{ TUDAT_NAN };

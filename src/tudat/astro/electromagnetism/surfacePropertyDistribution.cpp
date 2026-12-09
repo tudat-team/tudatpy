@@ -25,7 +25,7 @@ void SurfacePropertyDistribution::updateMembers( const double currentTime )
     if( currentTime_ != currentTime )
     {
         currentTime_ = currentTime;
-        updateMembers_( currentTime );
+        updateTimeDependentMembers( currentTime );
     }
 }
 
@@ -64,7 +64,7 @@ double SecondDegreeZonalPeriodicSurfacePropertyDistribution::getValue( double la
     return value;
 }
 
-void SecondDegreeZonalPeriodicSurfacePropertyDistribution::updateMembers_( const double currentTime )
+void SecondDegreeZonalPeriodicSurfacePropertyDistribution::updateTimeDependentMembers( const double currentTime )
 {
     const double daysSinceReferenceEpoch = ( currentTime - referenceEpoch ) / physical_constants::JULIAN_DAY;
     a1 = c0 + c1 * cos( angularFrequency * daysSinceReferenceEpoch ) + c2 * sin( angularFrequency * daysSinceReferenceEpoch );
