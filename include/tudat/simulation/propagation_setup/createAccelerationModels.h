@@ -211,7 +211,8 @@ std::shared_ptr< gravitation::SphericalHarmonicsGravitationalAccelerationModel >
 //! Function to create mutual spherical harmonic gravity acceleration model.
 /*!
  *  Function to create mutual spherical harmonic gravity acceleration model from bodies exerting and
- *  undergoing acceleration.
+ *  undergoing acceleration. A body undergoing the acceleration without spherical harmonic gravity field
+ *  (e.g. a spacecraft) is treated as a point mass, for which the maximum degree and order must be 0.
  *  \param bodyUndergoingAcceleration Pointer to object of body that is being accelerated.
  *  \param bodyExertingAcceleration Pointer to object of body that is exerting the mutual spherical
  *  harmonic gravity acceleration.

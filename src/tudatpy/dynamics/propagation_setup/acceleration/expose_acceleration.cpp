@@ -741,7 +741,12 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
  where :math:`U_{\hat{B}}` and :math:`U_{\hat{A}}` denote the spherical harmonic gravity fields a degree :math:`>=1` of bodies :math:`B` and :math:`A`, respectively.
  Both the body exerting the acceleration and the body undergoing it need to
- have spherical harmonic gravity field and rotation models defined.
+ have spherical harmonic gravity field and rotation models defined. The exception is a body undergoing the
+ acceleration without spherical harmonic gravity field (e.g. a spacecraft), which is treated as a point mass
+ (:math:`U_{\hat{A}}=0`), and for which ``maximum_degree_body_undergoing`` and ``maximum_order_body_undergoing``
+ must be 0. This permits a third-body mutual spherical harmonic acceleration on a spacecraft, which includes the
+ coupling between the mass of the third body and the spherical harmonic gravity field of the central body (indirect
+ oblateness, using ``maximum_degree_central_body`` and ``maximum_order_central_body``).
 
  Depending on the body undergoing the acceleration :math:`A`, the body exerting the acceleration :math:`B`, and the central body of propagation :math:`C`, choosing this option may create a direct spherical harmonic attraction (as above), a central spherical harmonic attraction (:math:`\mu_{B}\rightarrow\mu_{B}+\mu_{A}`, in the above equation and in :math:`U_{\hat{B}}`) or a third-body spherical harmonic attraction (see `dedicated user guide page  <https://docs.tudat.space/en/latest/_src_user_guide/state_propagation/propagation_setup/translational/third_body_acceleration.html>`_ for more details).
 
