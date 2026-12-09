@@ -64,6 +64,10 @@ public:
 
     double getSpeedOfSound( double, double, double, double ) override;
 
+    double getSpecificGasConstant( double, double, double, double ) override;
+
+    double getRatioOfSpecificHeats( double, double, double, double ) override;
+
     double getZonalWind( double, double, double, double ) const;
 
     double getMeridionalWind( double, double, double, double ) const;

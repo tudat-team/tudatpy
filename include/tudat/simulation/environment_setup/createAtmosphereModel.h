@@ -1025,11 +1025,14 @@ public:
      *  Default constructor.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling List of methods for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue List of default values to be used for extrapolation, in case of
@@ -1041,7 +1044,7 @@ public:
             const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                            pressure_dependent_atmosphere,
                                                                                            temperature_dependent_atmosphere },
-            const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+            const double specificGasConstant = TUDAT_NAN,
             const double ratioOfSpecificHeats = 1.4,
             const std::vector< interpolators::BoundaryInterpolationType >& boundaryHandling = {},
             const std::vector< std::vector< std::pair< double, double > > >& defaultExtrapolationValue = {} ):
@@ -1057,11 +1060,14 @@ public:
      *  each (in)dependent variable.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue Default value to be used for extrapolation, in case of use_default_value or
@@ -1095,7 +1101,9 @@ public:
      *      should contain four columns of data, containing altitude (first column), and the associated density, pressure and
      *      density values in the second, third and fourth columns.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue Default value to be used for extrapolation, in case of use_default_value or
@@ -1106,7 +1114,7 @@ public:
             const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                            pressure_dependent_atmosphere,
                                                                                            temperature_dependent_atmosphere },
-            const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+            const double specificGasConstant = TUDAT_NAN,
             const double ratioOfSpecificHeats = 1.4,
             const interpolators::BoundaryInterpolationType boundaryHandling = interpolators::use_boundary_value,
             const double defaultExtrapolationValue = IdentityElement::getAdditionIdentity< double >( ) ):
@@ -1128,8 +1136,9 @@ public:
      *  Constructor with no specific gas constant nor ratio of specific heats.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling List of methods for interpolation behavior when independent variable is out of range.
@@ -1143,8 +1152,8 @@ public:
                                  const std::vector< std::vector< std::pair< double, double > > >& defaultExtrapolationValue = {} ):
         AtmosphereSettings( tabulated_atmosphere ), atmosphereFile_( atmosphereTableFile ),
         independentVariables_( independentVariablesNames ), dependentVariables_( dependentVariablesNames ),
-        specificGasConstant_( physical_constants::SPECIFIC_GAS_CONSTANT_AIR ), ratioOfSpecificHeats_( 1.4 ),
-        boundaryHandling_( boundaryHandling ), defaultExtrapolationValue_( defaultExtrapolationValue )
+        specificGasConstant_( TUDAT_NAN ), ratioOfSpecificHeats_( 1.4 ), boundaryHandling_( boundaryHandling ),
+        defaultExtrapolationValue_( defaultExtrapolationValue )
     {}
 
     //  Constructor with no specific gas constant nor ratio of specific heats.
@@ -1154,8 +1163,9 @@ public:
      *  dependent variables vector).
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling List of methods for interpolation behavior when independent variable is out of range.
@@ -1169,8 +1179,7 @@ public:
                                  const std::vector< double >& defaultExtrapolationValue ):
         AtmosphereSettings( tabulated_atmosphere ), atmosphereFile_( atmosphereTableFile ),
         independentVariables_( independentVariablesNames ), dependentVariables_( dependentVariablesNames ),
-        specificGasConstant_( physical_constants::SPECIFIC_GAS_CONSTANT_AIR ), ratioOfSpecificHeats_( 1.4 ),
-        boundaryHandling_( boundaryHandling )
+        specificGasConstant_( TUDAT_NAN ), ratioOfSpecificHeats_( 1.4 ), boundaryHandling_( boundaryHandling )
     {
         // Assign default values
         defaultExtrapolationValue_.resize( dependentVariablesNames.size( ) );
@@ -1202,8 +1211,9 @@ public:
      *  dimension.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
@@ -1219,7 +1229,7 @@ public:
                 atmosphereTableFile,
                 independentVariablesNames,
                 dependentVariablesNames,
-                physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+                TUDAT_NAN,
                 1.4,
                 std::vector< interpolators::BoundaryInterpolationType >( independentVariablesNames.size( ), boundaryHandling ),
                 std::vector< std::vector< std::pair< double, double > > >(
@@ -1879,7 +1889,7 @@ inline std::shared_ptr< AtmosphereSettings > tabulatedAtmosphereSettings(
         const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                        pressure_dependent_atmosphere,
                                                                                        temperature_dependent_atmosphere },
-        const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+        const double specificGasConstant = TUDAT_NAN,
         const double ratioOfSpecificHeats = 1.4 )
 {
     return std::make_shared< TabulatedAtmosphereSettings >( atmosphereTableFile,

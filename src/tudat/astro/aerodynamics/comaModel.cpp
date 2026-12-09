@@ -359,6 +359,16 @@ double ComaModel::getSpeedOfSound( const double radius, const double longitude, 
     return std::sqrt( heatCapacityRatio_ * specificGasConstant_ * temperature );
 }
 
+double ComaModel::getSpecificGasConstant( const double, const double, const double, const double )
+{
+    return specificGasConstant_;
+}
+
+double ComaModel::getRatioOfSpecificHeats( const double, const double, const double, const double )
+{
+    return heatCapacityRatio_;
+}
+
 //-----------------------------------------------------------------------------
 // Private Helper Methods - Coordinate and Time Utilities
 //-----------------------------------------------------------------------------

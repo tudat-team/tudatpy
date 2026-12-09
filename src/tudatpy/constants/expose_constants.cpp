@@ -97,6 +97,7 @@ http://physics.nist.gov/cuu/Constants/index.html
     m.attr( "ASTRONOMICAL_UNIT" ) = tpc::ASTRONOMICAL_UNIT;
     m.attr( "SPECIFIC_GAS_CONSTANT_AIR" ) = tpc::SPECIFIC_GAS_CONSTANT_AIR;
     m.attr( "MOLAR_GAS_CONSTANT" ) = tpc::MOLAR_GAS_CONSTANT;
+    m.attr( "AVOGADRO_CONSTANT" ) = tpc::AVOGADRO_CONSTANT;
     m.attr( "PLANCK_CONSTANT" ) = tpc::PLANCK_CONSTANT;
     m.attr( "BOLTZMANN_CONSTANT" ) = tpc::BOLTZMANN_CONSTANT;
     m.attr( "STEFAN_BOLTZMANN_CONSTANT" ) = tpc::STEFAN_BOLTZMANN_CONSTANT;

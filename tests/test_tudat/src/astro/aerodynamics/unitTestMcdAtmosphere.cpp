@@ -171,6 +171,10 @@ BOOST_AUTO_TEST_CASE( testMcdAtmosphereCase1 )
     BOOST_CHECK_CLOSE( temperature, expectedTemperature, tolerance );
     BOOST_CHECK_CLOSE( std::abs( zonalWind ), std::abs( expectedZonalWind ), tolerance );
     BOOST_CHECK_CLOSE( std::abs( meridionalWind ), std::abs( expectedMeridionalWind ), tolerance );
+
+    // REF_OUTPUT_K1 extvar(60) and extvar(61), given to three digits
+    BOOST_CHECK_CLOSE( atmosphereModel->getRatioOfSpecificHeats( altitude, longitude, latitude, time ), 1.36, 0.4 );
+    BOOST_CHECK_CLOSE( atmosphereModel->getSpecificGasConstant( altitude, longitude, latitude, time ), 191.0, 0.3 );
 }
 
 // INPUT_K2: scenario 1, 20 km above the areoid, high resolution, and a

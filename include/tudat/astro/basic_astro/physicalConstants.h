@@ -173,12 +173,13 @@ constexpr static double AVOGADRO_CONSTANT = 6.022140857e23;
 
 //! Planck constant.
 /*!
- * Planck's constant in m^{2} kg/s, (NIST, 2013).
+ * Planck's constant in m^{2} kg/s, (NIST, 2016).
  */
-constexpr static double PLANCK_CONSTANT = 6.62606957E-34;
+constexpr static double PLANCK_CONSTANT = 6.626070040E-34;
 
-//! The Boltzmann constant (gas constant per particle) in  m^{2} kg / ( s^{2} K ), (NIST, 2013).
-constexpr static double BOLTZMANN_CONSTANT = 1.3806488E-23;
+//! The Boltzmann constant (gas constant per particle) in  m^{2} kg / ( s^{2} K ), from the molar gas constant and Avogadro's
+//! number, so that the ideal gas law is consistent in particle and molar form (1.38064852E-23 in NIST, 2016).
+constexpr static double BOLTZMANN_CONSTANT = MOLAR_GAS_CONSTANT / AVOGADRO_CONSTANT;
 
 //! Stefan-Boltzmann constant.
 /*!

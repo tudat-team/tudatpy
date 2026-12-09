@@ -139,6 +139,12 @@ public:
      */
     double getSpeedOfSound( double radius, double longitude, double latitude, double time ) override;
 
+    //! Returns the (constant) specific gas constant of the coma gas in J/(kg K), from its molecular weight.
+    double getSpecificGasConstant( double radius, double longitude, double latitude, double time ) override;
+
+    //! Returns the (constant) ratio of specific heats of the coma gas.
+    double getRatioOfSpecificHeats( double radius, double longitude, double latitude, double time ) override;
+
     /*!
      * \brief Get the data type used by this ComaModel instance.
      * \return ComaDataType indicating whether polynomial or Stokes coefficients are used

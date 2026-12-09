@@ -1193,9 +1193,14 @@ BOOST_AUTO_TEST_CASE( testSpeedOfSound )
             model.getSpeedOfSound( altitude, longitude, latitude, time ), US76model.getSpeedOfSound( altitude ), 5E-2 );  // < 5%
 
     // Verify calculation
-    double speedOfSound = std::sqrt( 1.4 * 8.3144598 * model.getTemperature( altitude, longitude, latitude, time ) /
+    double speedOfSound = std::sqrt( model.getRatioOfSpecificHeats( altitude, longitude, latitude, time ) * 8.3144598 *
+                                     model.getTemperature( altitude, longitude, latitude, time ) /
                                      model.getMeanMolarMass( altitude, longitude, latitude, time ) );
     BOOST_CHECK_CLOSE_FRACTION( speedOfSound, model.getSpeedOfSound( altitude, longitude, latitude, time ), 1E-15 );
+
+    // Ratio of specific heats of diatomic air (with 0.9 % argon) at sea level, and of an atomic gas at 1000 km
+    BOOST_CHECK_CLOSE_FRACTION( model.getRatioOfSpecificHeats( 0.0, longitude, latitude, time ), 1.4, 2E-3 );
+    BOOST_CHECK_CLOSE_FRACTION( model.getRatioOfSpecificHeats( 1000.0E3, longitude, latitude, time ), 5.0 / 3.0, 1E-3 );
 }
 
 //! Perform NRLMSISE-00 test 19

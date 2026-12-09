@@ -42,7 +42,8 @@ namespace aerodynamics
  *  density and temperature. The GTD7 function is used: Neutral Atmosphere Empircial Model from the surface to lower
  *  exosphere.
  *  Currently the ideal gas law is used to compute the speed of sound.
- *  The specific heat ratio is assumed to be constant and equal to 1.4.
+ *  The mean molar mass and the ratio of specific heats follow from the number densities of the species, with three
+ *  (translational) degrees of freedom for the atoms and five (translational and rotational) for N2 and O2.
  */
 class NRLMSISE00Atmosphere : public AtmosphereModel
 {
@@ -67,7 +68,6 @@ public:
         useAnomalousOxygen_( useAnomalousOxygen )
     {
         resetHashKey( );
-        specificHeatRatio_ = 1.4;
     }
 
     NRLMSISE00Atmosphere( const tudat::input_output::solar_activity::SolarActivityDataMap solarActivityData,
@@ -88,7 +88,6 @@ public:
                                               useStormConditions ? -1 : 1 );
 
         resetHashKey( );
-        specificHeatRatio_ = 1.4;
     }
 
     //! Get local density.
@@ -183,11 +182,23 @@ public:
      * \param time Time at which mean molar mass  is to be computed (seconds since J2000).
      * \return mean molar mass.
      */
-    double getMeanMolarMass( const double altitude, const double longitude, const double geodeticLatitude, const double time )
+    double getMeanMolarMass( const double altitude, const double longitude, const double geodeticLatitude, const double time ) override
     {
         computeProperties( altitude, longitude, geodeticLatitude, time );
         return meanMolarMass_;
     }
+
+    //! Get local specific gas constant in J/(kg K), from the mean molar mass of the species.
+    double getSpecificGasConstant( const double altitude,
+                                   const double longitude,
+                                   const double geodeticLatitude,
+                                   const double time ) override;
+
+    //! Get local ratio of specific heats, from the degrees of freedom of the species.
+    double getRatioOfSpecificHeats( const double altitude,
+                                    const double longitude,
+                                    const double geodeticLatitude,
+                                    const double time ) override;
 
     //! get local number density of the gas components.
     /*!
@@ -209,7 +220,8 @@ public:
 
     //! Get local total number density.
     /*!
-     * Returns the summed number density of all NRLMSISE-00 gas components in m^-3.
+     * Returns the summed number density of the NRLMSISE-00 gas components in m^-3 (anomalous oxygen only if it is included
+     * in the mass density).
      * \param altitude Altitude at which number density is to be computed [m].
      * \param longitude Longitude at which number density is to be computed [rad].
      * \param geodeticLatitude Geodetic latitude at which number density is to be computed [rad].

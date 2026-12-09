@@ -159,6 +159,12 @@ public:
         return ratioOfSpecificHeats_;
     }
 
+    //! Get the (constant) specific gas constant in J/(kg K); throws if it is not defined.
+    double getSpecificGasConstant( const double altitude, const double longitude, const double latitude, const double time );
+
+    //! Get the (constant) ratio of specific heats; throws if it is not defined.
+    double getRatioOfSpecificHeats( const double altitude, const double longitude, const double latitude, const double time );
+
     //! Get local density.
     /*!
      * Returns the local density of the atmosphere in kg per meter^3.
@@ -207,19 +213,8 @@ public:
      */
     double getPressure( const double altitude, const double longitude = 0.0, const double latitude = 0.0, const double time = 0.0 )
     {
-        if( constantTemperature_ != constantTemperature_ )
-        {
-            throw std::runtime_error( "Error, exponential atmosphere temperature not defined" );
-        }
-
-        if( specificGasConstant_ != specificGasConstant_ )
-        {
-            throw std::runtime_error( "Error, exponential atmosphere specific gas constant not defined" );
-        }
-        TUDAT_UNUSED_PARAMETER( longitude );
-        TUDAT_UNUSED_PARAMETER( latitude );
-        TUDAT_UNUSED_PARAMETER( time );
-        return getDensity( altitude ) * specificGasConstant_ * constantTemperature_;
+        return getDensity( altitude, longitude, latitude, time ) * getSpecificGasConstant( altitude, longitude, latitude, time ) *
+                getTemperature( altitude, longitude, latitude, time );
     }
 
     //! Get local temperature.
@@ -262,17 +257,9 @@ public:
      */
     double getSpeedOfSound( const double altitude, const double longitude = 0.0, const double latitude = 0.0, const double time = 0.0 )
     {
-        if( specificGasConstant_ != specificGasConstant_ )
-        {
-            throw std::runtime_error( "Error, exponential atmosphere specific gas constant not defined" );
-        }
-
-        if( ratioOfSpecificHeats_ != ratioOfSpecificHeats_ )
-        {
-            throw std::runtime_error( "Error, exponential atmosphere ratio of specific heats not defined" );
-        }
-
-        return computeSpeedOfSound( getTemperature( altitude, longitude, latitude, time ), ratioOfSpecificHeats_, specificGasConstant_ );
+        return computeSpeedOfSound( getTemperature( altitude, longitude, latitude, time ),
+                                    getRatioOfSpecificHeats( altitude, longitude, latitude, time ),
+                                    getSpecificGasConstant( altitude, longitude, latitude, time ) );
     }
 
     // Interface for ArcWiseExponentialAtmosphereParameter

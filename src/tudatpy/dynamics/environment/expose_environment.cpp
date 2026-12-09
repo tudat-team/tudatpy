@@ -1018,6 +1018,105 @@ bool
 
 
      )doc" )
+            .def( "get_specific_gas_constant",
+                  &ta::AtmosphereModel::getSpecificGasConstant,
+                  py::arg( "altitude" ),
+                  py::arg( "longitude" ),
+                  py::arg( "latitude" ),
+                  py::arg( "time" ),
+                  R"doc(
+
+         Function to compute the specific gas constant of the atmosphere at a given location.
+
+         The density, pressure and temperature of the atmosphere model follow the ideal gas law :math:`p = \rho R T` with this value,
+         unless they are independent input data (e.g. a table that also contains the specific gas constant or molar mass).
+         Atmosphere models with a constant composition use a constant value, models that describe the composition compute it
+         from the molar masses of the species, and the MCD model takes it from the Mars Climate Database. Tabulated models take
+         it from the tabulated specific gas constant or molar mass, or otherwise compute it as :math:`R = p / ( \rho T )` if the
+         density, pressure and temperature are tabulated (the value for air where one of these is not positive). An error is thrown
+         if the atmosphere model does not provide it.
+
+         Parameters
+         ----------
+         altitude : float
+             Local altitude above the body surface at which the property is to be computed
+         longitude : float
+             Geographic longitude (in the body-fixed frame of the body with the atmosphere) at which the property is to be computed
+         latitude : float
+             Geographic latitude (in the body-fixed frame of the body with the atmosphere) at which the property is to be computed
+         time : float
+             Epoch in seconds since J2000 (TDB) at which the property is to be computed.
+
+         Returns
+         -------
+         float
+             Specific gas constant (in J/(kg K)) at the given time and location
+
+
+     )doc" )
+            .def( "get_ratio_of_specific_heats",
+                  &ta::AtmosphereModel::getRatioOfSpecificHeats,
+                  py::arg( "altitude" ),
+                  py::arg( "longitude" ),
+                  py::arg( "latitude" ),
+                  py::arg( "time" ),
+                  R"doc(
+
+         Function to compute the ratio of specific heats of the atmosphere at a given location.
+
+         The speed of sound of the atmosphere model is :math:`\sqrt{\gamma R T}` with this ratio :math:`\gamma` of the specific heats at
+         constant pressure and constant volume. Atmosphere models with a constant composition use a constant value; models that
+         describe the composition compute it from the species. An error is thrown if the atmosphere model does not provide it.
+
+         Parameters
+         ----------
+         altitude : float
+             Local altitude above the body surface at which the property is to be computed
+         longitude : float
+             Geographic longitude (in the body-fixed frame of the body with the atmosphere) at which the property is to be computed
+         latitude : float
+             Geographic latitude (in the body-fixed frame of the body with the atmosphere) at which the property is to be computed
+         time : float
+             Epoch in seconds since J2000 (TDB) at which the property is to be computed.
+
+         Returns
+         -------
+         float
+             Ratio of specific heats at the given time and location
+
+
+     )doc" )
+            .def( "get_mean_molar_mass",
+                  &ta::AtmosphereModel::getMeanMolarMass,
+                  py::arg( "altitude" ),
+                  py::arg( "longitude" ),
+                  py::arg( "latitude" ),
+                  py::arg( "time" ),
+                  R"doc(
+
+         Function to compute the mean molar mass of the atmosphere at a given location.
+
+         The mean molar mass :math:`M` is consistent with the specific gas constant, :math:`R = R_{u} / M`, with :math:`R_{u}` the molar
+         gas constant. An error is thrown if the atmosphere model does not provide it.
+
+         Parameters
+         ----------
+         altitude : float
+             Local altitude above the body surface at which the property is to be computed
+         longitude : float
+             Geographic longitude (in the body-fixed frame of the body with the atmosphere) at which the property is to be computed
+         latitude : float
+             Geographic latitude (in the body-fixed frame of the body with the atmosphere) at which the property is to be computed
+         time : float
+             Epoch in seconds since J2000 (TDB) at which the property is to be computed.
+
+         Returns
+         -------
+         float
+             Mean molar mass (in kg/mol) at the given time and location
+
+
+     )doc" )
             .def( "get_total_number_density",
                   &ta::AtmosphereModel::getTotalNumberDensity,
                   py::arg( "altitude" ),
@@ -1100,7 +1199,8 @@ bool
          Create an NRLMSISE-00 atmosphere model directly from solar activity data.
 
          The GTD7 function of NRLMSISE-00 is used to compute the atmospheric density and temperature, from the surface to
-         the lower exosphere. The specific heat ratio is assumed constant and equal to 1.4.
+         the lower exosphere. The mean molar mass and the ratio of specific heats follow from the number densities of the
+         species, with three degrees of freedom for the atoms and five for N2 and O2.
 
          Parameters
          ----------
@@ -1111,7 +1211,8 @@ bool
          use_storm_conditions : bool, default = False
              Whether to include the geomagnetic storm-time contribution in the model inputs.
          use_anomalous_oxygen : bool, default = True
-             Whether to include anomalous oxygen in the computed total mass density.
+             Whether to include anomalous oxygen in the computed total mass density (and so in the total number density, mean
+             molar mass, ratio of specific heats and mean free path).
 
       )doc" )
             .def( "set_use_geodetic_latitude", &ta::NRLMSISE00Atmosphere::setUseGeodeticLatitude, R"doc(
