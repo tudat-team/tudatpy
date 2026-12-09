@@ -14,6 +14,7 @@
 #include "tudat/astro/aerodynamics/aerodynamicAcceleration.h"
 #include "tudat/astro/basic_astro/customAccelerationModel.h"
 #include "tudat/astro/basic_astro/empiricalAcceleration.h"
+#include "tudat/astro/basic_astro/marsdenAcceleration.h"
 #include "tudat/astro/basic_astro/massRateModel.h"
 #include "tudat/astro/electromagnetism/radiationPressureAcceleration.h"
 #include "tudat/astro/electromagnetism/threeCoefficientRadiationPressureAcceleration.h"
@@ -33,6 +34,7 @@
 #include "tudat/astro/relativity/relativisticAccelerationCorrection.h"
 #include "tudat/astro/relativity/relativisticEquationsOfMotion.h"
 #include "tudat/astro/system_models/rtgAccelerationModel.h"
+#include "tudat/astro/basic_astro/marsdenAcceleration.h"
 
 #include <stdexcept>
 
@@ -125,6 +127,9 @@ std::string getAccelerationModelName( const AvailableAcceleration accelerationTy
             break;
         case gravitational_parameter_rate_acceleration:
             accelerationName = "gravitational parameter rate acceleration";
+            break;
+        case marsden_acceleration:
+            accelerationName = "Marsden acceleration";
             break;
         default:
             std::string errorMessage =
@@ -260,6 +265,10 @@ AvailableAcceleration getAccelerationModelType(
     {
         accelerationType = rtg_acceleration;
     }
+    else if( std::dynamic_pointer_cast< basic_astrodynamics::MarsdenAcceleration >( accelerationModel ) != nullptr )
+    {
+        accelerationType = marsden_acceleration;
+    }
 
     else
     {
@@ -298,6 +307,7 @@ bool isAccelerationModelTypeAreaToMassRatioDependent( const AvailableAcceleratio
         case rtg_acceleration:
         case relativistic_acceleration_from_metric:
         case gravitational_parameter_rate_acceleration:
+        case marsden_acceleration:
             return false;
         case aerodynamic:
         case radiation_pressure:

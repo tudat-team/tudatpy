@@ -68,12 +68,8 @@ list(APPEND Tudat_PROPAGATION_LIBRARIES
         Tudat::tudat_basic_mathematics
         Tudat::tudat_input_output
         Tudat::tudat_basics
-        Tudat::tudat_data
-        #        ${TUDAT_EXTERNAL_LIBRARIES}
-        )
-
-list(APPEND Tudat_PROPAGATION_LIBRARIES
         Tudat::tudat_estimatable_parameters
+        #        ${TUDAT_EXTERNAL_LIBRARIES}
         )
 
 list(APPEND Tudat_ESTIMATION_LIBRARIES
@@ -112,7 +108,6 @@ list(APPEND Tudat_ESTIMATION_LIBRARIES
         Tudat::tudat_basic_mathematics
         Tudat::tudat_input_output
         Tudat::tudat_basics
-        Tudat::tudat_data
         )
 
 add_library(Tudat_LIBRARIES INTERFACE)

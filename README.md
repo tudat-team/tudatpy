@@ -179,11 +179,13 @@ By default, `build.py` uses a unity build: CMake merges several source files int
 
 - `-j <n>`: compile with `n` parallel threads (default: 1). Most source files need less than 2 GB of RAM to compile, the largest ones up to 3.5 GB (4.5 GB for Debug builds).
   Building the kernel with `-j 8` used up to 17 GB of RAM in our tests.
-- `--development-compiler-settings`: switch off the unity build for the Tudat libraries, and compile with `-O1` instead of `-O3` (faster compilation, slightly slower runtime). Use this when you change the C++ code and recompile frequently.
+- `--no-unity-build`: switch off the unity build for the Tudat libraries (faster recompilation after changing a source file, slower build from scratch).
+- `--reduced-optimization`: compile with `-O1` instead of `-O3` (faster compilation, slightly slower runtime).
+- `--development-compiler-settings`: shorthand for `--no-unity-build --reduced-optimization`. Use this when you change the C++ code and recompile frequently.
 - `--tests`: also build the Tudat C++ unit tests (see [Running `tudat` tests](#running-tudat-tests)).
 - `--targets <target> ...`: build only the given CMake targets, without stubs and API documentation. For instance `--targets kernel` for the `tudatpy` kernel, or `--targets test_<directory>_<name>` for a single unit test (`unitTest<name>.cpp` in `tests/test_tudat/src/.../<directory>`).
-- `--build-dir <dir>`: use `<dir>` instead of `build` as build directory. Changing `--development-compiler-settings` or `--build-type` recompiles everything, so use a separate build directory for each combination you use.
-- `--build-type Debug`: compile with debug symbols, for use with a debugger. Compared to the default `Release` build, this needs about 30 % more RAM per thread, linking the kernel takes about 30 s longer, and the compiled code runs about 2 times slower (with `--development-compiler-settings`, Debug builds use `-O1` instead of `-Og`).
+- `--build-dir <dir>`: use `<dir>` instead of `build` as build directory. Changing `--no-unity-build`, `--reduced-optimization`, `--development-compiler-settings` or `--build-type` recompiles everything, so use a separate build directory for each combination you use.
+- `--build-type Debug`: compile with debug symbols, for use with a debugger. Compared to the default `Release` build, this needs about 30 % more RAM per thread, linking the kernel takes about 30 s longer, and the compiled code runs about 2 times slower (with `--reduced-optimization`, Debug builds use `-O1` instead of `-Og`).
 - `--skip-kernel`: do not build the `tudatpy` kernel, its stubs and the API documentation; use it with `--tests` when you only work on Tudat and its unit tests.
 - `--clean`: remove the build directory before building.
 - `--docs`: also build the API documentation, in `<build-dir>/api-docs`.

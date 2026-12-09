@@ -97,8 +97,8 @@ public:
     FrameFixedBodyPanelGeometrySettings( const Eigen::Vector3d& surfaceNormal,
                                          const double area,
                                          const std::string& frameOrientation = "" ):
-        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal.normalized( ) ), area_( area ),
-        geometry3dLoaded_( false )
+        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal.normalized( ) ),
+        positionVector_( Eigen::Vector3d::Constant( TUDAT_NAN ) ), area_( area ), panelTemperature_( 273.0 ), geometry3dLoaded_( false )
     {}
 
     // added constructor for triangle
@@ -109,8 +109,8 @@ public:
                                          const double area,
                                          const Eigen::Vector3d frameOrigin = Eigen::Vector3d::Zero( ),
                                          const std::string& frameOrientation = "" ):
-        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal ), area_( area ), vertexA_( vertexA ),
-        vertexB_( vertexB ), vertexC_( vertexC ), frameOrigin_( frameOrigin ), geometry3dLoaded_( true )
+        BodyPanelGeometrySettings( frameOrientation ), surfaceNormal_( surfaceNormal ), area_( area ), panelTemperature_( 273.0 ),
+        vertexA_( vertexA ), vertexB_( vertexB ), vertexC_( vertexC ), frameOrigin_( frameOrigin ), geometry3dLoaded_( true )
     {
         Eigen::Vector3d positionVector;
         positionVector( 0 ) = ( vertexA_( 0 ) + vertexB_( 0 ) + vertexC_( 0 ) ) / 3;
@@ -126,10 +126,11 @@ public:
     double area_;
     double panelTemperature_;
 
-    Eigen::Vector3d vertexA_;
-    Eigen::Vector3d vertexB_;
-    Eigen::Vector3d vertexC_;
-    Eigen::Vector3d frameOrigin_;
+    // Zero (not uninitialized) when no 3D geometry is given, since they are always used to create the panel
+    Eigen::Vector3d vertexA_ = Eigen::Vector3d::Zero( );
+    Eigen::Vector3d vertexB_ = Eigen::Vector3d::Zero( );
+    Eigen::Vector3d vertexC_ = Eigen::Vector3d::Zero( );
+    Eigen::Vector3d frameOrigin_ = Eigen::Vector3d::Zero( );
     bool geometry3dLoaded_;
 };
 
@@ -450,12 +451,12 @@ inline std::shared_ptr< FullPanelledBodySettings > bodyWingPanelledGeometry( con
 {
     std::vector< std::shared_ptr< BodyPanelGeometrySettings > > panelGeometrySettingsList =
             std::vector< std::shared_ptr< BodyPanelGeometrySettings > >(
-                    { frameFixedPanelGeometry( Eigen::Vector3d::UnitX( ), Eigen::Vector3d::UnitX( ) * height / 2, width * height ),
-                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitX( ), -Eigen::Vector3d::UnitX( ) * height / 2, width * height ),
+                    { frameFixedPanelGeometry( Eigen::Vector3d::UnitX( ), Eigen::Vector3d::UnitX( ) * length / 2, width * height ),
+                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitX( ), -Eigen::Vector3d::UnitX( ) * length / 2, width * height ),
                       frameFixedPanelGeometry( Eigen::Vector3d::UnitY( ), Eigen::Vector3d::UnitY( ) * width / 2, length * height ),
                       frameFixedPanelGeometry( -Eigen::Vector3d::UnitY( ), -Eigen::Vector3d::UnitY( ) * width / 2, length * height ),
-                      frameFixedPanelGeometry( Eigen::Vector3d::UnitZ( ), Eigen::Vector3d::UnitZ( ) * length / 2, length * width ),
-                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitZ( ), Eigen::Vector3d::UnitZ( ) * length / 2, length * width ),
+                      frameFixedPanelGeometry( Eigen::Vector3d::UnitZ( ), Eigen::Vector3d::UnitZ( ) * height / 2, length * width ),
+                      frameFixedPanelGeometry( -Eigen::Vector3d::UnitZ( ), -Eigen::Vector3d::UnitZ( ) * height / 2, length * width ),
                       bodyTrackingPanelGeometry(
                               "Sun", true, [ = ]( ) { return -Eigen::Vector3d::UnitY( ) * width / 2; }, totalSolarArrayArea ),
                       bodyTrackingPanelGeometry(

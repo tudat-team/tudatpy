@@ -113,6 +113,7 @@ public:
             accelerationModelForCentralBody_->updateMembers( currentTime );
             currentAcceleration_ = accelerationModelForBodyUndergoingAcceleration_->getAcceleration( ) -
                     accelerationModelForCentralBody_->getAcceleration( );
+            this->currentTime_ = currentTime;
         }
     }
 
@@ -123,6 +124,7 @@ public:
      */
     void resetCurrentTime( )
     {
+        this->currentTime_ = TUDAT_NAN;
         accelerationModelForBodyUndergoingAcceleration_->resetCurrentTime( );
         accelerationModelForCentralBody_->resetCurrentTime( );
     }

@@ -189,6 +189,13 @@ else()
     )
 endif()
 
+# Build with `long double` as `STATE_SCALAR_TYPE`
+option(
+    TUDATPY_LONG_DOUBLE_STATE
+    "Set `STATE_SCALAR_TYPE` to `long double` instead of `double`"
+    OFF
+)
+
 # Build as part of a GitHub Actions workflow
 # Option enables the use of ccache by MSVC
 # see https://github.com/ccache/ccache/wiki/MS-Visual-Studio
@@ -529,7 +536,6 @@ add_subdirectory(src/tudat/interface)
 add_subdirectory(src/tudat/math)
 add_subdirectory(src/tudat/simulation)
 add_subdirectory(src/tudat/io)
-add_subdirectory(src/tudat/utils)
 
 if (TUDAT_BUILD_WITH_SERIALIZATION)
     # Serialization registration objects must be linked by every supported Tudat aggregate. Their

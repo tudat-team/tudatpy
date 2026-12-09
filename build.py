@@ -127,6 +127,12 @@ class BuildParser(argparse.ArgumentParser):
             help="Build with Mars Climate Database support [Default: False]",
         )
         cmake_group.add_argument(
+            "--long-double-state",
+            dest="build_with_long_double_state",
+            action="store_true",
+            help="Set `STATE_SCALAR_TYPE` to `long double` instead of `double`. [Default: False]",
+        )
+        cmake_group.add_argument(
             "--no-serialization",
             dest="build_with_serialization",
             action="store_false",
@@ -143,6 +149,24 @@ class BuildParser(argparse.ArgumentParser):
             ),
         )
         cmake_group.add_argument(
+            "--no-unity-build",
+            dest="build_with_unity_build",
+            action="store_false",
+            help=(
+                "Switch off the unity build of the Tudat libraries (CMAKE_UNITY_BUILD=OFF): faster rebuilds "
+                "after changing one source, more time for full builds [Default: False]"
+            ),
+        )
+        cmake_group.add_argument(
+            "--reduced-optimization",
+            dest="build_with_reduced_optimization",
+            action="store_true",
+            help=(
+                "Compile with -O1 instead of -O3 (Release) or -Og (Debug): faster compilation, slower code "
+                "[Default: False]"
+            ),
+        )
+        cmake_group.add_argument(
             "--profiling",
             dest="build_with_profiling_symbols",
             action="store_true",
@@ -156,9 +180,8 @@ class BuildParser(argparse.ArgumentParser):
             dest="development_compiler_settings",
             action="store_true",
             help=(
-                "For builds that are recompiled after changes: no unity build for the Tudat libraries "
-                "(CMAKE_UNITY_BUILD=OFF; the tudatpy unity groups stay), and -O1 instead of -O3 (Release) or "
-                "-Og (Debug). Faster rebuilds, slower code [Default: False]"
+                "Shorthand for --no-unity-build --reduced-optimization, for builds that are recompiled "
+                "after changes (the tudatpy unity groups stay). Faster rebuilds, slower code [Default: False]"
             ),
         )
 
@@ -272,7 +295,13 @@ class StubGenerator:
     }
 
     # Ignored modules and methods
-    ignored_modules: list[str] = ["temp", "io", "numerical_simulation", "_deprecation.py", "data"]
+    ignored_modules: list[str] = [
+        "temp",
+        "io",
+        "numerical_simulation",
+        "_deprecation.py",
+        "data",
+    ]
     ignored_module_paths: list[Path] = [
         Path("estimation/observations_setup/observations_wrapper"),
     ]
@@ -1401,8 +1430,9 @@ class Builder:
                     f"-DTUDAT_BUILD_WITH_MCD_INTERFACE={'ON' if self.args.build_with_mcd else 'OFF'}",
                     f"-DTUDAT_BUILD_GITHUB_ACTIONS={self.build_github_actions}",
                     f"-DTUDAT_BUILD_WITH_PROFILING_SYMBOLS={'ON' if self.args.build_with_profiling_symbols else 'OFF'}",
-                    f"-DTUDAT_BUILD_WITH_REDUCED_OPTIMIZATION={'ON' if self.args.development_compiler_settings else 'OFF'}",
-                    f"-DCMAKE_UNITY_BUILD={'OFF' if self.args.development_compiler_settings else 'ON'}",
+                    f"-DTUDAT_BUILD_WITH_REDUCED_OPTIMIZATION={'ON' if self.args.build_with_reduced_optimization or self.args.development_compiler_settings else 'OFF'}",
+                    f"-DCMAKE_UNITY_BUILD={'ON' if self.args.build_with_unity_build and not self.args.development_compiler_settings else 'OFF'}",
+                    f"-DTUDATPY_LONG_DOUBLE_STATE={'ON' if self.args.build_with_long_double_state else 'OFF'}",
                 ]
 
                 # Add Fortran compiler path if building with MCD

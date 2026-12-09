@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -415,6 +416,19 @@ public:
         shortTermInterpolatorSettings_ = shortTermInterpolatorSettings;
     }
 
+    // Function to retrieve the precession-nutation theory used for the rates in the rotation derivative (nutationTheory_ if not
+    // overridden)
+    basic_astrodynamics::IAUConventions getNutationTheoryForRotationDerivative( )
+    {
+        return nutationTheoryOverrideForRotationDerivative_.value_or( nutationTheory_ );
+    }
+
+    void setNutationTheoryOverrideForRotationDerivative(
+            const std::optional< basic_astrodynamics::IAUConventions > nutationTheoryOverrideForRotationDerivative )
+    {
+        nutationTheoryOverrideForRotationDerivative_ = nutationTheoryOverrideForRotationDerivative;
+    }
+
 private:
     // Time scale in which input to the rotation model class is provided
     basic_astrodynamics::TimeScales inputTimeScale_;
@@ -439,6 +453,9 @@ private:
     std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > tdbToTtInterpolatorSettings_;
 
     std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings_;
+
+    // Precession-nutation theory for the precession-nutation rates in the rotation derivative, if different from nutationTheory_
+    std::optional< basic_astrodynamics::IAUConventions > nutationTheoryOverrideForRotationDerivative_;
 };
 
 // RotationModelSettings derived class for defining settings of a synchronous rotational ephemeris (body-fixed x-axis always
@@ -1100,13 +1117,15 @@ inline std::shared_ptr< RotationModelSettings > gcrsToItrsRotationModelSettings(
         const std::string baseFrameName = "GCRS",
         const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > cioInterpolatorSettings = nullptr,
         const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > tdbToTtInterpolatorSettings = nullptr,
-        const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings = nullptr )
+        const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings = nullptr,
+        const std::optional< basic_astrodynamics::IAUConventions > nutationTheoryOverrideForRotationDerivative = std::nullopt )
 {
     std::shared_ptr< GcrsToItrsRotationModelSettings > rotationSettings =
             std::make_shared< GcrsToItrsRotationModelSettings >( nutationTheory, baseFrameName );
     rotationSettings->setCioInterpolatorSettings( cioInterpolatorSettings );
     rotationSettings->setTdbToTtInterpolatorSettings( tdbToTtInterpolatorSettings );
     rotationSettings->setShortTermInterpolatorSettings( shortTermInterpolatorSettings );
+    rotationSettings->setNutationTheoryOverrideForRotationDerivative( nutationTheoryOverrideForRotationDerivative );
 
     return rotationSettings;
 }

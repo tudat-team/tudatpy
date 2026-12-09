@@ -64,26 +64,31 @@ public:
      *  \param anglesCalculator Class performing calculation to obtain earth orientation angle.
      *  \param timeScale Time scale in which input to this class (in getRotationToBaseFrame, getDerivativeOfRotationToBaseFrame) is
      * provided, needed for correct input to EarthOrientationAnglesCalculator::getRotationAnglesFromItrsToGcrs.
+     *  \param derivativeAnglesCalculator Class calculating the angles before and after the current time, from which the
+     *  precession-nutation, polar motion and UT1 rates in getDerivativeOfRotationToBaseFrameFromExtendedTime are computed (nullptr:
+     *  anglesCalculator is used). Using a different precession-nutation theory here makes the derivative inconsistent with the rotation.
      */
-    GcrsToItrsRotationModel( const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > anglesCalculator,
-                             const basic_astrodynamics::TimeScales inputTimeScale = basic_astrodynamics::tdb_scale,
-                             const std::string& baseFrame = "GCRS" ):
-        RotationalEphemeris( baseFrame, "ITRS" ), anglesCalculator_( anglesCalculator ), inputTimeScale_( inputTimeScale ),
-        frameBias_( Eigen::Matrix3d::Identity( ) )
+    GcrsToItrsRotationModel(
+            const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > anglesCalculator,
+            const basic_astrodynamics::TimeScales inputTimeScale = basic_astrodynamics::tdb_scale,
+            const std::string& baseFrame = "GCRS",
+            const std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > derivativeAnglesCalculator = nullptr ):
+        RotationalEphemeris( baseFrame, "ITRS" ), anglesCalculator_( anglesCalculator ),
+        derivativeAnglesCalculator_( derivativeAnglesCalculator != nullptr ? derivativeAnglesCalculator : anglesCalculator ),
+        inputTimeScale_( inputTimeScale ), frameBias_( Eigen::Matrix3d::Identity( ) )
 
     {
-        if( baseFrame == "J2000" )
+        // J2000 has ICRF axes, as in SPICE, so it has the GCRS axes; EME2000 is the mean equator and equinox of J2000.0
+        if( baseFrame == "EME2000" )
         {
             frameBias_ = sofa_interface::getFrameBias(
                     0.0, anglesCalculator->getPrecessionNutationCalculator( )->getPrecessionNutationTheory( ) );
         }
         else if( baseFrame == "ECLIPJ2000" )
         {
-            frameBias_ = spice_interface::getRotationFromJ2000ToEclipJ2000( ) *
-                    sofa_interface::getFrameBias( 0.0,
-                                                  anglesCalculator->getPrecessionNutationCalculator( )->getPrecessionNutationTheory( ) );
+            frameBias_ = spice_interface::getRotationFromJ2000ToEclipJ2000( );
         }
-        else if( baseFrame != "J2000" && baseFrame != "ECLIPJ2000" && baseFrame != "GCRS" )
+        else if( baseFrame != "J2000" && baseFrame != "GCRS" )
         {
             throw std::runtime_error( "Error in GCRS<->ITRS model, base frame not recognized" );
         }
@@ -168,10 +173,10 @@ public:
         // Compute angles and UT1 at, before and after current time
         std::pair< Eigen::Vector5d, Time > currentAngles =
                 anglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >( ephemerisTime, inputTimeScale_ );
-        std::pair< Eigen::Vector5d, Time > previousAngles =
-                anglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >( ephemerisTime - derivativeTimeStep_, inputTimeScale_ );
-        std::pair< Eigen::Vector5d, Time > nextAngles =
-                anglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >( ephemerisTime + derivativeTimeStep_, inputTimeScale_ );
+        std::pair< Eigen::Vector5d, Time > previousAngles = derivativeAnglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >(
+                ephemerisTime - derivativeTimeStep_, inputTimeScale_ );
+        std::pair< Eigen::Vector5d, Time > nextAngles = derivativeAnglesCalculator_->getRotationAnglesFromItrsToGcrs< Time >(
+                ephemerisTime + derivativeTimeStep_, inputTimeScale_ );
 
         auto getRotationFromCirsToGcrs = []( const Eigen::Vector5d& angles ) {
             return calculateRotationFromCirsToGcrs( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).toRotationMatrix( );
@@ -361,12 +366,16 @@ private:
      */
     std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > anglesCalculator_;
 
+    //! Object computing the angles before and after the current time for the rates in the rotation derivative (see constructor)
+    std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > derivativeAnglesCalculator_;
+
     //! Time scale in which the input time for class functions are interpreted
     basic_astrodynamics::TimeScales inputTimeScale_;
 
     //! Frame rotation from GCRS to base frame
     /*!
-     * Frame rotation from GCRS to base frame. If base frame is J2000, this is the standard frame bias, as computed from Spice.
+     * Frame rotation from GCRS to base frame: identity for GCRS and J2000, the frame bias for EME2000, and the rotation to the
+     * ecliptic for ECLIPJ2000.
      */
     Eigen::Matrix3d frameBias_;
 };

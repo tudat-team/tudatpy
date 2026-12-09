@@ -120,7 +120,9 @@ enum EstimatebleParametersEnum {
     camera_pointing_correction,
     ground_station_linear_velocity,
     displacement_love_number,
-    displacement_shida_number
+    displacement_shida_number,
+    marsden_acceleration_coefficients,
+    marsden_time_offset,
 };
 
 std::string getParameterTypeString( const EstimatebleParametersEnum parameterType );
@@ -760,6 +762,13 @@ public:
             currentPartial_.block( 0, i, 3, 1 ) =
                     ( upperturbedAcceleration - downperturbedAcceleration ) / ( 2.0 * bodyStatePerturbations_( i ) );
         }
+
+        // Restore nominal state, environment and acceleration
+        accelerationModel->resetCurrentTime( );
+        bodyStateSetFunction_( nominalState );
+        environmentUpdateFunction_( currentTime );
+        accelerationModel->updateMembers( currentTime );
+
         return currentPartial_;
     }
 

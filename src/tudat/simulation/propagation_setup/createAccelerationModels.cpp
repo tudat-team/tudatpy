@@ -16,6 +16,7 @@
 #include "tudat/astro/aerodynamics/flightConditions.h"
 #include "tudat/astro/basic_astro/customAccelerationModel.h"
 #include "tudat/astro/basic_astro/empiricalAcceleration.h"
+#include "tudat/astro/basic_astro/marsdenAcceleration.h"
 #include "tudat/astro/ephemerides/frameManager.h"
 #include "tudat/astro/ephemerides/directionBasedRotationalEphemeris.h"
 #include "tudat/astro/electromagnetism/radiationPressureAcceleration.h"
@@ -50,6 +51,7 @@
 #include "tudat/simulation/environment_setup/createFlightConditions.h"
 #include "tudat/simulation/environment_setup/createOccultationModel.h"
 #include "tudat/simulation/environment_setup/createRadiationPressureTargetModel.h"
+#include "tudat/astro/basic_astro/marsdenAcceleration.h"
 
 namespace tudat
 {
@@ -359,15 +361,20 @@ std::shared_ptr< CentralGravitationalAccelerationModel3d > createCentralGravityA
         // Set correct value for gravitational parameter.
         if( !useMutualAttraction )
         {
-            gravitationalParameterFunction = std::bind( &gravitation::GravityFieldModel::getGravitationalParameter,
-                                                        bodyExertingAcceleration->getGravityFieldModel( ) );
+            gravitationalParameterFunction = [ gravityField = bodyExertingAcceleration->getGravityFieldModel( ) ]( ) {
+                return gravityField->getGravitationalParameter( );
+            };
         }
         else
         {
-            std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration = std::bind(
-                    &gravitation::GravityFieldModel::getGravitationalParameter, bodyExertingAcceleration->getGravityFieldModel( ) );
-            std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration = std::bind(
-                    &gravitation::GravityFieldModel::getGravitationalParameter, bodyUndergoingAcceleration->getGravityFieldModel( ) );
+            std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration =
+                    [ gravityField = bodyExertingAcceleration->getGravityFieldModel( ) ]( ) {
+                        return gravityField->getGravitationalParameter( );
+                    };
+            std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
+                    [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                        return gravityField->getGravitationalParameter( );
+                    };
             gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                         gravitationalParameterOfBodyExertingAcceleration,
                                                         gravitationalParameterOfBodyUndergoingAcceleration );
@@ -375,9 +382,11 @@ std::shared_ptr< CentralGravitationalAccelerationModel3d > createCentralGravityA
 
         // Create acceleration object.
         std::function< void( Eigen::Vector3d& ) > bodyUndergoingAccelerationPositionFunction =
-                std::bind( &Body::getPositionByReference, bodyUndergoingAcceleration, std::placeholders::_1 );
+                [ bodyUndergoingAcceleration ]( Eigen::Vector3d& position ) {
+                    bodyUndergoingAcceleration->getPositionByReference( position );
+                };
         std::function< void( Eigen::Vector3d& ) > bodyExertingAccelerationPositionFunction =
-                std::bind( &Body::getPositionByReference, bodyExertingAcceleration, std::placeholders::_1 );
+                [ bodyExertingAcceleration ]( Eigen::Vector3d& position ) { bodyExertingAcceleration->getPositionByReference( position ); };
 
         accelerationModelPointer = std::make_shared< CentralGravitationalAccelerationModel3d >( bodyUndergoingAccelerationPositionFunction,
                                                                                                 gravitationalParameterFunction,
@@ -452,16 +461,20 @@ std::shared_ptr< gravitation::SphericalHarmonicsGravitationalAccelerationModel >
             // Check if mutual acceleration is to be used.
             if( !useMutualAttraction )
             {
-                gravitationalParameterFunction =
-                        std::bind( &SphericalHarmonicsGravityField::getGravitationalParameter, sphericalHarmonicsGravityField );
+                gravitationalParameterFunction = [ sphericalHarmonicsGravityField ]( ) {
+                    return sphericalHarmonicsGravityField->getGravitationalParameter( );
+                };
             }
             else
             {
                 // Create function returning summed gravitational parameter of the two bodies.
-                std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration =
-                        std::bind( &gravitation::GravityFieldModel::getGravitationalParameter, sphericalHarmonicsGravityField );
-                std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration = std::bind(
-                        &gravitation::GravityFieldModel::getGravitationalParameter, bodyUndergoingAcceleration->getGravityFieldModel( ) );
+                std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration = [ sphericalHarmonicsGravityField ]( ) {
+                    return sphericalHarmonicsGravityField->getGravitationalParameter( );
+                };
+                std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
+                        [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                            return gravityField->getGravitationalParameter( );
+                        };
                 gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                             gravitationalParameterOfBodyExertingAcceleration,
                                                             gravitationalParameterOfBodyUndergoingAcceleration );
@@ -483,13 +496,17 @@ std::shared_ptr< gravitation::SphericalHarmonicsGravitationalAccelerationModel >
 
             // Create acceleration object.
             accelerationModel = std::make_shared< SphericalHarmonicsGravitationalAccelerationModel >(
-                    std::bind( &Body::getPositionByReference, bodyUndergoingAcceleration, std::placeholders::_1 ),
+                    [ bodyUndergoingAcceleration ]( Eigen::Vector3d& position ) {
+                        bodyUndergoingAcceleration->getPositionByReference( position );
+                    },
                     gravitationalParameterFunction,
                     sphericalHarmonicsGravityField->getReferenceRadius( ),
                     cosineCoefficientBlock,
                     sineCoefficientBlock,
-                    std::bind( &Body::getPositionByReference, bodyExertingAcceleration, std::placeholders::_1 ),
-                    std::bind( &Body::getCurrentRotationToGlobalFrame, bodyExertingAcceleration ),
+                    [ bodyExertingAcceleration ]( Eigen::Vector3d& position ) {
+                        bodyExertingAcceleration->getPositionByReference( position );
+                    },
+                    [ bodyExertingAcceleration ]( ) { return bodyExertingAcceleration->getCurrentRotationToGlobalFrame( ); },
                     useMutualAttraction );
         }
     }
@@ -547,18 +564,21 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
             // Create function returning summed gravitational parameter of the two bodies.
             if( useCentralBodyFixedFrame == false )
             {
-                gravitationalParameterFunction = std::bind( &SphericalHarmonicsGravityField::getGravitationalParameter,
-                                                            sphericalHarmonicsGravityFieldOfBodyExertingAcceleration );
+                gravitationalParameterFunction = [ sphericalHarmonicsGravityFieldOfBodyExertingAcceleration ]( ) {
+                    return sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getGravitationalParameter( );
+                };
             }
             else
             {
                 // Create function returning summed gravitational parameter of the two bodies.
                 std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration =
-                        std::bind( &gravitation::GravityFieldModel::getGravitationalParameter,
-                                   sphericalHarmonicsGravityFieldOfBodyExertingAcceleration );
+                        [ sphericalHarmonicsGravityFieldOfBodyExertingAcceleration ]( ) {
+                            return sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getGravitationalParameter( );
+                        };
                 std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
-                        std::bind( &gravitation::GravityFieldModel::getGravitationalParameter,
-                                   sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration );
+                        [ sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration ]( ) {
+                            return sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration->getGravitationalParameter( );
+                        };
                 gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                             gravitationalParameterOfBodyExertingAcceleration,
                                                             gravitationalParameterOfBodyUndergoingAcceleration );
@@ -589,8 +609,12 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
                 cosineCoefficientBlockOfBodyExertingAcceleration.setEnablePointMass( false );
             }
             accelerationModel = std::make_shared< MutualSphericalHarmonicsGravitationalAccelerationModel >(
-                    std::bind( &Body::getPositionByReference, bodyUndergoingAcceleration, std::placeholders::_1 ),
-                    std::bind( &Body::getPositionByReference, bodyExertingAcceleration, std::placeholders::_1 ),
+                    [ bodyUndergoingAcceleration ]( Eigen::Vector3d& position ) {
+                        bodyUndergoingAcceleration->getPositionByReference( position );
+                    },
+                    [ bodyExertingAcceleration ]( Eigen::Vector3d& position ) {
+                        bodyExertingAcceleration->getPositionByReference( position );
+                    },
                     gravitationalParameterFunction,
                     sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getReferenceRadius( ),
                     sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration->getReferenceRadius( ),
@@ -607,8 +631,8 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
                                                         sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration ),
                                              maximumDegreeOfUndergoingBody + 1,
                                              maximumOrderOfUndergoingBody + 1 ),
-                    std::bind( &Body::getCurrentRotationToGlobalFrame, bodyExertingAcceleration ),
-                    std::bind( &Body::getCurrentRotationToGlobalFrame, bodyUndergoingAcceleration ),
+                    [ bodyExertingAcceleration ]( ) { return bodyExertingAcceleration->getCurrentRotationToGlobalFrame( ); },
+                    [ bodyUndergoingAcceleration ]( ) { return bodyUndergoingAcceleration->getCurrentRotationToGlobalFrame( ); },
                     useCentralBodyFixedFrame );
         }
     }
@@ -658,15 +682,18 @@ std::shared_ptr< gravitation::PolyhedronGravitationalAccelerationModel > createP
         // Check if mutual acceleration is to be used.
         if( useCentralBodyFixedFrame == false || bodyUndergoingAcceleration->getGravityFieldModel( ) == nullptr )
         {
-            gravitationalParameterFunction = std::bind( &PolyhedronGravityField::getGravitationalParameter, polyhedronGravityField );
+            gravitationalParameterFunction = [ polyhedronGravityField ]( ) { return polyhedronGravityField->getGravitationalParameter( ); };
         }
         else
         {
             // Create function returning summed gravitational parameter of the two bodies.
-            std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration =
-                    std::bind( &gravitation::GravityFieldModel::getGravitationalParameter, polyhedronGravityField );
-            std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration = std::bind(
-                    &gravitation::GravityFieldModel::getGravitationalParameter, bodyUndergoingAcceleration->getGravityFieldModel( ) );
+            std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration = [ polyhedronGravityField ]( ) {
+                return polyhedronGravityField->getGravitationalParameter( );
+            };
+            std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
+                    [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                        return gravityField->getGravitationalParameter( );
+                    };
             gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                         gravitationalParameterOfBodyExertingAcceleration,
                                                         gravitationalParameterOfBodyUndergoingAcceleration );
@@ -686,7 +713,9 @@ std::shared_ptr< gravitation::PolyhedronGravitationalAccelerationModel > createP
 
         // Create acceleration object.
         accelerationModel = std::make_shared< PolyhedronGravitationalAccelerationModel >(
-                std::bind( &Body::getPositionByReference, bodyUndergoingAcceleration, std::placeholders::_1 ),
+                [ bodyUndergoingAcceleration ]( Eigen::Vector3d& position ) {
+                    bodyUndergoingAcceleration->getPositionByReference( position );
+                },
                 gravitationalParameterFunction,
                 volumeFunction,
                 verticesCoordinatesFunction,
@@ -694,8 +723,8 @@ std::shared_ptr< gravitation::PolyhedronGravitationalAccelerationModel > createP
                 verticesDefiningEachEdgeFunction,
                 facetDyadsFunction,
                 edgeDyadsFunction,
-                std::bind( &Body::getPositionByReference, bodyExertingAcceleration, std::placeholders::_1 ),
-                std::bind( &Body::getCurrentRotationToGlobalFrame, bodyExertingAcceleration ),
+                [ bodyExertingAcceleration ]( Eigen::Vector3d& position ) { bodyExertingAcceleration->getPositionByReference( position ); },
+                [ bodyExertingAcceleration ]( ) { return bodyExertingAcceleration->getCurrentRotationToGlobalFrame( ); },
                 useCentralBodyFixedFrame );
     }
     return accelerationModel;
@@ -744,15 +773,18 @@ std::shared_ptr< gravitation::RingGravitationalAccelerationModel > createRingGra
         // Check if mutual acceleration is to be used.
         if( useCentralBodyFixedFrame == false || bodyUndergoingAcceleration->getGravityFieldModel( ) == nullptr )
         {
-            gravitationalParameterFunction = std::bind( &RingGravityField::getGravitationalParameter, ringGravityField );
+            gravitationalParameterFunction = [ ringGravityField ]( ) { return ringGravityField->getGravitationalParameter( ); };
         }
         else
         {
             // Create function returning summed gravitational parameter of the two bodies.
-            std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration =
-                    std::bind( &gravitation::GravityFieldModel::getGravitationalParameter, ringGravityField );
-            std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration = std::bind(
-                    &gravitation::GravityFieldModel::getGravitationalParameter, bodyUndergoingAcceleration->getGravityFieldModel( ) );
+            std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration = [ ringGravityField ]( ) {
+                return ringGravityField->getGravitationalParameter( );
+            };
+            std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
+                    [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                        return gravityField->getGravitationalParameter( );
+                    };
             gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                         gravitationalParameterOfBodyExertingAcceleration,
                                                         gravitationalParameterOfBodyUndergoingAcceleration );
@@ -762,12 +794,14 @@ std::shared_ptr< gravitation::RingGravitationalAccelerationModel > createRingGra
 
         // Create acceleration object.
         accelerationModel = std::make_shared< RingGravitationalAccelerationModel >(
-                std::bind( &Body::getPositionByReference, bodyUndergoingAcceleration, std::placeholders::_1 ),
+                [ bodyUndergoingAcceleration ]( Eigen::Vector3d& position ) {
+                    bodyUndergoingAcceleration->getPositionByReference( position );
+                },
                 gravitationalParameterFunction,
                 ringRadiusFunction,
                 ringGravityField->getEllipticIntegralSFromDAndB( ),
-                std::bind( &Body::getPositionByReference, bodyExertingAcceleration, std::placeholders::_1 ),
-                std::bind( &Body::getCurrentRotationToGlobalFrame, bodyExertingAcceleration ),
+                [ bodyExertingAcceleration ]( Eigen::Vector3d& position ) { bodyExertingAcceleration->getPositionByReference( position ); },
+                [ bodyExertingAcceleration ]( ) { return bodyExertingAcceleration->getCurrentRotationToGlobalFrame( ); },
                 useCentralBodyFixedFrame );
     }
     return accelerationModel;
@@ -823,7 +857,7 @@ std::shared_ptr< system_models::RTGAccelerationModel > createRTGAccelerationMode
             rtgAccelerationSettings->bodyFixedForceVectorAtReferenceEpoch_,
             rtgAccelerationSettings->decayScaleFactor_,
             rtgAccelerationSettings->referenceEpoch_,
-            std::bind( &Body::getCurrentRotationToGlobalFrame, bodyUndergoingAcceleration ),
+            [ bodyUndergoingAcceleration ]( ) { return bodyUndergoingAcceleration->getCurrentRotationToGlobalFrame( ); },
             std::bind( &Body::getBodyMass, bodyUndergoingAcceleration ) );
 
     return accelerationModel;
@@ -1037,15 +1071,20 @@ std::shared_ptr< gravitation::FullTwoBodySphericalHarmonicAcceleration > createF
     std::function< double( ) > gravitationalParameterFunction;
     if( !useCentralBodyFixedFrame )
     {
-        gravitationalParameterFunction = std::bind( &SphericalHarmonicsGravityField::getGravitationalParameter,
-                                                    sphericalHarmonicsGravityFieldOfBodyExertingAcceleration );
+        gravitationalParameterFunction = [ sphericalHarmonicsGravityFieldOfBodyExertingAcceleration ]( ) {
+            return sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getGravitationalParameter( );
+        };
     }
     else
     {
-        std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration = std::bind(
-                &gravitation::GravityFieldModel::getGravitationalParameter, sphericalHarmonicsGravityFieldOfBodyExertingAcceleration );
-        std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration = std::bind(
-                &gravitation::GravityFieldModel::getGravitationalParameter, sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration );
+        std::function< double( ) > gravitationalParameterOfBodyExertingAcceleration =
+                [ sphericalHarmonicsGravityFieldOfBodyExertingAcceleration ]( ) {
+                    return sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getGravitationalParameter( );
+                };
+        std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
+                [ sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration ]( ) {
+                    return sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration->getGravitationalParameter( );
+                };
         gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                     gravitationalParameterOfBodyExertingAcceleration,
                                                     gravitationalParameterOfBodyUndergoingAcceleration );
@@ -1524,9 +1563,43 @@ std::shared_ptr< gravitation::GravitationalParameterRateAcceleration > createGra
     return std::make_shared< gravitation::GravitationalParameterRateAcceleration >(
             std::bind( &Body::getPosition, bodyUndergoingAcceleration ),
             std::bind( &Body::getPosition, bodyExertingAcceleration ),
-            std::bind( &gravitation::GravityFieldModel::getGravitationalParameter, bodyExertingAcceleration->getGravityFieldModel( ) ),
+            [ gravityField = bodyExertingAcceleration->getGravityFieldModel( ) ]( ) { return gravityField->getGravitationalParameter( ); },
             rateSettings->relativeGravitationalParameterRate_,
             rateSettings->referenceEpoch_ );
+}
+
+//! Function to create the Marsden acceleration model, based on the model of http://adsabs.harvard.edu/cgi-bin/bib_query?1973AJ.....78..211M.
+std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceleration(
+        const std::shared_ptr< Body > bodyUndergoingAcceleration,
+        const std::shared_ptr< Body > bodyExertingAcceleration,
+        const std::string& nameOfBodyUndergoingAcceleration,
+        const std::string& nameOfBodyExertingAcceleration,
+        const std::shared_ptr< AccelerationSettings > accelerationSettings )
+{
+    // Dynamic cast acceleration settings to required type and check consistency.
+    std::shared_ptr< simulation_setup::MarsdenAccelerationSettings > marsdenAccelerationSettings =
+            std::dynamic_pointer_cast< simulation_setup::MarsdenAccelerationSettings >( accelerationSettings );
+
+    if( marsdenAccelerationSettings == nullptr )
+    {
+        throw std::runtime_error( "Error, expected Marsden acceleration settings when making acceleration model on " +
+                                  nameOfBodyUndergoingAcceleration + " due to " + nameOfBodyExertingAcceleration );
+    }
+
+    // function to define the relative state between the body and the Sun
+    std::function< Eigen::Vector6d( ) > relativeStateToSunFunction = [ bodyUndergoingAcceleration,
+                                                                       bodyExertingAcceleration ]( ) -> Eigen::Vector6d {
+        return bodyUndergoingAcceleration->getState( ) - bodyExertingAcceleration->getState( );
+    };
+    return std::make_shared< basic_astrodynamics::MarsdenAcceleration >(
+            Eigen::Vector3d( marsdenAccelerationSettings->A1_, marsdenAccelerationSettings->A2_, marsdenAccelerationSettings->A3_ ),
+            relativeStateToSunFunction,
+            marsdenAccelerationSettings->normalizationConstant_,
+            marsdenAccelerationSettings->scaleDistance_,
+            marsdenAccelerationSettings->exponentM_,
+            marsdenAccelerationSettings->exponentN_,
+            marsdenAccelerationSettings->exponentK_,
+            marsdenAccelerationSettings->timeOffset_ );
 }
 
 std::shared_ptr< basic_astrodynamics::CustomAccelerationModel > createCustomAccelerationModel(
@@ -1582,8 +1655,9 @@ std::shared_ptr< relativity::RelativisticAccelerationCorrection > createRelativi
         }
         else
         {
-            centralBodyGravitationalParameterFunction =
-                    std::bind( &GravityFieldModel::getGravitationalParameter, bodyExertingAcceleration->getGravityFieldModel( ) );
+            centralBodyGravitationalParameterFunction = [ gravityField = bodyExertingAcceleration->getGravityFieldModel( ) ]( ) {
+                return gravityField->getGravitationalParameter( );
+            };
         }
 
         std::shared_ptr< PPNParameterSet > ppnParameterSet = bodies.getSpaceTimeProperties( )->getPpnParameterSet( );
@@ -1767,13 +1841,13 @@ std::shared_ptr< EmpiricalAcceleration > createEmpiricalAcceleration( const std:
         else
         {
             // Create acceleration model.
-            accelerationModel =
-                    std::make_shared< EmpiricalAcceleration >( empiricalSettings->constantAcceleration_,
-                                                               empiricalSettings->sineAcceleration_,
-                                                               empiricalSettings->cosineAcceleration_,
-                                                               std::bind( &Body::getState, bodyUndergoingAcceleration ),
-                                                               std::bind( &GravityFieldModel::getGravitationalParameter, gravityField ),
-                                                               std::bind( &Body::getState, bodyExertingAcceleration ) );
+            accelerationModel = std::make_shared< EmpiricalAcceleration >(
+                    empiricalSettings->constantAcceleration_,
+                    empiricalSettings->sineAcceleration_,
+                    empiricalSettings->cosineAcceleration_,
+                    std::bind( &Body::getState, bodyUndergoingAcceleration ),
+                    [ gravityField ]( ) { return gravityField->getGravitationalParameter( ); },
+                    std::bind( &Body::getState, bodyExertingAcceleration ) );
         }
     }
 
@@ -1882,8 +1956,9 @@ std::shared_ptr< gravitation::DirectTidalDissipationAcceleration > createDirectT
         }
         else
         {
-            gravitationalParameterFunctionOfBodyUndergoingTide =
-                    std::bind( &GravityFieldModel::getGravitationalParameter, bodyUndergoingAcceleration->getGravityFieldModel( ) );
+            gravitationalParameterFunctionOfBodyUndergoingTide = [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                return gravityField->getGravitationalParameter( );
+            };
         }
     }
     else
@@ -1895,8 +1970,9 @@ std::shared_ptr< gravitation::DirectTidalDissipationAcceleration > createDirectT
         }
         else
         {
-            gravitationalParameterFunctionOfBodyExertingTide =
-                    std::bind( &GravityFieldModel::getGravitationalParameter, bodyExertingAcceleration->getGravityFieldModel( ) );
+            gravitationalParameterFunctionOfBodyExertingTide = [ gravityField = bodyExertingAcceleration->getGravityFieldModel( ) ]( ) {
+                return gravityField->getGravitationalParameter( );
+            };
         }
 
         if( bodyUndergoingAcceleration->getGravityFieldModel( ) == nullptr )
@@ -1906,8 +1982,9 @@ std::shared_ptr< gravitation::DirectTidalDissipationAcceleration > createDirectT
         }
         else
         {
-            gravitationalParameterFunctionOfBodyUndergoingTide =
-                    std::bind( &GravityFieldModel::getGravitationalParameter, bodyUndergoingAcceleration->getGravityFieldModel( ) );
+            gravitationalParameterFunctionOfBodyUndergoingTide = [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                return gravityField->getGravitationalParameter( );
+            };
         }
     }
 
@@ -2173,6 +2250,13 @@ std::shared_ptr< AccelerationModel< Eigen::Vector3d > > createAccelerationModel(
                                                                     nameOfBodyUndergoingAcceleration,
                                                                     nameOfBodyExertingAcceleration,
                                                                     accelerationSettings );
+            break;
+        case marsden_acceleration:
+            accelerationModelPointer = createMarsdenAcceleration( bodyUndergoingAcceleration,
+                                                                  bodyExertingAcceleration,
+                                                                  nameOfBodyUndergoingAcceleration,
+                                                                  nameOfBodyExertingAcceleration,
+                                                                  accelerationSettings );
             break;
         case rtg_acceleration:
             accelerationModelPointer = createRTGAccelerationModel( bodyUndergoingAcceleration,
