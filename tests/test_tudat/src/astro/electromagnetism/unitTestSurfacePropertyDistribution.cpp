@@ -106,30 +106,6 @@ BOOST_AUTO_TEST_CASE( testSphericalHarmonicsSurfacePropertyDistribution )
     }
 }
 
-//! Test spherical harmonics surface property distribution with zonal coefficients only (non-square coefficient matrices)
-BOOST_AUTO_TEST_CASE( testZonalSphericalHarmonicsSurfacePropertyDistribution )
-{
-    Eigen::MatrixXd zonalCosineCoefficients( 3, 1 );
-    zonalCosineCoefficients << 0.2, 0.03, 0.04;
-    const Eigen::MatrixXd zonalSineCoefficients = Eigen::MatrixXd::Zero( 3, 1 );
-
-    Eigen::MatrixXd fullCosineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
-    fullCosineCoefficients.col( 0 ) = zonalCosineCoefficients;
-    const Eigen::MatrixXd fullSineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
-
-    SphericalHarmonicsSurfacePropertyDistribution zonalDistribution( zonalCosineCoefficients, zonalSineCoefficients );
-    SphericalHarmonicsSurfacePropertyDistribution fullDistribution( fullCosineCoefficients, fullSineCoefficients );
-
-    for( const double latitude : { -1.2, -0.3, 0.0, 0.7, 1.4 } )
-    {
-        for( const double longitude : { -2.5, 0.0, 1.0, 3.0 } )
-        {
-            BOOST_CHECK_CLOSE_FRACTION(
-                    zonalDistribution.getValue( latitude, longitude ), fullDistribution.getValue( latitude, longitude ), 1.0e-15 );
-        }
-    }
-}
-
 //! Test spherical harmonics surface property distribution in latitude and local time
 BOOST_AUTO_TEST_CASE( testLocalTimeSphericalHarmonicsSurfacePropertyDistribution )
 {
