@@ -434,7 +434,7 @@ std::vector< Eigen::Vector2d > TidalLoveNumberPartialInterface::calculateCoeffic
                             std::complex< double >( 1.0, 0.0 ),
                             massRatio_,
                             basic_mathematics::raiseToIntegerPower( radiusRatio_, degree + 1 ),
-                            basic_mathematics::computeLegendrePolynomialExplicit( degree, orders.at( m ), sineOfLatitude_ ),
+                            basic_mathematics::computeLegendrePolynomial( degree, orders.at( m ), sineOfLatitude_ ),
                             static_cast< double >( orders.at( m ) ) * iLongitude_,
                             degree,
                             orders.at( m ),
