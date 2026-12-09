@@ -60,7 +60,7 @@ Eigen::Vector3d ConstantInteractionModel::computeAerodynamicCoefficients( )
         {
             continue;
         }
-        actualCrossSectionArea += allPanels_[ i ]->getPanelArea( ) * illuminatedPanelFractions_[ i ];
+        actualCrossSectionArea += allPanels_[ i ]->getPanelArea( ) * cosineDelta * illuminatedPanelFractions_[ i ];
     }
     referenceArea_ = actualCrossSectionArea;
     return constantAerodynamicCoefficients_;
