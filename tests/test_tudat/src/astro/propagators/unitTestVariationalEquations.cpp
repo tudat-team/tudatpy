@@ -1088,18 +1088,6 @@ std::pair< Eigen::MatrixXd, Eigen::VectorXd > propagateRotationWithGravityDerive
     const double finalTime = 3600.0;
     const double testTime = 3000.0;
 
-    SystemOfBodies bodies = SystemOfBodies( "SSB", "ECLIPJ2000" );
-    bodies.createEmptyBody( "Body" );
-    bodies.at( "Body" )->setEphemeris(
-            std::make_shared< ephemerides::ConstantEphemeris >( [ = ]( ) { return Eigen::Vector6d::Zero( ); }, "SSB", "ECLIPJ2000" ) );
-    std::map< double, Eigen::Matrix< double, 7, 1 > > dummyRotationMap;
-    dummyRotationMap[ -1.0E100 ] = initialRotationalState;
-    dummyRotationMap[ 1.0E100 ] = initialRotationalState;
-    bodies.at( "Body" )->setRotationalEphemeris( std::make_shared< TabulatedRotationalEphemeris< double, double > >(
-            std::make_shared< interpolators::LinearInterpolator< double, Eigen::Matrix< double, 7, 1 > > >( dummyRotationMap ),
-            "ECLIPJ2000",
-            "Body_Fixed" ) );
-
     // Create gravity field with (optionally) linearly varying degree two coefficients
     Eigen::MatrixXd nominalCosineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
     Eigen::MatrixXd nominalSineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
@@ -1114,22 +1102,26 @@ std::pair< Eigen::MatrixXd, Eigen::VectorXd > propagateRotationWithGravityDerive
         cosineCoefficientRates << 1.0E-6, -2.0E-6, 1.5E-6;
         sineCoefficientRates << 0.0, 1.0E-6, -2.0E-6;
     }
-    std::shared_ptr< gravitation::GravityFieldVariationsSet > variationSet = std::make_shared< gravitation::GravityFieldVariationsSet >(
-            std::vector< std::shared_ptr< gravitation::GravityFieldVariations > >(
-                    { std::make_shared< gravitation::PolynomialGravityFieldVariations >(
-                            std::map< int, Eigen::MatrixXd >( { { 1, cosineCoefficientRates } } ),
-                            std::map< int, Eigen::MatrixXd >( { { 1, sineCoefficientRates } } ),
-                            0.0,
-                            2,
-                            0 ) } ),
-            std::vector< gravitation::BodyDeformationTypes >( { gravitation::polynomial_variation } ),
-            std::vector< std::string >( { "" } ) );
-    std::shared_ptr< gravitation::TimeDependentSphericalHarmonicsGravityField > gravityField =
-            std::make_shared< gravitation::TimeDependentSphericalHarmonicsGravityField >(
-                    1.0E6, 1.0E4, nominalCosineCoefficients, nominalSineCoefficients, variationSet, "Body_Fixed" );
-    bodies.at( "Body" )->setGravityFieldModel( gravityField );
-    bodies.at( "Body" )->setMassProperties( std::make_shared< FromGravityFieldRigidBodyProperties >( gravityField, 0.4 ) );
-    bodies.at( "Body" )->setGravityFieldVariationSet( variationSet );
+
+    // Create body with placeholder rotation model, and rigid body properties derived from the gravity field
+    std::map< double, Eigen::Vector7d > dummyRotationMap;
+    dummyRotationMap[ -1.0E100 ] = initialRotationalState;
+    dummyRotationMap[ 1.0E100 ] = initialRotationalState;
+    BodyListSettings bodySettings( "SSB", "ECLIPJ2000" );
+    bodySettings.addSettings( "Body" );
+    bodySettings.at( "Body" )->ephemerisSettings = constantEphemerisSettings( Eigen::Vector6d::Zero( ), "SSB", "ECLIPJ2000" );
+    bodySettings.at( "Body" )->rotationModelSettings =
+            tabulatedRotationSettings( dummyRotationMap, "ECLIPJ2000", "Body_Fixed", interpolators::linearInterpolation( ) );
+    bodySettings.at( "Body" )->gravityFieldSettings = std::make_shared< SphericalHarmonicsGravityFieldSettings >(
+            1.0E6, 1.0E4, nominalCosineCoefficients, nominalSineCoefficients, "Body_Fixed" );
+    bodySettings.at( "Body" )->gravityFieldVariationSettings.push_back(
+            polynomialGravityFieldVariationsSettings( std::map< int, Eigen::MatrixXd >( { { 1, cosineCoefficientRates } } ),
+                                                      std::map< int, Eigen::MatrixXd >( { { 1, sineCoefficientRates } } ),
+                                                      0.0,
+                                                      2,
+                                                      0 ) );
+    bodySettings.at( "Body" )->rigidBodyPropertiesSettings = fromGravityFieldRigidBodyPropertiesSettings( 0.4 );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
 
     // Create torque models (inertial torque only), and propagation settings
     SelectedTorqueMap torqueMap;

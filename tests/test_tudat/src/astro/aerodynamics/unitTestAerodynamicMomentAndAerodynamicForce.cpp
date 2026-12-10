@@ -939,13 +939,11 @@ BOOST_AUTO_TEST_CASE( testCombinedAerodynamicForceAndMoment )
             }
             else
             {
-                // I(m) = 5000 * identity - (m - 5000) * ones, hence dI/dt = -dm/dt * ones.
+                // I(m) = 5000 * identity - (m - 5000) * ones, hence dI/dt = -dm/dt * ones, with constant dm/dt
+                // (customMassDerivativeFunction).
                 auto rigidBodyProperties = std::make_shared< MassDependentMassDistributionSettings >(
-                        initialVehicleMass,
-                        &massDependentCenterOfMass,
-                        &massDependentInertiaTensor,
-                        []( const double time ) -> Eigen::Matrix3d {
-                            return -customMassDerivativeFunction( time ) * Eigen::Matrix3d::Ones( );
+                        initialVehicleMass, &massDependentCenterOfMass, &massDependentInertiaTensor, []( const double ) -> Eigen::Matrix3d {
+                            return -customMassDerivativeFunction( 0.0 ) * Eigen::Matrix3d::Ones( );
                         } );
 
                 addRigidBodyProperties( bodies, "Apollo", rigidBodyProperties );

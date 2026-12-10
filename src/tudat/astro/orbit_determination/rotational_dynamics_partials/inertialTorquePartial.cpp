@@ -150,7 +150,7 @@ void InertialTorquePartial::wrtGravitationalParameter( Eigen::MatrixXd& gravitat
     if( inertiaTensorDerivativeFunction_ != nullptr )
     {
         gravitationalParameterPartial.block( 0, 0, 3, 1 ) -=
-                inertiaTensorDerivativeFunction_( ) * currentAngularVelocityVector_ / currentGravitationalParameter_;
+                currentInertiaTensorDerivative_ * currentAngularVelocityVector_ / currentGravitationalParameter_;
     }
 }
 

@@ -312,21 +312,24 @@ BOOST_AUTO_TEST_CASE( testPrescribedGravityVariationUpdatesInertiaAndDerivative 
     Eigen::MatrixXd sineRate = Eigen::MatrixXd::Zero( 1, 3 );
     cosineRate << 2.0e-8, -3.0e-8, 5.0e-8;
     sineRate << 0.0, 7.0e-8, -11.0e-8;
-    const std::shared_ptr< PolynomialGravityFieldVariations > prescribedVariation = std::make_shared< PolynomialGravityFieldVariations >(
-            std::map< int, Eigen::MatrixXd >( { { 1, cosineRate } } ), std::map< int, Eigen::MatrixXd >( { { 1, sineRate } } ), 0.0, 2, 0 );
-    const std::shared_ptr< GravityFieldVariationsSet > variationSet = std::make_shared< GravityFieldVariationsSet >(
-            std::vector< std::shared_ptr< GravityFieldVariations > >( { prescribedVariation } ),
-            std::vector< BodyDeformationTypes >( { polynomial_variation } ),
-            std::vector< std::string >( { "" } ) );
+    // Create body with gravity-derived rigid body properties, with linearly varying degree two coefficients
+    BodyListSettings bodySettings;
+    bodySettings.addSettings( "TestBody" );
+    bodySettings.at( "TestBody" )->gravityFieldSettings =
+            std::make_shared< SphericalHarmonicsGravityFieldSettings >( 4.0e5, 2.0e3, nominalCosine, nominalSine, "BodyFixed" );
+    bodySettings.at( "TestBody" )->rigidBodyPropertiesSettings = fromGravityFieldRigidBodyPropertiesSettings( 0.4 );
+    bodySettings.at( "TestBody" )
+            ->gravityFieldVariationSettings.push_back(
+                    polynomialGravityFieldVariationsSettings( std::map< int, Eigen::MatrixXd >( { { 1, cosineRate } } ),
+                                                              std::map< int, Eigen::MatrixXd >( { { 1, sineRate } } ),
+                                                              0.0,
+                                                              2,
+                                                              0 ) );
+    const SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+    const std::shared_ptr< Body > body = bodies.at( "TestBody" );
     const std::shared_ptr< TimeDependentSphericalHarmonicsGravityField > gravityField =
-            std::make_shared< TimeDependentSphericalHarmonicsGravityField >(
-                    4.0e5, 2.0e3, nominalCosine, nominalSine, variationSet, "BodyFixed" );
-
-    const std::shared_ptr< Body > body = std::make_shared< Body >( );
-    body->setBodyName( "TestBody" );
-    body->setGravityFieldModel( gravityField );
-    body->setMassProperties( std::make_shared< FromGravityFieldRigidBodyProperties >( gravityField, 0.4 ) );
-    body->setGravityFieldVariationSet( variationSet );
+            std::dynamic_pointer_cast< TimeDependentSphericalHarmonicsGravityField >( body->getGravityFieldModel( ) );
+    BOOST_REQUIRE( gravityField != nullptr );
     body->setIsBodyInPropagation( true );
 
     BOOST_CHECK( body->getMassProperties( )->isInertiaTensorDerivativeAvailable( ) );

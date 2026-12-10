@@ -155,7 +155,7 @@ public:
      * \param currentMass Initial mass of the body
      * \param centerOfMassFunction Function returning the center of mass as a function of mass (none if empty)
      * \param inertiaTensorFunction Function returning the inertia tensor as a function of mass (none if empty)
-     * \param inertiaTensorDerivativeFunction Function returning the time derivative of the inertia tensor as a function of time,
+     * \param inertiaTensorDerivativeFunction Function returning the time derivative of the inertia tensor as a function of mass,
      * including the contribution of the mass rate (none if empty; may only be defined if inertiaTensorFunction is defined)
      */
     MassDependentRigidBodyProperties( const double currentMass,
@@ -176,7 +176,7 @@ protected:
 
     std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction_;
 
-    //! Function returning the time derivative of the inertia tensor as a function of time
+    //! Function returning the time derivative of the inertia tensor as a function of mass
     std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction_;
 };
 

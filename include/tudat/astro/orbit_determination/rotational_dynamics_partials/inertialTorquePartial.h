@@ -150,7 +150,8 @@ public:
             // Add contribution of inertia tensor derivative (-dI/dt * omega) to torque
             if( inertiaTensorDerivativeFunction_ != nullptr )
             {
-                currentPartialDerivativeWrtAngularVelocity_ -= inertiaTensorDerivativeFunction_( );
+                currentInertiaTensorDerivative_ = inertiaTensorDerivativeFunction_( );
+                currentPartialDerivativeWrtAngularVelocity_ -= currentInertiaTensorDerivative_;
             }
         }
     }
@@ -222,6 +223,9 @@ protected:
 
     //! Current inverse inertia tensor
     Eigen::Matrix3d currentInverseInertiaTensor_;
+
+    //! Current time derivative of inertia tensor (only set if included in torque)
+    Eigen::Matrix3d currentInertiaTensorDerivative_;
 
     //! Current partial derivative w.r.t. angular velocity vector
     Eigen::Matrix3d currentPartialDerivativeWrtAngularVelocity_;

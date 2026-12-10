@@ -237,9 +237,9 @@ void expose_rigid_body_setup( py::module& m )
  inertia_tensor_function : callable[[float], numpy.ndarray[numpy.float64[3, 3]]] = None
      Function returning the inertia tensor as a function of mass (to be used during the propagation)
  inertia_tensor_derivative_function : callable[[float], numpy.ndarray[numpy.float64[3, 3]]] = None
-     Function returning the time derivative of the inertia tensor as a function of time in seconds since J2000 TDB (including the
-     effect of the mass rate). If defined, the term :math:`-\dot{\mathbf{I}}\boldsymbol{\omega}` is included in the inertial torque.
-     Requires an inertia tensor function.
+     Function returning the time derivative of the inertia tensor as a function of mass in kg (including the effect of the mass
+     rate). If defined, the term :math:`-\dot{\mathbf{I}}\boldsymbol{\omega}` is included in the inertial torque. Requires an
+     inertia tensor function.
  Returns
  -------
  RigidBodyPropertiesSettings

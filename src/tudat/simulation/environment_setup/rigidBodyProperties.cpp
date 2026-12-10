@@ -284,11 +284,9 @@ MassDependentRigidBodyProperties::MassDependentRigidBodyProperties(
                 "Error when creating mass-dependent rigid body properties: inertia tensor derivative function is "
                 "defined, but inertia tensor function is not." );
     }
+    isDerivativeInertiaTensorAvailable_ = ( inertiaTensorDerivativeFunction_ != nullptr );
     setCurrentMass( currentMass );
     updateMassDistribution( TUDAT_NAN );
-
-    // Set after initial update, since the derivative function requires a time
-    isDerivativeInertiaTensorAvailable_ = ( inertiaTensorDerivativeFunction_ != nullptr );
 }
 
 MassDependentRigidBodyProperties::~MassDependentRigidBodyProperties( ) {}
@@ -311,7 +309,7 @@ void MassDependentRigidBodyProperties::updateMassDistribution( const double curr
 
     if( isDerivativeInertiaTensorAvailable_ && ( !isDerivativeInertiaTensorComputed_ || !isBodyInPropagation_ ) )
     {
-        currentDerivativeInertiaTensor_ = inertiaTensorDerivativeFunction_( currentTime );
+        currentDerivativeInertiaTensor_ = inertiaTensorDerivativeFunction_( currentMass_ );
         isDerivativeInertiaTensorComputed_ = true;
     }
 }

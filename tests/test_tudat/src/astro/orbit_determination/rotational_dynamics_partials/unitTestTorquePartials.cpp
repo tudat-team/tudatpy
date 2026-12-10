@@ -685,9 +685,14 @@ BOOST_AUTO_TEST_CASE( testInertialTorquePartialsWithInertiaTensorDerivative )
     Eigen::Matrix3d inertiaTensorDerivative;
     inertiaTensorDerivative << -2.0E1, 3.0, 1.0, 3.0, -1.0E1, -4.0, 1.0, -4.0, -3.0E1;
 
-    std::shared_ptr< MassDependentRigidBodyProperties > rigidBodyProperties = std::make_shared< MassDependentRigidBodyProperties >(
-            1.0E3, nullptr, [ = ]( const double ) { return inertiaTensor; }, [ = ]( const double ) { return inertiaTensorDerivative; } );
-    vehicle->setMassProperties( rigidBodyProperties );
+    addRigidBodyProperties( bodies,
+                            "Vehicle",
+                            massDependentMassDistributionSettings(
+                                    1.0E3,
+                                    nullptr,
+                                    [ = ]( const double ) { return inertiaTensor; },
+                                    [ = ]( const double ) { return inertiaTensorDerivative; } ) );
+    std::shared_ptr< RigidBodyProperties > rigidBodyProperties = vehicle->getMassProperties( );
 
     // Set rotational state of body
     Eigen::Vector7d rotationalState = Eigen::Vector7d::Zero( );
