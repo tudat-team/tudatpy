@@ -231,6 +231,36 @@ TimeType convertTDBtoTT( const TimeType tdbTime, const Eigen::Vector3d& stationC
     return tdbTime - static_cast< TimeType >( sofa_interface::getTDBminusTT( tdbTime, stationCartesianPosition ) );
 }
 
+//! Function to perform approximate conversion of TDB to UTC
+/*!
+ *  Function to perform approximate conversion of TDB to UTC using the approximate conversion of TDB to TT and the conversion of TT to UTC.
+ *  This uses the first-order term in Kaplan (2005), eq 2.6, to convert TDB to TT, and then uses the conversion of TT to UTC.
+ *   The conversion is faster compared to the full series expansion of TDB-TT, at a maximum error of ~55 microseconds between 1972 and
+ * 2028.
+ *  \param tdbSecondsSinceJ2000 TDB in seconds since J2000
+ *  \return UTC in seconds since J2000
+ */
+template< typename TimeType >
+TimeType approximateConvertTdbToUtc( const TimeType tdbSecondsSinceJ2000 )
+{
+    const TimeType ttSecondsSinceJ2000 = basic_astrodynamics::approximateConvertTDBtoTT( tdbSecondsSinceJ2000 );
+    return convertTTtoUTC( ttSecondsSinceJ2000 );
+}
+
+//! Function to perform approximate conversion of UTC to TDB
+/*!
+ *  Function to perform approximate conversion of UTC to TDB using the approximate conversion of TDB to TT and the conversion of TT to UTC.
+ *  This first converts UTC to TT, and then uses the first-order term in Kaplan (2005), eq 2.6, to convert TT to TDB. The conversion is
+ * faster compared to the full series expansion of TDB-TT, at a maximum error of ~55 microseconds between 1972 and 2028.
+ *  \param utcSecondsSinceJ2000 UTC in seconds since J2000
+ *  \return TDB in seconds since J2000
+ */
+template< typename TimeType >
+TimeType approximateConvertUtcToTdb( const TimeType utcSecondsSinceJ2000 )
+{
+    const TimeType ttSecondsSinceJ2000 = convertUTCtoTT< TimeType >( utcSecondsSinceJ2000 );
+    return ttSecondsSinceJ2000 + basic_astrodynamics::computeApproximateTdbMinusTT( ttSecondsSinceJ2000 );
+}
 }  // namespace sofa_interface
 
 }  // namespace tudat
