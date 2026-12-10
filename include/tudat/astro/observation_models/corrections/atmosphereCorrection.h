@@ -1192,9 +1192,9 @@ class GlobalIonosphereModelVtecCalculator : public VtecCalculator
 public:
     GlobalIonosphereModelVtecCalculator(
             const std::shared_ptr< tudat::environment::IonosphereModel >& ionosphereModel,
-            const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter >& timeScaleConverter = nullptr,
-            const double referenceHeight = 400.0e3 ):
-        VtecCalculator( referenceHeight ), ionosphereModel_( ionosphereModel ), timeScaleConverter_( timeScaleConverter )
+            const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter >& timeScaleConverter = nullptr ):
+        VtecCalculator( ionosphereModel->getReferenceIonosphereHeight( ) ), ionosphereModel_( ionosphereModel ),
+        timeScaleConverter_( timeScaleConverter )
     {}
 
     double calculateVtec( const double time, const Eigen::Vector3d subIonosphericPointGeodeticPosition ) override

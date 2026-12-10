@@ -57,6 +57,7 @@ public:
     double hgtMax = 450.0;
     double dHgt = 0.0;
     double referenceIonosphereHeight_ = 450.0e3;
+    double baseRadius_ = 6371.0e3;
 
     int exponent = -1;
 
@@ -108,6 +109,7 @@ public:
         std::cout << "  LON grid: [" << lonMin << ", " << lonMax << "], dLon = " << dLon << " (" << longitudes.size( ) << " points)\n";
         std::cout << "  HGT: " << hgtMin << " to " << hgtMax << " km, step = " << dHgt << "\n";
         std::cout << "  Reference ionosphere height: " << referenceIonosphereHeight_ << " m\n";
+        std::cout << "  Base radius: " << baseRadius_ << " m\n";
 
         std::cout << "  Sampling: " << samplingInterval << ", Content: " << contentType << ", Solution: " << solutionType << "\n";
         std::cout << "  # Epochs parsed: " << epochs.size( ) << "\n";

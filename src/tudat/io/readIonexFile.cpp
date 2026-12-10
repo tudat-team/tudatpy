@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <cmath>
 #include <boost/algorithm/string.hpp>
-#include <set>
 
 namespace tudat
 {
@@ -154,6 +153,12 @@ void readIonexFile( const std::string& filePath, IonexTecMap& data, const bool l
             ss >> data.hgtMin >> data.hgtMax >> data.dHgt;
             data.referenceIonosphereHeight_ = data.hgtMin * 1.0e3;  // convert km to m
         }
+        else if( line.find( "BASE RADIUS" ) != std::string::npos )
+        {
+            std::stringstream ss( line );
+            ss >> data.baseRadius_;
+            data.baseRadius_ *= 1.0e3;  // convert km to m
+        }
         else if( line.find( "EXPONENT" ) != std::string::npos )
         {
             std::stringstream ss( line );
@@ -237,23 +242,17 @@ void readIonexFile( const std::string& filePath, IonexTecMap& data, const bool l
 
 void readIonexFiles( const std::vector< std::string >& filePaths, IonexTecMap& data, const bool loadRmsMaps )
 {
-    for( const auto& path : filePaths )
+    for( std::size_t i = 0; i < filePaths.size( ); ++i )
     {
-        readIonexFile( path, data, loadRmsMaps );
-    }
+        const double previousHeight = data.referenceIonosphereHeight_;
+        const double previousRadius = data.baseRadius_;
+        readIonexFile( filePaths.at( i ), data, loadRmsMaps );
 
-    std::set< double > uniqueHeights;
-    for( const auto& it : data.tecMaps )
-    {
-        uniqueHeights.insert( data.referenceIonosphereHeight_ );
-    }
-
-    if( uniqueHeights.size( ) > 1 )
-    {
-        std::cerr << "Warning: IONEX files use multiple reference heights for the ionospheric shell:\n";
-        for( const auto& h : uniqueHeights )
+        if( i > 0 && ( data.referenceIonosphereHeight_ != previousHeight || data.baseRadius_ != previousRadius ) )
         {
-            std::cerr << "    - " << h << " m\n";
+            std::cerr << "Warning: IONEX file " << filePaths.at( i )
+                      << " has a different reference ionosphere height and/or base radius than the previous file; the values of the "
+                         "last file are used for all maps.\n";
         }
     }
 

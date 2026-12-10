@@ -470,28 +470,15 @@ class IonexIonosphericCorrectionSettings : public LightTimeCorrectionSettings
 {
 public:
     //! Constructor
-    IonexIonosphericCorrectionSettings( const std::string& bodyWithIonosphere,
-                                        const double ionosphereHeight,
-                                        const double firstOrderDelayCoefficient = 40.3 ):
+    IonexIonosphericCorrectionSettings( const std::string& bodyWithIonosphere, const double firstOrderDelayCoefficient = 40.3 ):
         LightTimeCorrectionSettings( ionex_vtec_ionospheric ), bodyWithIonosphere_( bodyWithIonosphere ),
-        ionosphereHeight_( ionosphereHeight ), firstOrderDelayCoefficient_( firstOrderDelayCoefficient )
-    {
-        if( ionosphereHeight <= 0.0 )
-        {
-            throw std::runtime_error( "IonexIonosphericCorrectionSettings: ionosphereHeight must be positive." );
-        }
-    }
+        firstOrderDelayCoefficient_( firstOrderDelayCoefficient )
+    {}
 
     //! Body for which this ionospheric model applies
     std::string getBodyWithIonosphere( ) const
     {
         return bodyWithIonosphere_;
-    }
-
-    //! Height of ionospheric shell (from model)
-    double getIonosphereHeight( ) const
-    {
-        return ionosphereHeight_;
     }
 
     //! First-order delay coefficient (default = 40.3)
@@ -502,7 +489,6 @@ public:
 
 private:
     const std::string bodyWithIonosphere_;
-    const double ionosphereHeight_;
     const double firstOrderDelayCoefficient_;
 };
 
@@ -695,10 +681,9 @@ inline std::shared_ptr< LightTimeCorrectionSettings > jakowskiIonosphericCorrect
 }
 
 inline std::shared_ptr< LightTimeCorrectionSettings > ionexIonosphericCorrectionSettings( const std::string& bodyWithIonosphere,
-                                                                                          const double ionosphereHeight,
                                                                                           const double firstOrderDelayCoefficient = 40.3 )
 {
-    return std::make_shared< IonexIonosphericCorrectionSettings >( bodyWithIonosphere, ionosphereHeight, firstOrderDelayCoefficient );
+    return std::make_shared< IonexIonosphericCorrectionSettings >( bodyWithIonosphere, firstOrderDelayCoefficient );
 }
 
 inline std::shared_ptr< LightTimeCorrectionSettings > nequick2IonosphericCorrectionSettings(
