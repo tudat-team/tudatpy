@@ -111,10 +111,10 @@ void expose_time_representation( py::module& m )
     long double representations have resolution of about 10^-8 and 10^-11 s respectively, which is
     insufficient for various applications.
 
-    This class uses an integer to represent the number of hours since an epoch, and a long double to
-    represent the number of seconds into the present hour. This provides a resolution of < 1 femtosecond,
-    over a range of 2147483647 hours (about 300,000 years), which is more than sufficient for practical
-    applications.
+    This class uses an integer to represent the number of full 900 s periods since an epoch, and a long
+    double to represent the number of seconds into the present period. This provides a resolution of
+    < 1 femtosecond (where long double has extended precision), over a range of 2147483647 periods (about
+    60,000 years), which is more than sufficient for practical applications.
 
     The Time class supports standard arithmetic operations (addition, multiplication, etc.) with Time objects and floats, comparison operations, and
     automatic conversion to/from floating-point types.
@@ -162,14 +162,14 @@ void expose_time_representation( py::module& m )
                   py::arg( "seconds_into_full_period" ),
                   R"doc(
 
-     Create a Time object from full periods (hours) and seconds into the current period.
+     Create a Time object from full periods (of 900 s) and seconds into the current period.
 
      Parameters
      ----------
      full_periods : int
-         Number of full hours since epoch
+         Number of full 900 s periods since epoch
      seconds_into_full_period : float
-         Number of seconds into current hour. Need not be in range [0, 3600];
+         Number of seconds into current period. Need not be in range [0, 900];
          the time representation is normalized automatically.
 
      Returns
@@ -182,14 +182,24 @@ void expose_time_representation( py::module& m )
      .. code-block:: python
 
         from tudatpy.astro.time_representation import Time
-        t = Time(2, 1800.0)  # 2.5 hours after epoch
+        t = Time(2, 450.0)  # 2.5 periods (37.5 minutes) after epoch
      )doc" ) TUDATPY_DEF_BINARY_IO( tudat::Time )
-            .def( py::pickle( []( const Time& p ) { return py::make_tuple( p.getFullPeriods( ), p.getSecondsIntoFullPeriod( ) ); },
-                              []( py::tuple t ) {
-                                  if( t.size( ) != 2 ) throw std::runtime_error( "Invalid state!" );
-                                  return Time( t[ 0 ].cast< int >( ), t[ 1 ].cast< long double >( ) );
-                              } ),
-                  R"doc(Serialize or restore a Time object using its full periods and seconds into the current period.)doc" )
+            .def( py::pickle(
+                          []( const Time& p ) {
+                              return py::make_tuple(
+                                      p.getFullPeriods( ), p.getSecondsIntoFullPeriod( ), tudat::TIME_NORMALIZATION_INTEGER_TERM );
+                          },
+                          []( py::tuple t ) {
+                              if( t.size( ) != 3 || t[ 2 ].cast< int >( ) != tudat::TIME_NORMALIZATION_INTEGER_TERM )
+                              {
+                                  throw std::runtime_error(
+                                          "Error when unpickling Time object; it was pickled with a different time "
+                                          "normalization period than the " +
+                                          std::to_string( tudat::TIME_NORMALIZATION_INTEGER_TERM ) + " s of this build" );
+                              }
+                              return Time( t[ 0 ].cast< int >( ), t[ 1 ].cast< long double >( ) );
+                          } ),
+                  R"doc(Serialize or restore a Time object using its full periods, seconds into the current period and normalization period.)doc" )
             .def( "to_float",
                   &tudat::Time::getSeconds< double >,
                   R"doc(

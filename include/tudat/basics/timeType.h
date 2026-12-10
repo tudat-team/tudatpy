@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <stdexcept>
 
 #include <Eigen/Core>
 
@@ -29,7 +30,13 @@
 namespace tudat
 {
 
-static constexpr int TIME_NORMALIZATION_INTEGER_TERM = 3600;
+// Length [s] of the period counted by Time::fullPeriods_; the seconds into the current period are held in a long double.
+// Where long double has only double precision (e.g. arm64 macOS, MSVC), its grid gets coarser at each power of two of the
+// seconds (4.5e-13 s above 2048 s), so a 3600 s period loses precision in the second half of each hour. With 900 s the
+// seconds stay below 1024 s (grid <= 1.1e-13 s). Must divide 43200 s, so that midnight (half a day from the J2000 noon epoch) is
+// a period boundary.
+static constexpr int TIME_NORMALIZATION_INTEGER_TERM = 900;
+static_assert( 43200 % TIME_NORMALIZATION_INTEGER_TERM == 0, "TIME_NORMALIZATION_INTEGER_TERM must divide 43200 s" );
 
 static constexpr long double TIME_NORMALIZATION_TERM =
         mathematical_constants::getFloatingInteger< long double >( TIME_NORMALIZATION_INTEGER_TERM );
@@ -46,22 +53,23 @@ static constexpr int J2000_JULIAN_DAY_IN_FULL_PERIODS = physical_constants::JULI
  *  precision as a representation of time, the issue of reduced quality will occur that over long time-period. For instance,
  *  over a period of 10^8 seconds (about 3 years), double and long double representations have resolution of about 10^-8 and
  *  10^-11 s respectively, which is insufficient for various applications. This type uses an int to represent the number of
- *  hours since an epoch, and long double to represent the number of seconds into the present hour. This provides a
- *  resulution of < 1 femtosecond, over a range of 2147483647 hours (about 300,000 years), which is more than sufficient for
- *  practical applications.
+ *  full periods (of TIME_NORMALIZATION_INTEGER_TERM = 900 s) since an epoch, and long double to represent the number of
+ *  seconds into the present period. This provides a resolution of < 1 femtosecond (where long double has extended
+ *  precision), over a range of 2147483647 periods (about 60,000 years), which is more than sufficient for practical
+ *  applications.
  */
 class Time
 {
 public:
     constexpr Time( ): fullPeriods_( 0 ), secondsIntoFullPeriod_( 0.0L ), daysToAdd( 0 ) {}
 
-    //! Constructor, sets current hour and time into current hour directly
+    //! Constructor, sets current period and time into current period directly
     /*!
-     * Constructor, sets current hour and time into current hour directly
-     * \param fullPeriods Number of full hours since epoch
-     * \param secondsIntoFullPeriod Number of seconds into current hour. Note that this value need not be in the range
-     * between 0 and 3600: the time representation is normalized upon construction to ensure that the internal representation
-     * is in this range.
+     * Constructor, sets current period and time into current period directly
+     * \param fullPeriods Number of full periods (of TIME_NORMALIZATION_INTEGER_TERM) since epoch
+     * \param secondsIntoFullPeriod Number of seconds into current period. Note that this value need not be in the range
+     * between 0 and TIME_NORMALIZATION_TERM: the time representation is normalized upon construction to ensure that the internal
+     * representation is in this range.
      */
     constexpr Time( const int fullPeriods, const long double secondsIntoFullPeriod ):
         fullPeriods_( fullPeriods ), secondsIntoFullPeriod_( secondsIntoFullPeriod ), daysToAdd( 0 )
@@ -979,10 +987,10 @@ public:
         return getSeconds< long double >( );
     }
 
-    //! Function to get the number of full hours since epoch
+    //! Function to get the number of full periods since epoch
     /*!
-     * \brief Function to get the number of full hours since epoch
-     * \return Number of full hours since epoch
+     * \brief Function to get the number of full periods since epoch
+     * \return Number of full periods since epoch
      */
     int getFullPeriods( ) const
     {
@@ -1010,9 +1018,9 @@ public:
         return static_cast< long double >( fullPeriodDifference ) * TIME_NORMALIZATION_TERM + secondsDifference;
     }
 
-    //! Function to get the number of seconds into current hour
+    //! Function to get the number of seconds into current period
     /*!
-     * \brief Function to get the number of seconds into current hour
+     * \brief Function to get the number of seconds into current period
      * \return
      */
     long double getSecondsIntoFullPeriod( ) const
@@ -1061,7 +1069,7 @@ public:
     }
 
 protected:
-    //! Function to renormalize the members of the Time object, so that secondsIntoFullPeriod_ is between 0 and 3600
+    //! Function to renormalize the members of the Time object, so that secondsIntoFullPeriod_ is in [0, TIME_NORMALIZATION_TERM)
     constexpr void normalizeMembers( )
     {
         if( secondsIntoFullPeriod_ < 0.0L || secondsIntoFullPeriod_ >= TIME_NORMALIZATION_TERM )
@@ -1072,10 +1080,10 @@ protected:
         }
     }
 
-    //! Number of full hours since epoch
+    //! Number of full periods since epoch
     int fullPeriods_;
 
-    //! Number of seconds into current hour
+    //! Number of seconds into current period
     long double secondsIntoFullPeriod_;
 
     //! Pre-declared variable used in often-called normalizeMembers function
@@ -1087,22 +1095,33 @@ public:
 private:
     friend class cereal::access;
 
+    // The class version is the normalization period (CEREAL_CLASS_VERSION below), so that a Time object is never loaded with
+    // a period different from the one it was saved with
     template< class Archive >
-    void save( Archive& ar ) const
+    void save( Archive& ar, const std::uint32_t version ) const
     {
+        static_cast< void >( version );
         ar( CEREAL_NVP( fullPeriods_ ) );
         ar( CEREAL_NVP( secondsIntoFullPeriod_ ) );
     }
 
     template< class Archive >
-    void load( Archive& ar )
+    void load( Archive& ar, const std::uint32_t version )
     {
+        if( version != static_cast< std::uint32_t >( TIME_NORMALIZATION_INTEGER_TERM ) )
+        {
+            throw std::runtime_error( "Error when loading Time object; it was saved with a time normalization period of " +
+                                      std::to_string( version ) + " s, but this build uses " +
+                                      std::to_string( TIME_NORMALIZATION_INTEGER_TERM ) + " s" );
+        }
         ar( CEREAL_NVP( fullPeriods_ ) );
         ar( CEREAL_NVP( secondsIntoFullPeriod_ ) );
     }
 };  // class Time
 
 }  // namespace tudat
+
+CEREAL_CLASS_VERSION( tudat::Time, tudat::TIME_NORMALIZATION_INTEGER_TERM )
 
 namespace tudat
 {
