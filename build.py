@@ -1150,6 +1150,18 @@ class StubGenerator:
                 ):
                     continue
 
+                # Private variables and attributes set on existing objects
+                # (e.g. deprecated access to class functions) are not part of the interface
+                targets = (
+                    statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+                )
+                if all(
+                    isinstance(target, ast.Attribute)
+                    or (isinstance(target, ast.Name) and target.id.startswith("_"))
+                    for target in targets
+                ):
+                    continue
+
                 # Any other assign statement is unexpected
                 raise NotImplementedError(
                     f"Failed to generate {stub_path}: "
