@@ -21,18 +21,19 @@
 #include "tudat/astro/ephemerides/rotationalEphemeris.h"
 #include "tudat/astro/ground_stations/transmittingFrequencies.h"
 #include "tudat/astro/system_models/engineModel.h"
-#include "tudat/astro/system_models/timingSystem.h"
 #include "tudat/astro/system_models/vehicleExteriorPanels.h"
 #include "tudat/astro/basic_astro/frequencyBands.h"
 #include "tudat/astro/system_models/transponderTurnaroundRatios.h"
 #include "tudat/astro/ephemerides/constantEphemeris.h"
-#include "tudat/astro/system_models/camera.h"
 
 namespace tudat
 {
 
 namespace system_models
 {
+
+class TimingSystem;
+class Camera;
 
 //! Wrapper class that contains the relevant hardware systems of a vehicle.
 /*!
@@ -451,6 +452,17 @@ public:
             const std::shared_ptr< ground_stations::StationFrequencyInterpolator > transmittedFrequencyCalculator )
     {
         transmittedFrequencyCalculator_ = transmittedFrequencyCalculator;
+    }
+
+    //! Function to add an object used to compute the transmitted frequency, combining it with any existing calculator
+    //! (see ground_stations::combineTransmittingFrequencyCalculators). The calculator is stored as given (not copied), and
+    //! later additions are merged into the stored calculator in place.
+    void addTransmittedFrequencyCalculator(
+            const std::shared_ptr< ground_stations::StationFrequencyInterpolator >& transmittedFrequencyCalculator,
+            const std::optional< basic_astrodynamics::FrequencyBands >& frequencyBand = std::nullopt )
+    {
+        transmittedFrequencyCalculator_ = ground_stations::combineTransmittingFrequencyCalculators(
+                transmittedFrequencyCalculator_, transmittedFrequencyCalculator, frequencyBand );
     }
 
     //! Function to add a camera to the vehicle systems

@@ -69,12 +69,32 @@ double convertEphemerisTimeToJulianDate( const double ephemerisTime );
 //! @get_docstring(convert_date_string_to_ephemeris_time)
 double convertDateStringToEphemerisTime( const std::string& dateString );
 
+//! Function to get the body name used in Spice for a body name used in Tudat (Mercury and Venus become their barycenters)
+std::string getCorrectedTargetBodyName( const std::string& targetBodyName );
+
 //! @get_docstring(get_body_cartesian_state_at_epoch)
 Eigen::Vector6d getBodyCartesianStateAtEpoch( const std::string& targetBodyName,
                                               const std::string& observerBodyName,
                                               const std::string& referenceFrameName,
                                               const std::string& aberrationCorrections,
                                               const double ephemerisTime );
+
+//! Get Cartesian state of a body, as observed from another body, with both bodies identified by their NAIF ids
+/*!
+ * Get Cartesian state of a body, as observed from another body, with both bodies identified by their NAIF ids. This gives
+ * the same result as the function taking the body names, without the name-to-id conversion in each call (see SpiceEphemeris).
+ * \param targetBodyId NAIF id of the body of which the state is to be retrieved
+ * \param observerBodyId NAIF id of the body w.r.t. which the state is to be retrieved
+ * \param referenceFrameName Name of the reference frame in which the state is expressed
+ * \param aberrationCorrections Aberration corrections, as defined for the spkez(r) functions
+ * \param ephemerisTime Ephemeris time at which the state is to be retrieved
+ * \return Cartesian state of the target body w.r.t. the observer body (in m and m/s)
+ */
+Eigen::Vector6d getBodyCartesianStateFromNaifIdsAtEpoch( const int targetBodyId,
+                                                         const int observerBodyId,
+                                                         const std::string& referenceFrameName,
+                                                         const std::string& aberrationCorrections,
+                                                         const double ephemerisTime );
 
 //! @get_docstring(get_body_cartesian_position_at_epoch)
 Eigen::Vector3d getBodyCartesianPositionAtEpoch( const std::string& targetBodyName,
@@ -127,6 +147,9 @@ double getAverageEquatorialRadius( const std::string& body );
 
 double getPolarRadius( const std::string& body );
 
+//! Function to convert a body name to its NAIF id (bodyNaifId), returning whether the name could be converted
+bool getBodyNaifId( const std::string& bodyName, int& bodyNaifId );
+
 //! @get_docstring(convert_body_name_to_naif_id)
 int convertBodyNameToNaifId( const std::string& bodyName );
 
@@ -141,6 +164,9 @@ void loadSpiceKernelInTudat( const std::string& fileName );
 
 //! @get_docstring(get_total_count_of_kernels_loaded)
 int getTotalCountOfKernelsLoaded( );
+
+//! @get_docstring(get_loaded_kernels)
+std::vector< std::string > getLoadedSpiceKernels( );
 
 //! @get_docstring(clear_kernels)
 void clearSpiceKernels( );
@@ -347,6 +373,16 @@ void ensureSpiceErrorHandling( );
  *
  */
 void handleSpiceException( );
+
+/**
+ * @brief Disables the CSPICE traceback (call-chain bookkeeping) for the remainder of the process.
+ *
+ * Every CSPICE routine registers its name on entry and exit, so that the chain of calls can be reported when an error
+ * occurs. Disabling this (with `trcoff_c`) reduces the cost of each CSPICE call, without changing any results. The SPICE
+ * error messages are still provided, but the exceptions thrown by ``handleSpiceException`` no longer contain the
+ * call chain. CSPICE does not allow the traceback to be enabled again within the same process.
+ */
+void disableSpiceTraceback( );
 
 }  // namespace spice_interface
 }  // namespace tudat

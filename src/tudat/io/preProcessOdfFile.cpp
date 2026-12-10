@@ -72,6 +72,23 @@ std::string getFrequencyBandNameForOdfId( const int bandId )
     return frequencyBandName;
 }
 
+std::string getDsnUplinkFrequencyBandName( const double uplinkFrequency )
+{
+    if( uplinkFrequency >= 2025.0E6 && uplinkFrequency <= 2120.0E6 )
+    {
+        return "S-band";
+    }
+    else if( uplinkFrequency >= 7145.0E6 && uplinkFrequency <= 7235.0E6 )
+    {
+        return "X-band";
+    }
+    else if( uplinkFrequency >= 34200.0E6 && uplinkFrequency <= 34700.0E6 )
+    {
+        return "Ka-band";
+    }
+    return "";
+}
+
 std::string getStationNameFromStationId( const int networkId, const int stationId )
 {
     std::string stationName;

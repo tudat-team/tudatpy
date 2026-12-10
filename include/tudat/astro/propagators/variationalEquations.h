@@ -295,14 +295,16 @@ public:
      */
     template< typename StateScalarType >
     void getBodyInitialStatePartialMatrix(
-            const Eigen::Matrix< StateScalarType, Eigen::Dynamic, Eigen::Dynamic >& stateTransitionAndSensitivityMatrices,
+            const Eigen::Ref< const Eigen::Matrix< StateScalarType, Eigen::Dynamic, Eigen::Dynamic > >&
+                    stateTransitionAndSensitivityMatrices,
             Eigen::Block< Eigen::Matrix< StateScalarType, Eigen::Dynamic, Eigen::Dynamic > > currentMatrixDerivative )
     {
         setBodyStatePartialMatrix( );
 
-        // Add partials of body positions and velocities.
-        currentMatrixDerivative.block( 0, 0, totalDynamicalStateSize_, numberOfParameterValues_ ) =
-                ( variationalMatrix_.template cast< StateScalarType >( ) * stateTransitionAndSensitivityMatrices );
+        // Add partials of body positions and velocities (the state derivative and state are different objects, so the product is
+        // evaluated directly into the state derivative).
+        currentMatrixDerivative.block( 0, 0, totalDynamicalStateSize_, numberOfParameterValues_ ).noalias( ) =
+                variationalMatrix_.template cast< StateScalarType >( ) * stateTransitionAndSensitivityMatrices;
     }
 
     //! Calculates matrix containing partial derivatives of state derivatives w.r.t. parameters.
@@ -374,7 +376,8 @@ public:
     template< typename StateScalarType >
     void evaluateVariationalEquations(
             const double time,
-            const Eigen::Matrix< StateScalarType, Eigen::Dynamic, Eigen::Dynamic >& stateTransitionAndSensitivityMatrices,
+            const Eigen::Ref< const Eigen::Matrix< StateScalarType, Eigen::Dynamic, Eigen::Dynamic > >&
+                    stateTransitionAndSensitivityMatrices,
             Eigen::Block< Eigen::Matrix< StateScalarType, Eigen::Dynamic, Eigen::Dynamic > > currentMatrixDerivative )
     {
         // Compute and add state partials.

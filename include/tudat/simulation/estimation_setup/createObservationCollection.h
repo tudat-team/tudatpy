@@ -337,6 +337,21 @@ void setRotationalStateSupplementaryDataInBodies(
         const std::map< std::pair< std::string, std::string >, std::vector< data::RotationalStateSupplementaryData > >&
                 rotationalStateSupplementaryData );
 
+/*! Function to set transmitted frequency calculators in bodies from frequency supplementary data.
+ *
+ * Function to set transmitted frequency calculators in bodies from frequency supplementary data. For each body and reference
+ * point, the frequency data is combined into a single calculator: a piecewise linear calculator if the data has no
+ * frequency band, or a multi-band calculator with a piecewise linear calculator per band otherwise (where data of the same
+ * band is merged). Data with and without frequency band cannot be combined for a single body and reference point. The
+ * calculator is added to the ground station (or to the vehicle systems of the body if the reference point is empty).
+ *
+ * For each body and reference point, all data is checked and combined before the calculator is added, so that the existing
+ * calculator is unchanged if an exception is thrown. Body and reference point combinations that were processed before the
+ * exception keep their added calculators.
+ *
+ * @param bodies System of bodies in which the calculators are set.
+ * @param frequencySupplementaryData Frequency supplementary data per body and reference point.
+ */
 void setFrequencySupplementaryDataInBodies(
         simulation_setup::SystemOfBodies& bodies,
         const std::map< std::pair< std::string, std::string >, std::vector< std::shared_ptr< data::FrequencySupplementaryData > > >&

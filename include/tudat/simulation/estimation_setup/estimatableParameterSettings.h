@@ -16,50 +16,14 @@
 #include "tudat/astro/observation_models/linkTypeDefs.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/estimatableParameter.h"
 #include "tudat/astro/observation_models/observationBias.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/observationBiasParameter.h"
+#include "tudat/simulation/estimation_setup/estimatableParameterSettingsBase.h"
 
 namespace tudat
 {
 
 namespace estimatable_parameters
 {
-
-//! Class for providing settings for parameters to estimate
-/*!
- *  Class for providing settings for parameters to estimate. This class is a functional base class for parameters that
- *  require no information in addition to their type.
- *  This class can be used for the easy setup of parameter objects (see createEstimatableParameters.h), but users may also
- *  chose to do so manually. (Derived) Class members are all public, for ease of access and modification.
- */
-class EstimatableParameterSettings
-{
-public:
-    //! Constructor.
-    /*!
-     *  Constructor, takes parameter type and body of which it is a property.
-     *  \param associatedBody Body of which parameter is a property.
-     *  \param parameterType Type of parameter.
-     *  \param pointOnBodyId Reference point on body associated with parameter (empty by default).
-     */
-    EstimatableParameterSettings( const std::string associatedBody,
-                                  const EstimatebleParametersEnum parameterType,
-                                  const std::string pointOnBodyId = "" ):
-        parameterType_( std::make_pair( parameterType, std::make_pair( associatedBody, pointOnBodyId ) ) )
-    {}
-
-    //! Virtual destructor
-    /*!
-     *  Virtual destructor
-     */
-    virtual ~EstimatableParameterSettings( ) {}
-
-    //! Identifier for parameter.
-    /*!
-     *  Identifier for parameter, contains type of parameter and body of which parameter is a property.
-     */
-    EstimatebleParameterIdentifier parameterType_;
-
-    std::vector< std::shared_ptr< CustomAccelerationPartialSettings > > customPartialSettings_;
-};
 
 //! Function to retrieve full list of degree/order of spherical harmonic coeficients for given range of degrees and orders
 /*!
@@ -233,7 +197,9 @@ public:
             const observation_models::LinkEndId& linkEndId,
             const std::vector< double >& arcStartTimes = {},
             observation_models::LinkEndType timeLinkEnd = observation_models::unidentified_link_end ):
-        EstimatableParameterSettings( linkEndId.bodyName_, shared_observation_bias, linkEndId.getReferencePointName( ) ),
+        EstimatableParameterSettings( linkEndId.bodyName_,
+                                      shared_observation_bias,
+                                      createSharedObsBiasSecondaryIdentifier( biasType, observableType, linkEndType, linkEndId ) ),
         biasType_( biasType ), observableType_( observableType ), linkEndType_( linkEndType ), linkEndId_( linkEndId ),
         arcStartTimes_( arcStartTimes ), timeLinkEnd_( timeLinkEnd )
     {
@@ -286,7 +252,7 @@ public:
                                                          const bool isBiasAdditive ):
         EstimatableParameterSettings( linkEnds.linkEnds_.begin( )->second.bodyName_,
                                       isBiasAdditive ? constant_additive_observation_bias : constant_relative_observation_bias,
-                                      linkEnds.linkEnds_.begin( )->second.getReferencePointName( ) ),
+                                      createObsBiasSecondaryIdentifier( observableType, linkEnds.linkEnds_ ) ),
         linkEnds_( linkEnds ), observableType_( observableType )
     {}
 
@@ -321,7 +287,7 @@ public:
         EstimatableParameterSettings(
                 linkEnds.linkEnds_.begin( )->second.bodyName_,
                 isBiasAdditive ? arcwise_constant_additive_observation_bias : arcwise_constant_relative_observation_bias,
-                linkEnds.linkEnds_.begin( )->second.getReferencePointName( ) ),
+                createObsBiasSecondaryIdentifier( observableType, linkEnds.linkEnds_ ) ),
         linkEnds_( linkEnds ), observableType_( observableType ), arcStartTimes_( arcStartTimes ), linkEndForTime_( linkEndForTime )
     {}
 
@@ -359,7 +325,7 @@ public:
                                                        const double referenceEpoch ):
         EstimatableParameterSettings( linkEnds.begin( )->second.bodyName_,
                                       constant_time_drift_observation_bias,
-                                      linkEnds.begin( )->second.getReferencePointName( ) ),
+                                      createObsBiasSecondaryIdentifier( observableType, linkEnds ) ),
         linkEnds_( linkEnds ), observableType_( observableType ), linkEndForTime_( linkEndForTime ), referenceEpoch_( referenceEpoch )
     {}
 
@@ -399,7 +365,7 @@ public:
                                                       const std::vector< double > referenceEpochs ):
         EstimatableParameterSettings( linkEnds.begin( )->second.bodyName_,
                                       arc_wise_time_drift_observation_bias,
-                                      linkEnds.begin( )->second.getReferencePointName( ) ),
+                                      createObsBiasSecondaryIdentifier( observableType, linkEnds ) ),
         linkEnds_( linkEnds ), observableType_( observableType ), arcStartTimes_( arcStartTimes ), linkEndForTime_( linkEndForTime ),
         referenceEpochs_( referenceEpochs )
     {}
@@ -439,7 +405,7 @@ public:
                                                   const observation_models::LinkEndType linkEndForTime ):
         EstimatableParameterSettings( linkEnds.begin( )->second.bodyName_,
                                       constant_time_observation_bias,
-                                      linkEnds.begin( )->second.getReferencePointName( ) ),
+                                      createObsBiasSecondaryIdentifier( observableType, linkEnds ) ),
         linkEnds_( linkEnds ), observableType_( observableType ), linkEndForTime_( linkEndForTime )
     {}
 
@@ -475,7 +441,7 @@ public:
                                                  const observation_models::LinkEndType linkEndForTime ):
         EstimatableParameterSettings( linkEnds.begin( )->second.bodyName_,
                                       arc_wise_time_observation_bias,
-                                      linkEnds.begin( )->second.getReferencePointName( ) ),
+                                      createObsBiasSecondaryIdentifier( observableType, linkEnds ) ),
         linkEnds_( linkEnds ), observableType_( observableType ), arcStartTimes_( arcStartTimes ), linkEndForTime_( linkEndForTime )
     {}
 
@@ -1278,7 +1244,7 @@ inline std::shared_ptr< EstimatableParameterSettings > arcwiseDragComponentScali
 
 inline std::shared_ptr< EstimatableParameterSettings > sideComponentScaling( const std::string bodyName )
 {
-    return std::make_shared< EstimatableParameterSettings >( bodyName, arc_wise_side_component_scaling_factor );
+    return std::make_shared< EstimatableParameterSettings >( bodyName, side_component_scaling_factor );
 }
 
 inline std::shared_ptr< EstimatableParameterSettings > arcwiseSideComponentScaling( const std::string bodyName,
@@ -1612,6 +1578,39 @@ inline std::shared_ptr< EstimatableParameterSettings > referencePointPosition( c
     return std::make_shared< EstimatableParameterSettings >( body, reference_point_position, groundStationName );
 }
 
+inline std::shared_ptr< EstimatableParameterSettings > groundStationLinearVelocity( const std::string& body,
+                                                                                    const std::string& groundStationName )
+{
+    return std::make_shared< EstimatableParameterSettings >( body, ground_station_linear_velocity, groundStationName );
+}
+
+//! Class for settings of the displacement Love number h_n or Shida number l_n of the basic tidal deformation of a body
+class DisplacementLoveNumberEstimatableParameterSettings : public EstimatableParameterSettings
+{
+public:
+    DisplacementLoveNumberEstimatableParameterSettings( const std::string& associatedBody,
+                                                        const std::vector< int >& degrees,
+                                                        const bool useShidaNumber ):
+        EstimatableParameterSettings( associatedBody, useShidaNumber ? displacement_shida_number : displacement_love_number ),
+        degrees_( degrees )
+    {}
+
+    //! Degree of each estimated number
+    std::vector< int > degrees_;
+};
+
+//! Function to create settings for the displacement Love number h_n of each of the given degrees of a body
+inline std::shared_ptr< EstimatableParameterSettings > displacementLoveNumber( const std::string& body, const std::vector< int >& degrees )
+{
+    return std::make_shared< DisplacementLoveNumberEstimatableParameterSettings >( body, degrees, false );
+}
+
+//! Function to create settings for the displacement Shida number l_n of each of the given degrees of a body
+inline std::shared_ptr< EstimatableParameterSettings > displacementShidaNumber( const std::string& body, const std::vector< int >& degrees )
+{
+    return std::make_shared< DisplacementLoveNumberEstimatableParameterSettings >( body, degrees, true );
+}
+
 inline std::shared_ptr< EstimatableParameterSettings > cameraPointingCorrection( const std::string& body, const std::string& cameraName )
 {
     return std::make_shared< EstimatableParameterSettings >( body, camera_pointing_correction, cameraName );
@@ -1638,7 +1637,7 @@ inline std::shared_ptr< EstimatableParameterSettings > inverseTidalQualityFactor
 inline std::shared_ptr< EstimatableParameterSettings > inverseTidalQualityFactor( const std::string& body,
                                                                                   const std::string& deformingBody )
 {
-    return directTidalDissipationLagTime( body, std::vector< std::string >( { deformingBody } ) );
+    return inverseTidalQualityFactor( body, std::vector< std::string >( { deformingBody } ) );
 }
 
 //! Estimate (Ixx + Iyy + Izz)/(3 M R^2). Requires gravity-derived rigid-body properties,
@@ -1750,6 +1749,39 @@ inline std::shared_ptr< EstimatableParameterSettings > yarkovskyParameter( const
 inline std::shared_ptr< EstimatableParameterSettings > relativeGravitationalParameterRate( const std::string bodyName )
 {
     return std::make_shared< EstimatableParameterSettings >( bodyName, relative_gravitational_parameter_rate );
+}
+
+//! Class to define settings for estimating (a subset of) the Marsden acceleration coefficients A1, A2, A3
+class MarsdenAccelerationCoefficientsParameterSettings : public EstimatableParameterSettings
+{
+public:
+    MarsdenAccelerationCoefficientsParameterSettings( const std::string& associatedBody,
+                                                      const std::string& centralBody,
+                                                      const bool useA1,
+                                                      const bool useA2,
+                                                      const bool useA3 ):
+        EstimatableParameterSettings( associatedBody, marsden_acceleration_coefficients, centralBody ), useA1_( useA1 ), useA2_( useA2 ),
+        useA3_( useA3 )
+    {}
+
+    //! Whether the radial, transverse and normal coefficients are estimated
+    bool useA1_;
+    bool useA2_;
+    bool useA3_;
+};
+
+inline std::shared_ptr< EstimatableParameterSettings > marsdenAccelerationCoefficients( const std::string& bodyName,
+                                                                                        const std::string& centralBodyName,
+                                                                                        const bool useA1 = true,
+                                                                                        const bool useA2 = true,
+                                                                                        const bool useA3 = true )
+{
+    return std::make_shared< MarsdenAccelerationCoefficientsParameterSettings >( bodyName, centralBodyName, useA1, useA2, useA3 );
+}
+
+inline std::shared_ptr< EstimatableParameterSettings > marsdenTimeOffset( const std::string& bodyName, const std::string& centralBodyName )
+{
+    return std::make_shared< EstimatableParameterSettings >( bodyName, marsden_time_offset, centralBodyName );
 }
 
 inline std::shared_ptr< EstimatableParameterSettings > radiationPressureTargetDirectionScaling( const std::string targetName,

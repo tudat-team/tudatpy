@@ -91,10 +91,14 @@ Mars Climate Database
 
    tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_climate_model
    tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_atmosphere_model
+   tudatpy.dynamics.environment_setup.atmosphere.McdVerticalCoordinate
 
 .. autofunction:: tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_climate_model
 
 .. autofunction:: tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_atmosphere_model
+
+.. autoclass:: tudatpy.dynamics.environment_setup.atmosphere.McdVerticalCoordinate
+   :members:
 """
 
 

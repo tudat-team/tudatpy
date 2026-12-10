@@ -31,7 +31,8 @@
 
 #include <tudat/io/streamFilters.h>
 
-#include <tudat/paths.hpp>
+#include <tudat/config.hpp>
+#include <tudat/resource/resource.h>
 
 using namespace tudat::paths;
 
@@ -77,6 +78,11 @@ static inline std::string getEphemerisDataFilesPath( )
 static inline std::string getEarthDeformationDataFilesPath( )
 {
     return std::string( get_resources_path( ) + "/earth_deformation" );
+}
+
+static inline std::string getPlanetaryRadiationModelsPath( )
+{
+    return std::string( get_resources_path( ) + "/planetary_radiation_models" );
 }
 
 static inline std::string getEarthOrientationDataFilesPath( )

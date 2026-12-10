@@ -20,6 +20,7 @@
 #include <pybind11/stl.h>
 
 #include "scalarTypes.h"
+#include "tudatpy/kernelExternTemplatesOrbitDetermination.h"
 #include "tudat/basics/deprecationWarnings.h"
 #include "tudat/astro/propagators/propagateCovariance.h"
 #include "tudat/astro/orbit_determination/podInputOutputTypes.h"
@@ -442,6 +443,17 @@ void expose_estimation_analysis( py::module& m )
          List of currently attached soft inter-arc continuity-prior settings.
 
          :type: list[InterArcStateContinuityConstraintSettings]
+      )doc" )
+            .def_property( "use_sparse_design_matrix",
+                           &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::getUseSparseDesignMatrix,
+                           &tss::CovarianceAnalysisInput< STATE_SCALAR_TYPE, TIME_TYPE >::setUseSparseDesignMatrix,
+                           R"doc(
+
+         Boolean defining whether the design matrix is computed and stored as a sparse matrix, and the least-squares
+         solution is computed with sparse linear algebra. Recommended for problems in which most partials are zero, such
+         as multi-arc estimation. Default is False.
+
+         :type: bool
       )doc" );
 
     py::class_< tss::EstimationInput< STATE_SCALAR_TYPE, TIME_TYPE >,
@@ -519,6 +531,19 @@ void expose_estimation_analysis( py::module& m )
 
 
      )doc" )
+            .def_readwrite( "iteration_callback",
+                            &tss::EstimationInput< STATE_SCALAR_TYPE, TIME_TYPE >::iterationCallback_,
+                            R"doc(
+
+         Function called in each iteration of the estimation, after the normal equations are solved, as
+         ``f(iteration, residuals, inverse_covariance)``: the iteration number (from 0), the residuals of this iteration (ordered as in
+         :attr:`~tudatpy.estimation.estimation_analysis.EstimationOutput.residual_history`) and the unnormalized inverse covariance
+         matrix of this iteration (as in
+         :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.inverse_covariance`).
+         It can be used to monitor a long estimation while it runs. Default is ``None`` (no callback).
+
+         :type: Callable[[int, numpy.ndarray, numpy.ndarray], None]
+      )doc" )
             .def( "define_estimation_settings",
                   &tss::EstimationInput< STATE_SCALAR_TYPE, TIME_TYPE >::defineEstimationSettings,
                   py::arg( "reintegrate_equations_on_first_iteration" ) = true,
@@ -529,6 +554,7 @@ void expose_estimation_analysis( py::module& m )
                   py::arg( "save_state_history_per_iteration" ) = false,
                   py::arg( "limit_condition_number_for_warning" ) = 1.0E8,
                   py::arg( "condition_number_warning_each_iteration" ) = true,
+                  py::arg( "save_variational_results_per_iteration" ) = true,
                   R"doc(
 
          Function to define specific settings for the estimation process
@@ -558,6 +584,10 @@ void expose_estimation_analysis( py::module& m )
 
          save_state_history_per_iteration : bool, default = False
              Boolean denoting whether the state history and dependent variables are to be saved on each iteration.
+
+         save_variational_results_per_iteration : bool, default = True
+             Boolean denoting whether the state transition and sensitivity matrices are to be saved on each iteration.
+             Only used if ``save_state_history_per_iteration`` is True.
 
          Returns
          -------
@@ -724,7 +754,7 @@ void expose_estimation_analysis( py::module& m )
 
          Matrix of partial derivatives :math:`\mathbf{H}=\frac{\partial\mathbf{h}}{\partial\mathbf{p}}`.
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "normalized_design_matrix",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getNormalizedDesignMatrix,
@@ -734,7 +764,7 @@ void expose_estimation_analysis( py::module& m )
 
          Normalized version of :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.design_matrix`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "weighted_design_matrix",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getUnnormalizedWeightedDesignMatrix,
@@ -744,7 +774,7 @@ void expose_estimation_analysis( py::module& m )
 
          Matrix of weighted partial derivatives, equal to :math:`\mathbf{W}^{1/2}{\mathbf{H}}`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "weighted_normalized_design_matrix",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getNormalizedWeightedDesignMatrix,
@@ -754,7 +784,7 @@ void expose_estimation_analysis( py::module& m )
 
          Normalized version of :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.weighted_design_matrix`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly( "consider_covariance_contribution",
                                     &tss::CovarianceAnalysisOutput< STATE_SCALAR_TYPE, TIME_TYPE >::getConsiderCovarianceContribution,
@@ -798,7 +828,7 @@ void expose_estimation_analysis( py::module& m )
 
          Matrix of partial derivatives of observations w.r.t. consider parameters :math:`\mathbf{H}_c=\frac{\partial\mathbf{h}}{\partial\mathbf{c}}`.
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
             .def_property_readonly(
                     "normalized_design_matrix_consider_parameters",
@@ -809,7 +839,7 @@ void expose_estimation_analysis( py::module& m )
 
          Normalized version of :attr:`~tudatpy.estimation.estimation_analysis.CovarianceAnalysisOutput.design_matrix_consider_parameters`
 
-         :type: numpy.ndarray[numpy.float64[m, n]]
+         :type: numpy.ndarray[numpy.float64[m, n]] or scipy.sparse.csc_matrix (if the design matrix is stored sparse)
       )doc" )
 
             .def_readonly( "normalization_terms",

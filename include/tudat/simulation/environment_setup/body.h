@@ -310,7 +310,7 @@ public:
     template< typename StateScalarType = double, typename TimeType = double, bool setStateInBody = true >
     Eigen::Matrix< StateScalarType, 3, 1 > getPositionInBaseFrameFromEphemeris( const TimeType time )
     {
-        return getStateInBaseFrameFromEphemeris< StateScalarType, TimeType, setStateInBody >( time ).segment( 0, 3 );
+        return getStateInBaseFrameFromEphemeris< StateScalarType, TimeType, setStateInBody >( time ).template segment< 3 >( 0 );
     }
 
     //! Templated function to get the current berycentric state of the body from its ephemeris andcglobal-to-ephemeris-frame
@@ -357,7 +357,10 @@ public:
      */
     Eigen::Vector3d getPosition( );
 
-    void getPositionByReference( Eigen::Vector3d& position );
+    void getPositionByReference( Eigen::Vector3d& position )
+    {
+        position = currentState_.segment< 3 >( 0 );
+    }
 
     //! Get current velocity.
     /*!
@@ -415,11 +418,25 @@ public:
     {
         if( rotationalEphemeris_ != nullptr )
         {
-            rotationalEphemeris_->getFullRotationalQuantitiesToTargetFrameTemplated< TimeType >( currentRotationToLocalFrame_,
-                                                                                                 currentRotationToLocalFrameDerivative_,
-                                                                                                 currentAngularVelocityVectorInGlobalFrame_,
-                                                                                                 time );
-            currentAngularVelocityVectorInLocalFrame_ = currentRotationToLocalFrame_ * currentAngularVelocityVectorInGlobalFrame_;
+            if( rotationalEphemeris_->computesFullRotationalQuantitiesJointly( ) )
+            {
+                rotationalEphemeris_->getFullRotationalQuantitiesToTargetFrameTemplated< TimeType >(
+                        currentRotationToLocalFrame_,
+                        currentRotationToLocalFrameDerivative_,
+                        currentAngularVelocityVectorInGlobalFrame_,
+                        time );
+                currentAngularVelocityVectorInLocalFrame_ = currentRotationToLocalFrame_ * currentAngularVelocityVectorInGlobalFrame_;
+                isRotationDerivativePending_ = false;
+            }
+            else
+            {
+                // The derivative of the rotation (and the angular velocity) is computed when first needed (often not at all), see
+                // computePendingRotationDerivative. This gives the same results as getFullRotationalQuantitiesToTargetFrame.
+                currentRotationToLocalFrame_ = rotationalEphemeris_->getRotationToTargetFrameTemplated< TimeType >( time );
+                pendingRotationDerivativeTime_ = static_cast< Time >( time );
+                isPendingRotationDerivativeTimeDouble_ = std::is_same_v< TimeType, double >;
+                isRotationDerivativePending_ = true;
+            }
         }
         //        else if( dependentOrientationCalculator_ != nullptr )
         //        {
@@ -964,6 +981,18 @@ private:
     bool isCustomStateSet_;
 
     bool isRotationSet_;
+
+    //! Function to compute the rotation derivative and angular velocity, if this was postponed when setting the rotation
+    void computePendingRotationDerivative( );
+
+    //! Boolean denoting whether the rotation derivative and angular velocity are to be computed (when first needed)
+    bool isRotationDerivativePending_ = false;
+
+    //! Time at which the rotation derivative and angular velocity are to be computed (if isRotationDerivativePending_)
+    Time pendingRotationDerivativeTime_;
+
+    //! Boolean denoting whether the rotation derivative is to be computed with double (true) or Time (false) time input
+    bool isPendingRotationDerivativeTimeDouble_ = false;
 
     std::shared_ptr< environment::IonosphereModel > ionosphereModel_;
 

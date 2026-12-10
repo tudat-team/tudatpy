@@ -30,9 +30,8 @@ from tudatpy.estimation.observations_setup import ancillary_settings
 SPACECRAFT = "MGS"
 EARTH = "Earth"
 
-# ``atdf2ascii`` output for PDS file 9066071a.tdf (Mars Global Surveyor, March
-# 1999), taken from ``atdf2ascii/Examples``
-FIXTURE_DIR = Path(resource_paths.get_test_data_path()) / "atdf"
+# Stem of the ``atdf2ascii`` output for PDS file 9066071a.tdf (Mars Global
+# Surveyor, March 1999), taken from ``atdf2ascii/Examples``; see ``atdf_dir``.
 FIXTURE_STEM = "9066071a"
 
 # Row counts of the fixture's ``.msr`` table per "Data Type", and of its``.ramp`` table per station
@@ -107,6 +106,7 @@ def ramp_row(**overrides) -> dict:
         "Start-Time (DT)": pd.Timestamp("1999-03-07 11:46:54"),
         "End-Time (DT)": pd.Timestamp("1999-03-07 11:47:00"),
         "Station": " DSS 34",
+        "Band": " X",
         "Frequency (Hz)": 7164234321.75112,
         "Rate (Hz/sec)": 0.0,
     }
@@ -127,23 +127,29 @@ def expected_epoch(timestamp: pd.Timestamp) -> float:
 # Fixtures
 # -----------------------------------------------------------------------------
 @pytest.fixture(scope="module")
-def msr_df() -> pd.DataFrame:
+def atdf_dir(data_dir) -> Path:
+    """Directory holding the ``atdf2ascii`` ``.msr`` and ``.ramp`` tables of the fixture."""
+    return data_dir / "atdf"
+
+
+@pytest.fixture(scope="module")
+def msr_df(atdf_dir) -> pd.DataFrame:
     """The fixture's ``.msr`` table, parsed once. Treated as read-only by tests."""
     processor = AtdfTrackingDataProcessor([Path(FIXTURE_STEM)], SPACECRAFT)
-    processor._read_atdf_ascii_msr(FIXTURE_DIR)
+    processor._read_atdf_ascii_msr(atdf_dir)
     return processor.df_processed_msr
 
 
 @pytest.fixture(scope="module")
-def ramp_df() -> pd.DataFrame:
+def ramp_df(atdf_dir) -> pd.DataFrame:
     """The fixture's ``.ramp`` table, parsed once. Treated as read-only by tests."""
     processor = AtdfTrackingDataProcessor([Path(FIXTURE_STEM)], SPACECRAFT)
-    processor._read_atdf_ascii_ramp(FIXTURE_DIR)
+    processor._read_atdf_ascii_ramp(atdf_dir)
     return processor.df_processed_rmp
 
 
 @pytest.fixture
-def stub_atdf_to_ascii(monkeypatch):
+def stub_atdf_to_ascii(monkeypatch, atdf_dir):
     """Replace ``atdf2ascii.atdf_to_ascii`` with a recorder that emits the fixture.
 
     Decoding a binary ATDF file is ``atdf2ascii``'s responsibility, so the tests
@@ -157,7 +163,7 @@ def stub_atdf_to_ascii(monkeypatch):
         calls.append({"input_file": input_file, "output_dir": output_dir, **kwargs})
         for suffix in ("msr", "ramp"):
             shutil.copy(
-                FIXTURE_DIR / f"{FIXTURE_STEM}.{suffix}",
+                atdf_dir / f"{FIXTURE_STEM}.{suffix}",
                 Path(output_dir) / f"{Path(input_file).stem}.{suffix}",
             )
 
@@ -519,11 +525,50 @@ class TestRampConverter:
 
     def test_every_fixture_ramp_is_assigned_to_its_station(self, converter, ramp_df):
         supplementary_data = converter.process(converter.extract(ramp_df), EARTH)
+        # Each station holds one ramp table per uplink band (DSS-34 also has three S-band ramps)
+        bands_per_station = {
+            sd.reference_point_name: {fd.frequency_band for fd in sd.frequency_supplementary_data}
+            for sd in supplementary_data
+        }
+        assert bands_per_station == {
+            station: {"X-band", "S-band"} if station == "DSS-34" else {"X-band"}
+            for station in RAMP_ROWS_PER_STATION
+        }
         ramps_per_station = {
-            sd.reference_point_name: len(sd.frequency_supplementary_data[0].frequency_ramps)
+            sd.reference_point_name: sum(
+                len(fd.frequency_ramps) for fd in sd.frequency_supplementary_data
+            )
             for sd in supplementary_data
         }
         assert ramps_per_station == RAMP_ROWS_PER_STATION
+
+    def test_ramps_are_grouped_per_band(self, converter):
+        df = ramp_frame(
+            {"Band": " X"},
+            {"Band": " S", "Frequency (Hz)": 2113872687.0},
+            {
+                "Band": " X",
+                "Start-Time (DT)": pd.Timestamp("1999-03-07 11:47:00"),
+                "End-Time (DT)": pd.Timestamp("1999-03-07 14:40:10"),
+            },
+        )
+        (supplementary_data,) = converter.process(converter.extract(df), EARTH)
+
+        ramps_per_band = {
+            fd.frequency_band: len(fd.frequency_ramps)
+            for fd in supplementary_data.frequency_supplementary_data
+        }
+        assert ramps_per_band == {"X-band": 2, "S-band": 1}
+
+    def test_ramps_in_unsupported_bands_are_ignored(self, converter):
+        df = ramp_frame({"Band": " X"}, {"Band": " Ku", "Frequency (Hz)": 14.1e9})
+        (supplementary_data,) = converter.process(converter.extract(df), EARTH)
+
+        ramps_per_band = {
+            fd.frequency_band: len(fd.frequency_ramps)
+            for fd in supplementary_data.frequency_supplementary_data
+        }
+        assert ramps_per_band == {"X-band": 1}
 
 
 # -----------------------------------------------------------------------------
@@ -575,11 +620,11 @@ class TestReadAtdfData:
 # Integration with the estimation interface
 # -----------------------------------------------------------------------------
 @pytest.fixture(scope="module")
-def observation_collection(dsn_bodies):
+def observation_collection(dsn_bodies, atdf_dir):
     """The full fixture converted and handed to tudat's estimation interface."""
     tracking_data, _ = AtdfTrackingDataProcessor(
         [Path(FIXTURE_STEM)], SPACECRAFT
-    ).process_ascii_tables(FIXTURE_DIR)
+    ).process_ascii_tables(atdf_dir)
     return create_observation_collection_from_tracking_data(tracking_data, dsn_bodies)
 
 

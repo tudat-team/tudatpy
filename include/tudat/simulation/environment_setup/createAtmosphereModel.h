@@ -31,6 +31,9 @@
 #include "tudat/math/interpolators/interpolator.h"
 #include "tudat/basics/identityElements.h"
 #include "tudat/io/comaModelInputOutput.h"
+#if TUDAT_BUILD_WITH_MCD_INTERFACE
+#include "tudat/astro/aerodynamics/mcdAtmosphereModel.h"
+#endif
 
 namespace tudat
 {
@@ -997,7 +1000,17 @@ private:
 class McdAtmosphereSettings : public AtmosphereSettings
 {
 public:
-    McdAtmosphereSettings( ): AtmosphereSettings( mcd_atmosphere ) {}
+    McdAtmosphereSettings( const aerodynamics::McdVerticalCoordinate verticalCoordinate = aerodynamics::mcd_radius_from_centre ):
+        AtmosphereSettings( mcd_atmosphere ), verticalCoordinate_( verticalCoordinate )
+    {}
+
+    aerodynamics::McdVerticalCoordinate getVerticalCoordinate( ) const
+    {
+        return verticalCoordinate_;
+    }
+
+protected:
+    aerodynamics::McdVerticalCoordinate verticalCoordinate_;
 };
 
 #endif
@@ -1788,9 +1801,10 @@ inline std::shared_ptr< AtmosphereSettings > marsDtmAtmosphereSettings( )
 }
 
 #if TUDAT_BUILD_WITH_MCD_INTERFACE
-inline std::shared_ptr< AtmosphereSettings > mcdAtmosphereSettings( )
+inline std::shared_ptr< AtmosphereSettings > mcdAtmosphereSettings(
+        const aerodynamics::McdVerticalCoordinate verticalCoordinate = aerodynamics::mcd_radius_from_centre )
 {
-    return std::make_shared< McdAtmosphereSettings >( );
+    return std::make_shared< McdAtmosphereSettings >( verticalCoordinate );
 }
 #endif
 

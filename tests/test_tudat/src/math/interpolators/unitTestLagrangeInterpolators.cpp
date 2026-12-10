@@ -11,13 +11,16 @@
 
 #define BOOST_TEST_MAIN
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include <boost/test/included/unit_test.hpp>
 
 #include "tudat/math/basic/mathematicalConstants.h"
 #include "tudat/basics/timeType.h"
 #include "tudat/basics/tudatExceptions.h"
+#include "tudat/basics/tudatTypeTraits.h"
 
 #include "tudat/math/interpolators/lagrangeInterpolator.h"
 
@@ -41,6 +44,23 @@ double evaluatePolynomial( const std::map< int, double >& coefficients, const do
         polynomialValue += it->second * std::pow( evaluationPoint, it->first );
     }
     return polynomialValue;
+}
+
+//! Function to evaluate polynomial derivative
+/*!
+ *  Function to evaluate derivative of polynomial with coefficients and independent variable as input.
+ *  \param coefficients Polynomial coefficients with the coefficient as map value and order as key (including order 0).
+ *  \param evaluationPoint Independent variable at which polynomial derivative is to be evaluated.
+ *  \return Polynomial derivative.
+ */
+double evaluatePolynomialDerivative( const std::map< int, double >& coefficients, const double evaluationPoint )
+{
+    double polynomialDerivative = 0.0;
+    for( std::map< int, double >::const_iterator it = std::next( coefficients.begin( ) ); it != coefficients.end( ); it++ )
+    {
+        polynomialDerivative += it->first * it->second * std::pow( evaluationPoint, it->first - 1 );
+    }
+    return polynomialDerivative;
 }
 
 //! Function to retrieve polynomial coefficients
@@ -109,6 +129,185 @@ std::vector< double > getIndependentVariableVector( )
     independentVariableVector.push_back( 89.0 );
     independentVariableVector.push_back( 104.0 );
     return independentVariableVector;
+}
+
+//! Offsets (in seconds) w.r.t. the first node of a moderately non-uniform set of nodes (steps of 450 s to 900 s), spanning
+//! almost three Time periods of 3600 s. All offsets are multiples of 1/8 s, such that the nodes and the differences between
+//! them are free of rounding errors for double and Time independent variables (also where long double is double)
+std::vector< double > getNodeOffsets( )
+{
+    return { 0.0,      600.0,    1200.5, 1650.5, 2400.0, 3000.25, 3900.25, 4500.0,
+             5100.125, 5850.125, 6600.0, 7200.0, 7950.5, 8550.5,  9300.0,  9900.25 };
+}
+
+//! Test interpolated values and derivatives for data from a polynomial of order (number of stages - 1), which the
+//! interpolating polynomials reproduce barring rounding errors, with nodes at baseEpoch + getNodeOffsets( ), for each
+//! boundary handling option (except those that only add a warning)
+template< typename IndependentVariableType >
+void testPolynomialInterpolation( const IndependentVariableType baseEpoch )
+{
+    using namespace interpolators;
+
+    const std::vector< double > offsets = getNodeOffsets( );
+    const int numberOfNodes = static_cast< int >( offsets.size( ) );
+
+    // Scaling from offset to polynomial argument (power of two, so that the argument is exact). For arguments of 0 to 4.9, the
+    // polynomials are monotonic, with values of 8 to 1200, so that values and derivatives are well conditioned
+    const double offsetScale = 2048.0;
+
+    for( int stages = 4; stages <= 8; stages += 2 )
+    {
+        const int offsetEntries = stages / 2 - 1;
+        const std::map< int, double > coefficients = getPolynomialCoefficients( stages - 1 );
+
+        std::vector< IndependentVariableType > nodes;
+        std::vector< double > values;
+        for( const double offset : offsets )
+        {
+            nodes.push_back( baseEpoch + offset );
+            values.push_back( evaluatePolynomial( coefficients, offset / offsetScale ) );
+        }
+
+        // Cubic splines through the first and last nodes, as used by the Lagrange interpolator near the edges of the domain
+        const int splineSize = std::max( offsetEntries, 3 ) + 1;
+        std::map< IndependentVariableType, double > lowerSplineMap, upperSplineMap;
+        for( int i = 0; i < splineSize; i++ )
+        {
+            lowerSplineMap[ nodes.at( i ) ] = values.at( i );
+            upperSplineMap[ nodes.at( numberOfNodes - 1 - i ) ] = values.at( numberOfNodes - 1 - i );
+        }
+        CubicSplineInterpolator< IndependentVariableType, double > lowerSpline( lowerSplineMap );
+        CubicSplineInterpolator< IndependentVariableType, double > upperSpline( upperSplineMap );
+
+        for( const LagrangeInterpolatorBoundaryHandling boundaryHandling : { lagrange_cubic_spline_boundary_interpolation,
+                                                                             lagrange_boundary_nan_interpolation,
+                                                                             lagrange_no_boundary_interpolation,
+                                                                             lagrange_shifted_interval_boundary_interpolation } )
+        {
+            LagrangeInterpolator< IndependentVariableType, double > interpolator(
+                    nodes, values, stages, huntingAlgorithm, boundaryHandling );
+            const bool isShiftedInterval = ( boundaryHandling == lagrange_shifted_interval_boundary_interpolation );
+
+            // Nodes and intervals (denoted by their lower node) at which an interpolating polynomial is used
+            const int firstIndex = isShiftedInterval ? 0 : offsetEntries;
+            const int lastIndex = isShiftedInterval ? numberOfNodes - 2 : numberOfNodes - offsetEntries - 2;
+            for( int i = firstIndex; i <= lastIndex; i++ )
+            {
+                const bool isCentred = ( i >= offsetEntries && i <= numberOfNodes - offsetEntries - 2 );
+                const double valueTolerance = isCentred ? 1.0E-13 : 1.0E-12;
+                const double derivativeTolerance = isCentred ? 1.0E-12 : 1.0E-10;
+
+                // At a node, the tabulated value is returned exactly, and the derivative is computed from the node formula
+                BOOST_CHECK_EQUAL( interpolator.interpolate( nodes.at( i ) ), values.at( i ) );
+                BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolateDerivative( nodes.at( i ) ),
+                                            evaluatePolynomialDerivative( coefficients, offsets.at( i ) / offsetScale ) / offsetScale,
+                                            derivativeTolerance );
+
+                // Between two nodes
+                for( const double fraction : { 0.125, 0.5, 0.875 } )
+                {
+                    const double offset = offsets.at( i ) + fraction * ( offsets.at( i + 1 ) - offsets.at( i ) );
+                    BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolate( baseEpoch + offset ),
+                                                evaluatePolynomial( coefficients, offset / offsetScale ),
+                                                valueTolerance );
+                    BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolateDerivative( baseEpoch + offset ),
+                                                evaluatePolynomialDerivative( coefficients, offset / offsetScale ) / offsetScale,
+                                                derivativeTolerance );
+                }
+            }
+
+            // Middle of the first and last interval, where no centred polynomial is available
+            for( const double offset : { 300.0, 9600.125 } )
+            {
+                const IndependentVariableType epoch = baseEpoch + offset;
+                switch( boundaryHandling )
+                {
+                    case lagrange_cubic_spline_boundary_interpolation: {
+                        CubicSplineInterpolator< IndependentVariableType, double >& spline =
+                                ( offset < 5000.0 ) ? lowerSpline : upperSpline;
+                        BOOST_CHECK_EQUAL( interpolator.interpolate( epoch ), spline.interpolate( epoch ) );
+                        BOOST_CHECK_EQUAL( interpolator.interpolateDerivative( epoch ), spline.interpolateDerivative( epoch ) );
+                        break;
+                    }
+                    case lagrange_boundary_nan_interpolation:
+                        BOOST_CHECK( std::isnan( interpolator.interpolate( epoch ) ) );
+                        BOOST_CHECK( std::isnan( interpolator.interpolateDerivative( epoch ) ) );
+                        break;
+                    case lagrange_no_boundary_interpolation:
+                        BOOST_CHECK_THROW( interpolator.interpolate( epoch ),
+                                           tudat::exceptions::LagrangeInterpolationOutOfBoundsError< IndependentVariableType > );
+                        BOOST_CHECK_THROW( interpolator.interpolateDerivative( epoch ),
+                                           tudat::exceptions::LagrangeInterpolationOutOfBoundsError< IndependentVariableType > );
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            // Node at the upper end of the range in which an interpolating polynomial is used (the last node for the shifted
+            // interval option)
+            BOOST_CHECK_EQUAL( interpolator.interpolate( nodes.at( lastIndex + 1 ) ), values.at( lastIndex + 1 ) );
+            BOOST_CHECK_CLOSE_FRACTION(
+                    interpolator.interpolateDerivative( nodes.at( lastIndex + 1 ) ),
+                    evaluatePolynomialDerivative( coefficients, offsets.at( lastIndex + 1 ) / offsetScale ) / offsetScale,
+                    1.0E-10 );
+
+            // Extrapolation with the polynomial through the first/last nodes
+            if( isShiftedInterval )
+            {
+                for( const double offset : { -75.0, 9975.25 } )
+                {
+                    BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolate( baseEpoch + offset ),
+                                                evaluatePolynomial( coefficients, offset / offsetScale ),
+                                                1.0E-12 );
+                    BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolateDerivative( baseEpoch + offset ),
+                                                evaluatePolynomialDerivative( coefficients, offset / offsetScale ) / offsetScale,
+                                                1.0E-10 );
+                }
+            }
+        }
+    }
+}
+
+//! Test the tolerance with which a target is taken to coincide with a node: 10 times machine precision, relative to the
+//! absolute value of the independent variable. The data are linear, and zero at the node under consideration: when coinciding,
+//! the tabulated value (exactly zero) is returned, and otherwise the interpolated (non-zero) value
+template< typename IndependentVariableType >
+void testNodeCoincidenceTolerance( const IndependentVariableType baseEpoch )
+{
+    typedef typename scalar_type< IndependentVariableType >::value_type ScalarType;
+
+    const int testNode = 5;
+    const double timeStep = 60.0;
+    std::vector< IndependentVariableType > nodes;
+    std::vector< double > values;
+    for( int i = 0; i < 12; i++ )
+    {
+        nodes.push_back( baseEpoch + static_cast< double >( i ) * timeStep );
+        values.push_back( static_cast< double >( i - testNode ) );
+    }
+    interpolators::LagrangeInterpolator< IndependentVariableType, double > interpolator(
+            nodes, values, 8, interpolators::huntingAlgorithm, interpolators::lagrange_no_boundary_interpolation );
+
+    // Machine precision times absolute value of the node: a target coincides up to 10 times this value; the check that
+    // precedes the computation of this tolerance excludes targets beyond 100 times this value
+    const ScalarType toleranceUnit =
+            std::numeric_limits< ScalarType >::epsilon( ) * std::abs( static_cast< ScalarType >( nodes.at( testNode ) ) );
+    for( const double multiplier : { -300.0, -30.0, -8.0, -0.5, 0.5, 8.0, 30.0, 300.0 } )
+    {
+        const IndependentVariableType epoch = nodes.at( testNode ) + static_cast< ScalarType >( multiplier ) * toleranceUnit;
+        BOOST_CHECK( epoch != nodes.at( testNode ) );
+        if( std::fabs( multiplier ) < 10.0 )
+        {
+            BOOST_CHECK_EQUAL( interpolator.interpolate( epoch ), 0.0 );
+        }
+        else
+        {
+            const double expectedValue = static_cast< double >( static_cast< ScalarType >( epoch - nodes.at( testNode ) ) /
+                                                                static_cast< ScalarType >( timeStep ) );
+            BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolate( epoch ), expectedValue, 1.0E-12 );
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE( test_lagrange_interpolation )
@@ -197,6 +396,80 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_shifted_interval_boundary )
     }
 }
 
+// Test derivative of Lagrange interpolant for 5th order polynomial data with 6 stages, against the analytical derivative inside
+// the domain, at a node and in the extrapolation region (shifted interval boundary handling), and against central finite
+// differences in the cubic spline boundary region
+BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_derivative )
+{
+    const int stages = 6;
+    std::map< int, double > coefficients = getPolynomialCoefficients( stages - 1 );
+    std::map< double, double > dataMap;
+    for( const double independentVariable : getIndependentVariableVector( ) )
+    {
+        dataMap[ independentVariable ] = evaluatePolynomial( coefficients, independentVariable );
+    }
+
+    interpolators::LagrangeInterpolator< double, double > interpolator(
+            dataMap, stages, interpolators::huntingAlgorithm, interpolators::lagrange_shifted_interval_boundary_interpolation );
+    for( const double evaluationPoint : { 3.0, 2.5, -0.05 } )
+    {
+        BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolateDerivative( evaluationPoint ),
+                                    evaluatePolynomialDerivative( coefficients, evaluationPoint ),
+                                    1.0E-11 );
+    }
+
+    // Cubic spline boundary interpolation at the lower and upper edge
+    interpolators::LagrangeInterpolator< double, double > splineBoundaryInterpolator( dataMap, stages );
+    const double finiteDifferenceStep = 1.0E-5;
+    for( const double evaluationPoint : { 0.05, 100.0 } )
+    {
+        BOOST_CHECK_CLOSE_FRACTION( splineBoundaryInterpolator.interpolateDerivative( evaluationPoint ),
+                                    ( splineBoundaryInterpolator.interpolate( evaluationPoint + finiteDifferenceStep ) -
+                                      splineBoundaryInterpolator.interpolate( evaluationPoint - finiteDifferenceStep ) ) /
+                                            ( 2.0 * finiteDifferenceStep ),
+                                    1.0E-6 );
+    }
+
+    // Time independent variable and vector dependent variable, as for tabulated ephemerides
+    std::map< Time, Eigen::VectorXd > vectorDataMap;
+    for( const auto& dataPoint : dataMap )
+    {
+        vectorDataMap[ Time( dataPoint.first ) ] = Eigen::Vector2d( dataPoint.second, -2.0 * dataPoint.second );
+    }
+    interpolators::LagrangeInterpolator< Time, Eigen::VectorXd > vectorInterpolator(
+            vectorDataMap, stages, interpolators::huntingAlgorithm, interpolators::lagrange_shifted_interval_boundary_interpolation );
+    // Time( -0.05 ) is stored as -1 full period plus 3599.95 s which, where long double is double (MSVC, Apple arm64), gives errors
+    // of about 2E-13 s in each difference to a node, and a relative error of about 4E-11 in the extrapolated derivative
+    for( const double evaluationPoint : { 3.0, 2.5, -0.05 } )
+    {
+        Eigen::VectorXd derivative = vectorInterpolator.interpolateDerivative( Time( evaluationPoint ) );
+        BOOST_CHECK_CLOSE_FRACTION( derivative( 0 ), evaluatePolynomialDerivative( coefficients, evaluationPoint ), 1.0E-10 );
+        BOOST_CHECK_CLOSE_FRACTION( derivative( 1 ), -2.0 * evaluatePolynomialDerivative( coefficients, evaluationPoint ), 1.0E-10 );
+    }
+}
+
+// Test derivative close to a node (outside the node tolerance), for data with an offset that is large w.r.t. its variation
+// (as for a position in meters). Without computing the barycentric sums relative to the value at the nearest node, the error is
+// of the order of machine precision times offset divided by distance to node (here 1E-4 relative).
+BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_derivative_near_node )
+{
+    const int stages = 6;
+    std::map< int, double > coefficients = getPolynomialCoefficients( stages - 1 );
+    std::map< double, double > dataMap;
+    for( const double independentVariable : getIndependentVariableVector( ) )
+    {
+        dataMap[ independentVariable ] = evaluatePolynomial( coefficients, independentVariable ) + 1.0E8;
+    }
+
+    interpolators::LagrangeInterpolator< double, double > interpolator( dataMap, stages );
+    for( const double evaluationPoint : { 2.5 - 1.0E-6, 2.5 + 1.0E-6 } )
+    {
+        BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolateDerivative( evaluationPoint ),
+                                    evaluatePolynomialDerivative( coefficients, evaluationPoint ),
+                                    1.0E-6 );
+    }
+}
+
 // Test to check whether the various boundary handling methopds are properly implemented
 BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
 {
@@ -250,7 +523,7 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
                 for( unsigned int j = 0; j < 10; j++ )
                 {
                     double currentTestIndependentVariable =
-                            independentVariableVector.at( i ) + static_cast< double >( i ) * currentStepSize;
+                            independentVariableVector.at( i ) + static_cast< double >( j ) * currentStepSize;
                     double interpolatedValue = lagrangeInterpolator.interpolate( currentTestIndependentVariable );
                     if( testCase < 2 )
                     {
@@ -281,8 +554,8 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
                         10.0;
                 for( unsigned int j = 0; j < 10; j++ )
                 {
-                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 2 ) +
-                            static_cast< double >( i ) * currentStepSize;
+                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 1 ) -
+                            static_cast< double >( j ) * currentStepSize;
                     double interpolatedValue = lagrangeInterpolator.interpolate( currentTestIndependentVariable );
 
                     if( testCase < 2 )
@@ -361,7 +634,7 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_boundary )
                         3.0;
                 for( unsigned int j = 0; j < 3; j++ )
                 {
-                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 2 ) +
+                    double currentTestIndependentVariable = independentVariableVector.at( independentVariableVectorSize - i - 1 ) -
                             static_cast< double >( j ) * currentStepSize;
                     BOOST_CHECK_THROW( lagrangeInterpolator.interpolate( currentTestIndependentVariable ),
                                        tudat::exceptions::LagrangeInterpolationOutOfBoundsError< double > );
@@ -708,6 +981,81 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_partition_of_unity )
                 // Bitwise equality: the interpolated value of a constant function may not depend
                 // on where in the interval it is evaluated.
                 BOOST_CHECK_EQUAL( interpolator.interpolate( currentEpoch ), constantValue );
+            }
+        }
+    }
+}
+
+// Test values and derivatives for polynomial data, for double and Time independent variables and all boundary handling options
+BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_values_and_derivatives )
+{
+    // Double independent variable, at a realistic epoch (seconds since J2000)
+    testPolynomialInterpolation< double >( 4.7E8 );
+
+    // Time independent variable, with the first node: at J2000; just before the end of a period in 2014; 171 years before
+    // J2000; and 1.5 periods before J2000 (nodes on both sides of J2000). The nodes span three period boundaries
+    for( const Time& baseEpoch : { Time( 0, 0.0L ), Time( 130000, 3599.875L ), Time( -1500000, 1800.0L ), Time( -2, 1799.875L ) } )
+    {
+        testPolynomialInterpolation< Time >( baseEpoch );
+    }
+}
+
+// Test tolerance for a target to coincide with a node, for double and Time independent variables
+BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_node_coincidence_tolerance )
+{
+    testNodeCoincidenceTolerance< double >( 4.7E8 );
+    testNodeCoincidenceTolerance< Time >( Time( 130000, 1000.125L ) );
+}
+
+// Test that interpolation with Time nodes is identical (bitwise) to interpolation with the seconds since the first node as
+// independent variable (and the same scalar type), for which all differences are free of rounding errors. An error in the
+// handling of the full periods and seconds of Time objects (differences across period boundaries, negative times, large
+// numbers of full periods) changes the result
+BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_time_period_boundaries )
+{
+    using namespace interpolators;
+
+    const std::vector< double > offsets = getNodeOffsets( );
+    const std::map< int, double > coefficients = getPolynomialCoefficients( 7 );
+    std::vector< double > values;
+    for( const double offset : offsets )
+    {
+        values.push_back( evaluatePolynomial( coefficients, offset / 2048.0 ) );
+    }
+
+    for( const Time& baseEpoch : { Time( 0, 0.0L ), Time( 130000, 3599.875L ), Time( -1500000, 1800.0L ), Time( -2, 1799.875L ) } )
+    {
+        std::vector< Time > nodes;
+        for( const double offset : offsets )
+        {
+            nodes.push_back( baseEpoch + offset );
+        }
+
+        for( int stages = 4; stages <= 8; stages += 2 )
+        {
+            LagrangeInterpolator< Time, double > timeInterpolator(
+                    nodes, values, stages, huntingAlgorithm, lagrange_shifted_interval_boundary_interpolation );
+            LagrangeInterpolator< double, double, long double > offsetInterpolator(
+                    offsets, values, stages, huntingAlgorithm, lagrange_shifted_interval_boundary_interpolation );
+
+            // At each node (fraction 0) and inside each interval
+            for( unsigned int i = 0; i < offsets.size( ) - 1; i++ )
+            {
+                for( const double fraction : { 0.0, 0.125, 0.5, 0.875 } )
+                {
+                    const double offset = offsets.at( i ) + fraction * ( offsets.at( i + 1 ) - offsets.at( i ) );
+                    BOOST_CHECK_EQUAL( timeInterpolator.interpolate( baseEpoch + offset ), offsetInterpolator.interpolate( offset ) );
+                    BOOST_CHECK_EQUAL( timeInterpolator.interpolateDerivative( baseEpoch + offset ),
+                                       offsetInterpolator.interpolateDerivative( offset ) );
+                }
+            }
+
+            // Last node, and outside the domain
+            for( const double offset : { -75.0, offsets.back( ), offsets.back( ) + 75.0 } )
+            {
+                BOOST_CHECK_EQUAL( timeInterpolator.interpolate( baseEpoch + offset ), offsetInterpolator.interpolate( offset ) );
+                BOOST_CHECK_EQUAL( timeInterpolator.interpolateDerivative( baseEpoch + offset ),
+                                   offsetInterpolator.interpolateDerivative( offset ) );
             }
         }
     }

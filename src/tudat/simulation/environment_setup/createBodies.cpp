@@ -63,13 +63,13 @@ std::shared_ptr< RigidBodyPropertiesSettings > resolveRigidBodyPropertiesSetting
         return explicitSettings;
     }
 
-    // The scaled mean moment on gravity settings is retained only for older input files.
+    // The scaled mean moment of inertia on gravity settings is retained only for older input files.
     const double legacyScaledMeanMomentOfInertia = getDeprecatedScaledMeanMomentOfInertia( bodySettings->gravityFieldSettings );
 
     if( explicitSettings == nullptr )
     {
         // Body::setGravityFieldModel already created gravity-derived properties, so new settings are only needed to transfer a
-        // legacy moment. A constant mass specified in BodySettings takes precedence over gravity-derived mass.
+        // deprecated scaled mean moment of inertia. A constant mass specified in BodySettings takes precedence over gravity-derived mass.
         return ( std::isnan( bodySettings->constantMass ) && std::isfinite( legacyScaledMeanMomentOfInertia ) )
                 ? fromGravityFieldRigidBodyPropertiesSettings( legacyScaledMeanMomentOfInertia )
                 : nullptr;

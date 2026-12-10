@@ -81,6 +81,10 @@ Functions
 
    yarkovsky_parameter
 
+   marsden_acceleration_coefficients
+
+   marsden_time_offset
+
    constant_rotation_rate
 
    rotation_pole_position
@@ -127,7 +131,13 @@ Functions
 
    ground_station_position
 
+   ground_station_linear_velocity
+
    reference_point_position
+
+   displacement_love_number
+
+   displacement_shida_number
 
    camera_pointing_correction
 
@@ -244,6 +254,10 @@ Functions
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.yarkovsky_parameter
 
+.. autofunction:: tudatpy.dynamics.parameters_setup.marsden_acceleration_coefficients
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.marsden_time_offset
+
 .. autofunction:: tudatpy.dynamics.parameters_setup.constant_rotation_rate
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.rotation_pole_position
@@ -290,7 +304,13 @@ Functions
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.ground_station_position
 
+.. autofunction:: tudatpy.dynamics.parameters_setup.ground_station_linear_velocity
+
 .. autofunction:: tudatpy.dynamics.parameters_setup.reference_point_position
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.displacement_love_number
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.displacement_shida_number
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.camera_pointing_correction
 

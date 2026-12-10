@@ -28,6 +28,7 @@
 #include "tudat/basics/tudatTypeTraits.h"
 #include "tudat/basics/utilities.h"
 #include "tudat/simulation/environment_setup/body.h"
+#include "tudat/astro/system_models/vehicleSystems.h"
 #include "tudat/io/serialization/base.h"
 #include "tudat/simulation/estimation_setup/observationOutput.h"
 #include "tudat/simulation/estimation_setup/observationsProcessing.h"
@@ -1894,7 +1895,8 @@ public:
             set->setLinkEnds( newLinkDefinition );
         }
 
-        observationSetList_ = createSortedObservationSetList< ObservationScalarType, TimeType >( singleSets );
+        // Re-sort all observation sets (including those not selected by the parser) by their updated link ends
+        observationSetList_ = createSortedObservationSetList< ObservationScalarType, TimeType >( getSingleObservationSets( ) );
         setObservationSetIndices( );
         setConcatenatedObservationsAndTimes( );
     }
@@ -1969,7 +1971,8 @@ public:
             }
         }
 
-        observationSetList_ = createSortedObservationSetList< ObservationScalarType, TimeType >( singleSets );
+        // Re-sort all observation sets (including those not selected by the parser) by their updated link ends
+        observationSetList_ = createSortedObservationSetList< ObservationScalarType, TimeType >( getSingleObservationSets( ) );
         setObservationSetIndices( );
         setConcatenatedObservationsAndTimes( );
     }
@@ -2008,7 +2011,8 @@ public:
             set->setLinkEnds( newLinkDefinition );
         }
 
-        observationSetList_ = createSortedObservationSetList< ObservationScalarType, TimeType >( singleSets );
+        // Re-sort all observation sets (including those not selected by the parser) by their updated link ends
+        observationSetList_ = createSortedObservationSetList< ObservationScalarType, TimeType >( getSingleObservationSets( ) );
         setObservationSetIndices( );
         setConcatenatedObservationsAndTimes( );
     }

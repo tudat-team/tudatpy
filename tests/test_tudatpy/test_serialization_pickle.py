@@ -102,6 +102,9 @@ class TestAccelerationSettingsPickle:
     def test_yarkovsky(self):
         assert_roundtrip(acc.yarkovsky(0.1))
 
+    def test_marsden(self):
+        assert_roundtrip(acc.marsden(1.0e-8, 2.0e-9, 3.0e-10, time_offset=86400.0))
+
     def test_thrust_from_engines(self):
         assert_roundtrip(acc.thrust_from_engines(["engine1", "engine2"]))
 
@@ -513,6 +516,7 @@ class TestPolymorphicDispatch:
         ),
         ("empirical", lambda: acc.empirical(constant_acceleration=np.array([1, 2, 3]))),
         ("yarkovsky", lambda: acc.yarkovsky(0.1)),
+        ("marsden", lambda: acc.marsden(1.0e-8, 2.0e-9, 3.0e-10)),
         ("thrust_from_engines", lambda: acc.thrust_from_engines(["engine1"])),
         ("rtg", lambda: acc.rtg(np.array([0.1, 0.0, 0.0]), 0.1, 0.0)),
         (
@@ -702,7 +706,7 @@ class TestSimulationBasedPickle:
     @staticmethod
     def _run_propagation():
         """Run a simple propagation and return the dynamics simulator."""
-        from tudatpy.interface import spice
+        from tudatpy.data_input.environment_data import spice
         from tudatpy.astro import element_conversion
         from tudatpy.astro.time_representation import DateTime
         from tudatpy.dynamics import environment_setup, propagation_setup, simulator
@@ -759,7 +763,7 @@ class TestSimulationBasedPickle:
     def test_propagation_termination_details_from_hybrid(self):
         """Pickle roundtrip for PropagationTerminationDetailsFromHybridCondition."""
         pytest.importorskip("spice")
-        from tudatpy.interface import spice
+        from tudatpy.data_input.environment_data import spice
         from tudatpy.astro import element_conversion
         from tudatpy.astro.time_representation import DateTime
         from tudatpy.dynamics import environment_setup, propagation_setup, simulator
@@ -807,7 +811,7 @@ class TestSimulationBasedPickle:
     def test_single_arc_variational_simulation_results(self):
         """Pickle roundtrip for SingleArcVariationalSimulationResults."""
         pytest.importorskip("spice")
-        from tudatpy.interface import spice
+        from tudatpy.data_input.environment_data import spice
         from tudatpy.astro import element_conversion
         from tudatpy.astro.time_representation import DateTime
         from tudatpy.dynamics import environment_setup, propagation_setup, simulator

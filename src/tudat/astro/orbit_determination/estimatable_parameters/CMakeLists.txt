@@ -17,6 +17,7 @@ set(estimatable_parameters_SOURCES
   "tidalLoveNumber.cpp"
   "specularDiffuseReflectivity.cpp"
   "panelMaterialProperty.cpp"
+  "marsdenAccelerationParameters.cpp"
 )
 
 # Set the header files.
@@ -37,6 +38,8 @@ set(estimatable_parameters_HEADERS
   "observationBiasParameter.h"
   "ppnParameters.h"
   "groundStationPosition.h"
+  "groundStationLinearVelocity.h"
+  "displacementLoveNumber.h"
   "referencePointPosition.h"
   "cameraPointingCorrection.h"
   "equivalencePrincipleViolationParameter.h"
@@ -54,6 +57,7 @@ set(estimatable_parameters_HEADERS
   "panelMaterialProperty.h"
   "polynomialClockCorrections.h"
   "iauRotationModelParameters.h"
+  "marsdenAccelerationParameters.h"
 )
 
 

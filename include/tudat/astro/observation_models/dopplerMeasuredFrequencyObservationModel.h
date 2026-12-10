@@ -33,6 +33,7 @@ namespace observation_models
 inline double getMeasuredFrequencyDopplerScalingFactor(
         const std::function< double( std::vector< basic_astrodynamics::FrequencyBands > frequencyBands, double time ) >
                 receivedFrequencyFunction,
+        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter,
         const observation_models::LinkEndType referenceLinkEnd,
         const std::vector< Eigen::Vector6d >& linkEndStates,
         const std::vector< double >& linkEndTimes,
@@ -52,7 +53,9 @@ inline double getMeasuredFrequencyDopplerScalingFactor(
     }
 
     double transmissionTime = linkEndTimes.at( 0 );
-    double frequency = receivedFrequencyFunction( frequencyBands, transmissionTime );
+    const double utcTransmissionTime = timeScaleConverter->getCurrentTime< double >(
+            basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTime, Eigen::Vector3d::Zero( ) );
+    double frequency = receivedFrequencyFunction( frequencyBands, utcTransmissionTime );
 
     // Moyer (2000), eq. 13-59
     return frequency / physical_constants::getSpeedOfLight< double >( );
@@ -206,7 +209,8 @@ public:
 
         // Get the frequency of the transmitter
         ObservationScalarType transmittedFrequency =
-                frequencyInterpolator_->template getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( transmitterUtcTime );
+                frequencyInterpolator_->template getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( transmitterUtcTime,
+                                                                                                                  uplinkBand );
 
         // Calculate the Doppler observable
         ObservationScalarType dopplerMultiplicationTerm = twoWayDopplerModel_->getMultiplicationTerm( );

@@ -8,10 +8,13 @@
  *    http://tudat.tudelft.nl/LICENSE.
  */
 
+#include "tudat/astro/aerodynamics/aerodynamicAcceleration.h"
 #include "tudat/astro/basic_astro/accelerationModelTypes.h"
 #include "tudat/astro/basic_astro/torqueModelTypes.h"
 #include "tudat/astro/ephemerides/frameManager.h"
 #include "tudat/astro/gravitation/basicSolidBodyTideGravityFieldVariations.h"
+#include "tudat/astro/gravitation/thirdBodyPerturbation.h"
+#include "tudat/astro/propulsion/thrustAccelerationModel.h"
 #include "tudat/simulation/propagation_setup/createEnvironmentUpdater.h"
 #include "tudat/simulation/environment_setup/createFlightConditions.h"
 #include "tudat/astro/aerodynamics/panelledAerodynamicCoefficientInterface.h"
@@ -670,8 +673,7 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                                 std::dynamic_pointer_cast< aerodynamics::AerodynamicAcceleration >(
                                         accelerationModelIterator->second.at( i ) );
                         auto panelledAerodynamicCoefficientInterface =
-                                std::dynamic_pointer_cast< aerodynamics::PanelledAerodynamicCoefficientInterface >(
-                                        aerodynamicAcceleration->getCoefficientInterface( ) );
+                                aerodynamics::getPanelledCoefficientInterface( aerodynamicAcceleration->getCoefficientInterface( ) );
                         if( panelledAerodynamicCoefficientInterface != nullptr )
                         {
                             singleAccelerationUpdateNeeds[ body_segment_orientation_update ].push_back( acceleratedBodyIterator->first );
@@ -769,7 +771,7 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                             {
                                 std::string bodyTrackedByPanel =
                                         paneledRadiationPressureTargetModel->getBodyFixedPanels( ).at( j )->getTrackedBody( );
-                                if( bodyTrackedByPanel != bodyTrackedByPanel )
+                                if( bodyTrackedByPanel != "" )
                                 {
                                     singleAccelerationUpdateNeeds[ body_translational_state_update ].push_back( bodyTrackedByPanel );
                                 }
@@ -784,7 +786,7 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                                 for( unsigned int j = 0; j < it.second.size( ); j++ )
                                 {
                                     std::string bodyTrackedByPanel = it.second.at( j )->getTrackedBody( );
-                                    if( bodyTrackedByPanel != bodyTrackedByPanel )
+                                    if( bodyTrackedByPanel != "" )
                                     {
                                         singleAccelerationUpdateNeeds[ body_translational_state_update ].push_back( bodyTrackedByPanel );
                                     }
@@ -815,9 +817,14 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                         singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( accelerationModelIterator->first );
                         singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
                                 accelerationModelIterator->first );
-                        singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
-                        singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
-                                acceleratedBodyIterator->first );
+                        // Accelerated body without spherical harmonic gravity field is a point mass in this model
+                        if( std::dynamic_pointer_cast< gravitation::SphericalHarmonicsGravityField >(
+                                    bodies.at( acceleratedBodyIterator->first )->getGravityFieldModel( ) ) != nullptr )
+                        {
+                            singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
+                            singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
+                                    acceleratedBodyIterator->first );
+                        }
                         break;
                     case full_two_body_spherical_harmonic_gravity:
                         singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( accelerationModelIterator->first );
@@ -860,9 +867,14 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                         singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( accelerationModelIterator->first );
                         singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
                                 accelerationModelIterator->first );
-                        singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
-                        singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
-                                acceleratedBodyIterator->first );
+                        // Accelerated body without spherical harmonic gravity field is a point mass in this model
+                        if( std::dynamic_pointer_cast< gravitation::SphericalHarmonicsGravityField >(
+                                    bodies.at( acceleratedBodyIterator->first )->getGravityFieldModel( ) ) != nullptr )
+                        {
+                            singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
+                            singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
+                                    acceleratedBodyIterator->first );
+                        }
 
                         std::shared_ptr< gravitation::ThirdBodyMutualSphericalHarmonicsGravitationalAccelerationModel >
                                 thirdBodyAcceleration = std::dynamic_pointer_cast<
@@ -1068,6 +1080,8 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                     case yarkovsky_acceleration:
                         break;
                     case gravitational_parameter_rate_acceleration:
+                        break;
+                    case marsden_acceleration:
                         break;
                     case custom_acceleration:
                         break;

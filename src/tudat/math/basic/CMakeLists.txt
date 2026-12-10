@@ -24,6 +24,7 @@ set(basic_mathematics_SOURCES
         "coordinateConversions.cpp"
         "linearAlgebra.cpp"
         "leastSquaresEstimation.cpp"
+        "leastSquaresPolynomialFit.cpp"
         "rotationRepresentations.cpp"
         )
 
@@ -47,6 +48,7 @@ set(basic_mathematics_HEADERS
         "linearAlgebra.h"
         "mathematicalConstants.h"
         "leastSquaresEstimation.h"
+        "leastSquaresPolynomialFit.h"
         "rotationRepresentations.h"
         "sphericalHarmonicTransformations.h"
         "wignerDMatrices.h"
@@ -56,4 +58,5 @@ set(basic_mathematics_HEADERS
 TUDAT_ADD_LIBRARY("basic_mathematics"
         "${basic_mathematics_SOURCES}"
         "${basic_mathematics_HEADERS}"
+        PUBLIC_LINKS tudat_basics
         )

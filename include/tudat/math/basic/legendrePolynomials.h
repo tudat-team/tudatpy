@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "tudat/math/basic/mathematicalConstants.h"
+#include "tudat/basics/parallelFor.h"
 
 namespace tudat
 {
@@ -116,7 +117,11 @@ public:
      */
     double getLegendrePolynomial( const int degree, const int order ) const;
 
-    double getLegendrePolynomialWithoutCheck( const int degree, const int order ) const;
+    // Defined here (not in the source file), since it is called for each coefficient in spherical harmonic computations
+    double getLegendrePolynomialWithoutCheck( const int degree, const int order ) const
+    {
+        return legendreValues_.at( degree * ( maximumOrder_ + 1 ) + order );
+    }
 
     //! Get first derivative of Legendre polynomial value from the cache.
     /*!
@@ -127,7 +132,11 @@ public:
      */
     double getLegendrePolynomialDerivative( const int degree, const int order ) const;
 
-    double getLegendrePolynomialDerivativeWithoutCheck( const int degree, const int order ) const;
+    // Defined here (not in the source file), since it is called for each coefficient in spherical harmonic computations
+    double getLegendrePolynomialDerivativeWithoutCheck( const int degree, const int order ) const
+    {
+        return legendreDerivatives_.at( degree * ( maximumOrder_ + 1 ) + order );
+    }
 
     //! Get second derivative of Legendre polynomial value from the cache.
     /*!
@@ -138,7 +147,11 @@ public:
      */
     double getLegendrePolynomialSecondDerivative( const int degree, const int order ) const;
 
-    double getLegendrePolynomialSecondDerivativeWithoutCheck( const int degree, const int order ) const;
+    // Defined here (not in the source file), since it is called for each coefficient in spherical harmonic computations
+    double getLegendrePolynomialSecondDerivativeWithoutCheck( const int degree, const int order ) const
+    {
+        return legendreSecondDerivatives_.at( degree * ( maximumOrder_ + 1 ) + order );
+    }
 
     //! Function to get the maximum degree of cache.
     /*!
@@ -194,6 +207,21 @@ public:
         currentPolynomialParameter_ = TUDAT_NAN;
     }
 
+    //! Local execution policy; independent copies own independent cache storage.
+    void setNumberOfThreads( const int numberOfThreads )
+    {
+        utilities::validateNumberOfThreads( numberOfThreads );
+        numberOfThreads_ = numberOfThreads;
+    }
+    int getNumberOfThreads( ) const
+    {
+        return numberOfThreads_;
+    }
+    void invalidate( )
+    {
+        currentPolynomialParameter_ = TUDAT_NAN;
+    }
+
     double getVerticalLegendreValuesComputationMultipliersOne( const int degree, const int order );
 
     double getVerticalLegendreValuesComputationMultipliersTwo( const int degree, const int order );
@@ -204,6 +232,7 @@ public:
     }
 
 private:
+    int numberOfThreads_ = 1;
     //! Maximum degree of cache.
     int maximumDegree_;
 

@@ -82,7 +82,7 @@ std::vector< std::pair< std::string, std::shared_ptr< BodySettings > > > determi
  *  - nullptr, if gravity field settings but no rigid body properties settings are defined. The existing rigid body properties are
  *    then retained: those derived from the gravity field (created when setting the gravity field), or those created from the
  *    constant mass of the body settings, if defined. The exception is a deprecated scaled mean moment of inertia without a
- *    constant mass, for which new gravity-derived settings with this moment are returned.
+ *    constant mass, for which new gravity-derived settings with this scaled mean moment of inertia are returned.
  *  - New gravity-derived settings, if gravity field settings and gravity-derived rigid body properties settings are defined. Their
  *    scaled mean moment of inertia is that of the rigid body properties settings, if defined (not NaN), and the deprecated one
  *    of the gravity field settings otherwise.
@@ -344,6 +344,10 @@ SystemOfBodies createSystemOfBodies( const BodyListSettings& bodySettings )
  * @return List of bodies created
  */
 simulation_setup::SystemOfBodies createSimplifiedSystemOfBodies( const double secondsSinceJ2000 = 0 );
+
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
+extern template SystemOfBodies createSystemOfBodies< double, double >( const BodyListSettings& bodySettings );
+#endif
 
 }  // namespace simulation_setup
 
