@@ -56,7 +56,7 @@ std::complex< double > calculateSolidBodyTideSingleCoefficientSetCorrectionFromA
     Eigen::Vector3d sphericalPosition = coordinate_conversions::convertCartesianToSpherical( relativeBodyFixedPosition );
 
     // Calculate amplitude and argument of tide
-    double tideAmplitude = basic_mathematics::computeLegendrePolynomialExplicit(
+    double tideAmplitude = basic_mathematics::computeLegendrePolynomial(
                                    degree, order, std::sin( mathematical_constants::PI / 2.0 - sphericalPosition.y( ) ) ) *
             basic_mathematics::calculateLegendreGeodesyNormalizationFactor( degree, order );
     std::complex< double > tideArgument = static_cast< double >( order ) * std::complex< double >( 0.0, sphericalPosition( 2 ) );
