@@ -31,7 +31,6 @@
 namespace py = pybind11;
 namespace tss = tudat::simulation_setup;
 namespace trf = tudat::reference_frames;
-namespace tp = tudat::physical_constants;
 namespace ta = tudat::aerodynamics;
 namespace tio = tudat::input_output;
 
@@ -631,7 +630,7 @@ space_weather_file : str, default = :func:`~tudatpy.data_input.resource_paths.ge
 use_storm_conditions : bool, default = false
     Boolean to define whether to use sub-daily Ap values when querying the NRLMSISE model, which is relevant under geomagnetic storm conditions (see `NRLMSISE code <https://github.com/tudat-team/nrlmsise-00-cmake/blob/master/nrlmsise-00.h>`_, setting this variable to true sets ``switches[9]`` to -1, with resulting details of Ap values defined in ``ap_array``).
 use_anomalous_oxygen : bool, default = true
-    Boolean to define whether to use anomalous oxygen when querying the NRLMSISE model (if true, using ``gtd7d`` function, if false using ``gtd7`` function in `NRLMSISE code <https://github.com/tudat-team/nrlmsise-00-cmake/blob/master/nrlmsise-00.h>`_)
+    Boolean to define whether to use anomalous oxygen when querying the NRLMSISE model (if true, using ``gtd7d`` function, if false using ``gtd7`` function in `NRLMSISE code <https://github.com/tudat-team/nrlmsise-00-cmake/blob/master/nrlmsise-00.h>`_). Anomalous oxygen is included in the total number density, mean molar mass, ratio of specific heats and mean free path only if it is included in the mass density.
 
 Returns
 -------
@@ -639,7 +638,11 @@ AtmosphereSettings
     Instance of the :class:`~tudatpy.dynamics.environment_setup.atmosphere.AtmosphereSettings` class
 
 
-
+Notes
+-----
+The mean molar mass and specific gas constant follow from the number densities and molar masses of the species, and the
+pressure from the ideal gas law with these. The ratio of specific heats also follows from the species, with 3 degrees of
+freedom for atoms and 5 for molecules (vibration is neglected).
 
 
 Examples
@@ -663,7 +666,7 @@ using the NRLMSISE-00 global reference model:
                                                                          tss::pressure_dependent_atmosphere,
                                                                          tss::temperature_dependent_atmosphere } ),
                       "..." ),
-           py::arg( "specific_gas_constant" ) = tp::SPECIFIC_GAS_CONSTANT_AIR,
+           py::arg( "specific_gas_constant" ) = TUDAT_NAN,
            py::arg( "ratio_of_specific_heats" ) = 1.4,
            R"doc(
 Create atmosphere settings from tabulated data.
@@ -674,10 +677,23 @@ atmosphere_data_file : str
     Path to the file containing the tabulated atmosphere data.
 dependent_variable_names : list[AtmosphereDependentVariables], default = [tabulated_density, tabulated_pressure, tabulated_temperature]
     Atmosphere variables contained in the data file, in column order.
-specific_gas_constant : float, default = SPECIFIC_GAS_CONSTANT_AIR
-    Specific gas constant used by the atmosphere model.
+specific_gas_constant : float, default = nan
+    Constant specific gas constant, used only if the data file contains neither the specific gas constant, nor the molar mass,
+    nor the density, pressure and temperature (from which it is otherwise computed as :math:`R = p / ( \rho T )`, for which the
+    value for air is used, with a warning, where the density, pressure or temperature is not positive). If the data file defines
+    it, a provided value is not used and a warning is printed. If it is not provided and not defined by the data file, the value
+    for air (``SPECIFIC_GAS_CONSTANT_AIR``) is used.
 ratio_of_specific_heats : float, default = 1.4
-    Ratio of specific heats used by the atmosphere model.
+    Ratio of specific heats used by the atmosphere model, unless the data file contains it. Unlike the specific gas constant,
+    it is not derived from the data file, so it does not follow changes in composition. For the US76 table at 400 km, for
+    instance, the specific gas constant is 520 J/(kg K) (mostly atomic oxygen, with a ratio of specific heats of about 1.63),
+    so the default value of 1.4 gives a speed of sound that is about 7 % too low.
+
+Notes
+-----
+If the data file contains the specific gas constant or the molar mass :math:`M` (with :math:`R = R_{u} / M`), the specific gas
+constant is taken from it, and the tabulated density, pressure and temperature need not follow the ideal gas law with it.
+Negative tabulated pressures or temperatures (e.g. from extrapolation) are set to 0, with a warning printed once per variable.
 )doc" );
 
     m.def( "us76",
@@ -688,7 +704,10 @@ ratio_of_specific_heats : float, default = 1.4
 
  Function for creating US76 standard atmosphere model settings. The model is defined using tabulated data for density, pressure and temperature,
  from an altitude of -5 km up to 1000 km. Up to 100 km, a data point is provided every 100 m. Above 100 km, a data point is provided every 1 km. The data
- are interpolated using a cubic spline interpolator. Note that this model is specific to Earth's atmosphere.
+ are interpolated using a cubic spline interpolator. Note that this model is specific to Earth's atmosphere. The specific gas constant
+ follows from the tabulated density, pressure and temperature, :math:`R = p / ( \rho T )`, and the ratio of specific heats is 1.4.
+ Above 86 km, where the composition changes, this constant ratio of specific heats is not consistent with the specific gas
+ constant (e.g. 1.4 instead of about 1.63 at 400 km, where the speed of sound is then about 7 % too low).
 
  Returns
  -------
@@ -912,9 +931,9 @@ ratio_of_specific_heats : float, default = 1.4
 
  Notes
  -----
- At present, the scaled atmosphere model only supports scaling of the density value.
- For cases where the density is used to compute other atmospheric quantities (such as pressure using hydrostatic equilibrium),
- this calculation is performed using the `unscaled` density!
+ Only the amount of gas is scaled, not its composition or temperature, so the temperature, mean molar mass, specific gas
+ constant and ratio of specific heats (and therefore the speed of sound) are those of the unscaled model. The pressure follows
+ the scaled density through the ideal gas law, :math:`p = \rho R T`.
 
 
 
@@ -970,9 +989,9 @@ ratio_of_specific_heats : float, default = 1.4
 
  Notes
  -----
- At present, the scaled atmosphere model only supports scaling of the density value.
- For cases where the density is used to compute other atmospheric quantities (such as pressure using hydrostatic equilibrium),
- this calculation is performed using the `unscaled` density!
+ Only the amount of gas is scaled, not its composition or temperature, so the temperature, mean molar mass, specific gas
+ constant and ratio of specific heats (and therefore the speed of sound) are those of the unscaled model. The pressure follows
+ the scaled density through the ideal gas law, :math:`p = \rho R T`.
 
 
 
@@ -1032,7 +1051,8 @@ ratio_of_specific_heats : float, default = 1.4
      distribution. Create using :func:`~tudatpy.data_input.environment_data.coma.coma_model_file_processor`.
 
  molecular_weight : float
-     Molecular weight (molar mass) of the gas species [kg/mol]. For water vapor (H2O), use 0.018015 kg/mol.
+     Molecular weight (molar mass) :math:`M` of the gas species [kg/mol], which defines the specific gas constant
+     :math:`R = R_{u} / M`. For water vapor (H2O), use 0.018015 kg/mol.
 
  max_degree : int, default = -1
      Maximum spherical harmonic degree to use in density calculations. Set to -1 to automatically
@@ -1127,7 +1147,8 @@ ratio_of_specific_heats : float, default = 1.4
      or load from pre-existing Stokes coefficient CSV files.
 
  molecular_weight : float
-     Molecular weight (molar mass) of the gas species [kg/mol]. For water vapor (H2O), use 0.018015 kg/mol.
+     Molecular weight (molar mass) :math:`M` of the gas species [kg/mol], which defines the specific gas constant
+     :math:`R = R_{u} / M`. For water vapor (H2O), use 0.018015 kg/mol.
 
  max_degree : int, default = -1
      Maximum spherical harmonic degree to use in density calculations. Set to -1 to automatically
@@ -1277,7 +1298,7 @@ max_order : int, default = -1
     the maximum order available in the dataset.
 
 gamma : float, default = 1.33
-    Heat capacity ratio (gamma = Cp/Cv) for the gas species. Default value 1.33 is
+    Ratio of specific heats (gamma = Cp/Cv) for the gas species. Default value 1.33 is
     appropriate for water vapor.
 
 Examples
@@ -1327,7 +1348,7 @@ max_order : int, default = -1
     the maximum order available in the dataset.
 
 gamma : float, default = 1.33
-    Heat capacity ratio (gamma = Cp/Cv) for the gas species. Default value 1.33 is
+    Ratio of specific heats (gamma = Cp/Cv) for the gas species. Default value 1.33 is
     appropriate for water vapor.
 
 Examples
@@ -1376,6 +1397,13 @@ Returns
 -------
 AtmosphereSettings
     Instance of the :class:`~tudatpy.dynamics.environment_setup.atmosphere.AtmosphereSettings` class
+
+Notes
+-----
+The mean molar mass and specific gas constant follow from the number densities and molar masses of the species, and the
+pressure from the ideal gas law with these. The ratio of specific heats also follows from the species, with 3 degrees of
+freedom for atoms and 5 for molecules (vibration is neglected). This gives 1.4 for CO2, against about 1.29 to 1.38 at 150 to
+300 K when its vibration is included.
 
 Examples
 --------
@@ -1632,6 +1660,13 @@ In this example, we create Mars DTM atmosphere settings with a custom space weat
 	    Vertical coordinate with which the MCD is queried. With ``radius_from_centre``, Tudat passes the distance from
 	    the centre of Mars and MCD computes the height above its own topography. Always use ``radius_from_centre`` within
 	    a numerical propagation (see :class:`~tudatpy.dynamics.environment_setup.atmosphere.McdVerticalCoordinate`).
+
+	Notes
+	-----
+	The specific gas constant and ratio of specific heats are those of the MCD (its extra variables 61 and 60, computed from
+	its composition). The MCD computes its density from its pressure and temperature with a separately interpolated gas
+	constant, so the density, pressure and temperature follow the ideal gas law with this specific gas constant only
+	approximately.
 
 	Examples
 	--------

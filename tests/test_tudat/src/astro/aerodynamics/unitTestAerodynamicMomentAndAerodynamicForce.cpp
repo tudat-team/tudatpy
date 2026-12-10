@@ -1497,10 +1497,13 @@ BOOST_AUTO_TEST_CASE( test_specific_gas_constant_from_atmosphere )
     const double exponentialGasConstant = 400.0;
     const double constantTemperatureGasConstant = 450.0;
     std::vector< std::shared_ptr< AtmosphereSettings > > atmosphereSettings = {
-        exponentialAtmosphereSettings( 7.2E3, 290.0, 1.225, exponentialGasConstant ),
+        exponentialAtmosphereSettings( 7.2E3, 1.225, 290.0, exponentialGasConstant ),
         std::make_shared< CustomConstantTemperatureAtmosphereSettings >(
                 []( double, double, double, double ) { return 1.0E-11; }, 1000.0, constantTemperatureGasConstant ),
-        nrlmsise00AtmosphereSettings( )
+        nrlmsise00AtmosphereSettings( ),
+        scaledAtmosphereSettings( exponentialAtmosphereSettings( 7.2E3, 1.225, 290.0, exponentialGasConstant ), 2.0, false ),
+        marsDtmAtmosphereSettings( ),
+        getDefaultAtmosphereModelSettings( "Earth", 0.0, 0.0 )
     };
 
     for( unsigned int i = 0; i < atmosphereSettings.size( ); i++ )
@@ -1540,6 +1543,8 @@ BOOST_AUTO_TEST_CASE( test_specific_gas_constant_from_atmosphere )
                 std::dynamic_pointer_cast< AtmosphericFlightConditions >( bodies.at( "Vehicle" )->getFlightConditions( ) );
         flightConditions->updateConditions( 0.0 );
 
+        // The scaled exponential atmosphere has the gas constant of the exponential atmosphere; Mars DTM and the tabulated
+        // (US76) default Earth atmosphere are checked with the ideal gas law only
         double expectedGasConstant = exponentialGasConstant;
         if( i == 1 )
         {
@@ -1554,8 +1559,28 @@ BOOST_AUTO_TEST_CASE( test_specific_gas_constant_from_atmosphere )
                                                 flightConditions->getCurrentGeodeticLatitude( ),
                                                 flightConditions->getCurrentUtc( ) );
         }
-        BOOST_CHECK_CLOSE_FRACTION( flightConditions->getAerodynamicCoefficientIndependentVariables( ).at( 0 ),
-                                    expectedGasConstant,
+        const double gasConstant = flightConditions->getAerodynamicCoefficientIndependentVariables( ).at( 0 );
+        if( i < 4 )
+        {
+            BOOST_CHECK_CLOSE_FRACTION( gasConstant, expectedGasConstant, 10.0 * std::numeric_limits< double >::epsilon( ) );
+        }
+
+        // Ideal gas law, p = rho R T
+        BOOST_CHECK_CLOSE_FRACTION(
+                flightConditions->getCurrentPressure( ),
+                flightConditions->getCurrentDensity( ) * gasConstant * flightConditions->getCurrentFreestreamTemperature( ),
+                10.0 * std::numeric_limits< double >::epsilon( ) );
+
+        // Speed of sound, c = sqrt( gamma R T )
+        std::shared_ptr< AtmosphereModel > atmosphereModel = bodies.at( "Earth" )->getAtmosphereModel( );
+        const double ratioOfSpecificHeats = atmosphereModel->getRatioOfSpecificHeats(
+                flightConditions->getCurrentAltitude( ),
+                flightConditions->getCurrentLongitude( ),
+                atmosphereModel->getUseGeodeticLatitude( ) ? flightConditions->getCurrentGeodeticLatitude( )
+                                                           : flightConditions->getCurrentLatitude( ),
+                atmosphereModel->getUseUtc( ) ? flightConditions->getCurrentUtc( ) : 0.0 );
+        BOOST_CHECK_CLOSE_FRACTION( flightConditions->getCurrentSpeedOfSound( ),
+                                    std::sqrt( ratioOfSpecificHeats * gasConstant * flightConditions->getCurrentFreestreamTemperature( ) ),
                                     10.0 * std::numeric_limits< double >::epsilon( ) );
     }
 }

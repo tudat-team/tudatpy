@@ -163,7 +163,7 @@ Can be used for a custom coefficient interface with other variables, at the expe
             .value( "specific_gas_constant_dependent",
                     ta::AerodynamicCoefficientsIndependentVariables::specific_gas_constant_dependent,
                     R"doc(
-      Specific gas constant of the atmosphere, computed as :math:`R = p / ( \rho T )` from the pressure, density and temperature
+      Specific gas constant of the atmosphere, from :meth:`~tudatpy.dynamics.environment.AtmosphereModel.get_specific_gas_constant`
       of the atmosphere model.
       )doc" )
             .export_values( );
@@ -518,7 +518,7 @@ void expose_aerodynamic_coefficient_setup( py::module& m )
              C_{\tau} &= \sin \delta \cos \delta \left( 1 + \mathrm{erf}( s \cos \delta ) \right) + \frac{\sin \delta}{s \sqrt{\pi}} e^{-s^{2} \cos^{2} \delta}
 
         with :math:`s = V / \sqrt{2 R T_{\infty}}` the speed ratio, :math:`V` the airspeed, :math:`T_{\infty}` the freestream temperature,
-        :math:`R` the specific gas constant of the atmosphere (from its pressure, density and temperature), :math:`T_{W}` the panel temperature and :math:`\alpha_{E}` the panel energy accommodation coefficient.
+        :math:`R` the specific gas constant of the atmosphere, :math:`T_{W}` the panel temperature and :math:`\alpha_{E}` the panel energy accommodation coefficient.
         The square root is the ratio of the reflected to the incoming molecule speed, for re-emitted molecules with an average energy of :math:`2 kT`.
         Values of :math:`\alpha_{E}` fitted with the :math:`3/2 kT` form of the reflected energy do not carry over directly to this model.
 )doc" )
@@ -534,7 +534,7 @@ void expose_aerodynamic_coefficient_setup( py::module& m )
              C_{\tau} &= C_{D} \sin \delta - C_{L} \cos \delta
 
         with :math:`C_{D}` and :math:`C_{L}` the panel drag and lift coefficients, :math:`T_{i} = V^{2} / ( 3 R )` the kinetic temperature
-        of the incoming flow, :math:`V` the airspeed, :math:`R` the specific gas constant of the atmosphere (from its pressure, density and temperature), :math:`T_{W}` the panel temperature and
+        of the incoming flow, :math:`V` the airspeed, :math:`R` the specific gas constant of the atmosphere, :math:`T_{W}` the panel temperature and
         :math:`\alpha_{E}` the panel energy accommodation coefficient.
 )doc" );
 

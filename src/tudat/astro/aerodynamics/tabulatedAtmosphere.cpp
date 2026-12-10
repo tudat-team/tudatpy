@@ -11,6 +11,7 @@
 
 #include "tudat/astro/aerodynamics/tabulatedAtmosphere.h"
 
+#include <cmath>
 #include <iostream>
 
 #include "tudat/io/matrixTextFileReader.h"
@@ -104,6 +105,24 @@ void TabulatedAtmosphere::createAtmosphereInterpolators( )
         throw std::runtime_error(
                 "Error, tabulated atmosphere must be initialized with at least "
                 "density, pressure and temperature." );
+    }
+
+    // Use the constant specific gas constant only if it does not follow from the table (see getSpecificGasConstant)
+    const bool isGasConstantFromTable = dependentVariablesDependency_.at( gas_constant_dependent_atmosphere ) ||
+            dependentVariablesDependency_.at( molar_mass_dependent_atmosphere ) ||
+            ( dependentVariablesDependency_.at( density_dependent_atmosphere ) &&
+              dependentVariablesDependency_.at( pressure_dependent_atmosphere ) &&
+              dependentVariablesDependency_.at( temperature_dependent_atmosphere ) );
+    if( isGasConstantFromTable && !std::isnan( specificGasConstant_ ) )
+    {
+        std::cerr << "Warning when creating tabulated atmosphere, the specific gas constant follows from the table, so the provided "
+                     "constant value of "
+                  << specificGasConstant_ << " J/(kg K) is not used." << std::endl;
+        specificGasConstant_ = TUDAT_NAN;
+    }
+    else if( !isGasConstantFromTable && std::isnan( specificGasConstant_ ) )
+    {
+        specificGasConstant_ = physical_constants::SPECIFIC_GAS_CONSTANT_AIR;
     }
 
     // Assign values to default boundary handling methods
@@ -316,6 +335,109 @@ void TabulatedAtmosphere::createMultiDimensionalAtmosphereInterpolators( )
                 huntingAlgorithm,
                 boundaryHandling_,
                 defaultExtrapolationValue_.at( dependentVariableIndices_.at( 5 ) ) );
+    }
+}
+
+double TabulatedAtmosphere::getSpecificGasConstant( const double altitude,
+                                                    const double longitude,
+                                                    const double latitude,
+                                                    const double time )
+{
+    if( dependentVariablesDependency_.at( gas_constant_dependent_atmosphere ) )
+    {
+        // Get list of independent variables
+        std::vector< double > independentVariableData;
+        for( unsigned int i = 0; i < numberOfIndependentVariables_; i++ )
+        {
+            switch( independentVariables_.at( i ) )
+            {
+                case altitude_dependent_atmosphere:
+                    independentVariableData.push_back( altitude );
+                    break;
+                case longitude_dependent_atmosphere:
+                    independentVariableData.push_back( longitude );
+                    break;
+                case latitude_dependent_atmosphere:
+                    independentVariableData.push_back( latitude );
+                    break;
+                case time_dependent_atmosphere:
+                    independentVariableData.push_back( time );
+                    break;
+            }
+        }
+
+        // Give output
+
+        try
+        {
+            return interpolatorForGasConstant_->interpolate( independentVariableData );
+        }
+        catch( std::runtime_error& caughtException )
+        {
+            throw std::runtime_error( "Error in tabulated gas constant.\nOriginal error: " + std::string( caughtException.what( ) ) );
+        }
+    }
+    else if( dependentVariablesDependency_.at( molar_mass_dependent_atmosphere ) )
+    {
+        return physical_constants::MOLAR_GAS_CONSTANT / getMolarMass( altitude, longitude, latitude, time );
+    }
+    else if( dependentVariablesDependency_.at( density_dependent_atmosphere ) &&
+             dependentVariablesDependency_.at( pressure_dependent_atmosphere ) &&
+             dependentVariablesDependency_.at( temperature_dependent_atmosphere ) )
+    {
+        // Ideal gas law, p = rho R T, which does not define R at zero density (where there is no aerodynamic force), pressure or
+        // temperature; the value for air is used there
+        const double density = getDensity( altitude, longitude, latitude, time );
+        const double pressure = getPressure( altitude, longitude, latitude, time );
+        const double temperature = getTemperature( altitude, longitude, latitude, time );
+        if( density > 0.0 && pressure > 0.0 && temperature > 0.0 )
+        {
+            return pressure / ( density * temperature );
+        }
+        else
+        {
+            if( !isGasConstantFallbackWarningPrinted_ )
+            {
+                std::cerr << "Warning, tabulated atmosphere density, pressure or temperature is not positive, so the specific gas "
+                             "constant p / ( rho T ) is undefined there and the value for air is used. This warning is printed only once "
+                             "for this atmosphere model."
+                          << std::endl;
+                isGasConstantFallbackWarningPrinted_ = true;
+            }
+            return physical_constants::SPECIFIC_GAS_CONSTANT_AIR;
+        }
+    }
+    else
+    {
+        return specificGasConstant_;
+    }
+}
+
+double TabulatedAtmosphere::replaceNegativeValueWithZero( const double value, bool& isWarningPrinted, const std::string& variableName )
+{
+    if( value < 0.0 )
+    {
+        if( !isWarningPrinted )
+        {
+            std::cerr << "Warning, tabulated atmosphere " << variableName
+                      << " is negative, it is set to 0. This warning is printed only once for this variable of this atmosphere model."
+                      << std::endl;
+            isWarningPrinted = true;
+        }
+        return 0.0;
+    }
+    return value;
+}
+
+double TabulatedAtmosphere::getMeanMolarMass( const double altitude, const double longitude, const double latitude, const double time )
+{
+    if( dependentVariablesDependency_.at( molar_mass_dependent_atmosphere ) )
+    {
+        return getMolarMass( altitude, longitude, latitude, time );
+    }
+    else
+    {
+        return AtmosphereModel::getMeanMolarMass( altitude, longitude, latitude, time );
     }
 }
 

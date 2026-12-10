@@ -48,13 +48,18 @@ Fundamental physical constants used in physics and astronomy.
 
     Universal molar gas constant in :math:`\mathrm{J}/(\mathrm{mol} \, \mathrm{K})` :cite:p:`nistconstants`. Also known as universal gas constant.
 
+.. autodata:: tudatpy.constants.AVOGADRO_CONSTANT
+
+    Avogadro constant in :math:`\mathrm{mol}^{-1}` :cite:p:`nistconstants`.
+
 .. autodata:: tudatpy.constants.PLANCK_CONSTANT
 
     Planck constant in :math:`\mathrm{J} \, \mathrm{s}` :cite:p:`nistconstants`.
 
 .. autodata:: tudatpy.constants.BOLTZMANN_CONSTANT
 
-    Boltzmann constant - gas constant per particle in :math:`\mathrm{m}^{2} \, \mathrm{kg} / ( \mathrm{s}^{2} \, \mathrm{K} )` :cite:p:`nistconstants`.
+    Boltzmann constant - gas constant per particle in :math:`\mathrm{m}^{2} \, \mathrm{kg} / ( \mathrm{s}^{2} \, \mathrm{K} )`, computed as
+    the molar gas constant divided by the Avogadro constant (consistent with :cite:p:`nistconstants`).
 
 .. autodata:: tudatpy.constants.STEFAN_BOLTZMANN_CONSTANT
 

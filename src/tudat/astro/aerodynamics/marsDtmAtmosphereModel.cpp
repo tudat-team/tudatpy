@@ -1,8 +1,10 @@
 
+#include <cmath>
 #include <iostream>
 #include <fstream>
 #include <vector>
 #include "tudat/astro/aerodynamics/marsDtmAtmosphereModel.h"
+#include "tudat/astro/aerodynamics/gasProperties.h"
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/math/basic/legendrePolynomials.h"
 #include "tudat/astro/basic_astro/unitConversions.h"
@@ -183,10 +185,29 @@ double computeSolarLongitudeFromTime( const double time )
 }
 
 MarsDtmAtmosphereModel::MarsDtmAtmosphereModel( const std::function< double( const double ) > f107Function ):
-    polarRadius_( 3378.0e3 ),                                                                      // polar radius of Mars
-    filename_( paths::getAtmosphereTablesPath( ) + "/dtm_mars.dat" ),                              // file name of the coefficients
-    f107Function_( f107Function ), alpha_( { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.38, -0.40, 0.0 } ),  // thermal diffusion coefficients
-    mmass_( { 44.01, 16.00, 28.0, 40.0, 28.0, 32.0, 4.0, 1.0, 2.0 } )                              // molar mass of the species
+    polarRadius_( 3378.0e3 ),                                          // polar radius of Mars
+    filename_( paths::getAtmosphereTablesPath( ) + "/dtm_mars.dat" ),  // file name of the coefficients
+    f107Function_( f107Function ),
+    // Thermal diffusion factors of the species (neglected for all but He and H)
+    alpha_( { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, THERMAL_DIFFUSION_FACTOR_HELIUM, THERMAL_DIFFUSION_FACTOR_ATOMIC_HYDROGEN, 0.0 } ),
+    mmass_( { MOLAR_MASS_CARBON_DIOXIDE * 1.0E3,  // molar mass of the species, in g/mol
+              MOLAR_MASS_ATOMIC_OXYGEN * 1.0E3,
+              MOLAR_MASS_NITROGEN * 1.0E3,
+              MOLAR_MASS_ARGON * 1.0E3,
+              MOLAR_MASS_CARBON_MONOXIDE * 1.0E3,
+              MOLAR_MASS_OXYGEN * 1.0E3,
+              MOLAR_MASS_HELIUM * 1.0E3,
+              MOLAR_MASS_ATOMIC_HYDROGEN * 1.0E3,
+              MOLAR_MASS_HYDROGEN * 1.0E3 } ),
+    degreesOfFreedom_( { DEGREES_OF_FREEDOM_CARBON_DIOXIDE,
+                         DEGREES_OF_FREEDOM_ATOMIC_OXYGEN,
+                         DEGREES_OF_FREEDOM_NITROGEN,
+                         DEGREES_OF_FREEDOM_ARGON,
+                         DEGREES_OF_FREEDOM_CARBON_MONOXIDE,
+                         DEGREES_OF_FREEDOM_OXYGEN,
+                         DEGREES_OF_FREEDOM_HELIUM,
+                         DEGREES_OF_FREEDOM_ATOMIC_HYDROGEN,
+                         DEGREES_OF_FREEDOM_HYDROGEN } )
 {
     // std::cout<<"MarsDtmAtmosphereModel constructor"<<std::endl;
     coefficients_ = loadCoefficients( filename_ );  // load the coefficients from the file
@@ -195,6 +216,32 @@ MarsDtmAtmosphereModel::MarsDtmAtmosphereModel( const std::function< double( con
     Ls_ = 0.0;
     // std::cout << "Loaded Matrix values:" << std::endl;
     // std::cout << coefficients_[0][3] << "\t";
+}
+
+double MarsDtmAtmosphereModel::getSpeedOfSound( const double altitude, const double longitude, const double latitude, const double time )
+{
+    // Ideal gas, c = sqrt( gamma R T ), with R = R_u n / rho
+    computeProperties( altitude, longitude, latitude, time );
+    return std::sqrt( currentRatioOfSpecificHeats_ * physical_constants::MOLAR_GAS_CONSTANT * currentMolarDensity_ / currentDensity_ *
+                      currentTemperature_z );
+}
+
+double MarsDtmAtmosphereModel::getRatioOfSpecificHeats( const double altitude,
+                                                        const double longitude,
+                                                        const double latitude,
+                                                        const double time )
+{
+    computeProperties( altitude, longitude, latitude, time );
+    return currentRatioOfSpecificHeats_;
+}
+
+double MarsDtmAtmosphereModel::getSpecificGasConstant( const double altitude,
+                                                       const double longitude,
+                                                       const double latitude,
+                                                       const double time )
+{
+    computeProperties( altitude, longitude, latitude, time );
+    return physical_constants::MOLAR_GAS_CONSTANT * currentMolarDensity_ / currentDensity_;
 }
 
 // function to compute the local true solar time
@@ -567,6 +614,7 @@ double MarsDtmAtmosphereModel::getTotalDensity( const double altitude,
     double rho0;
     double rho = 0;
     double molarDensity = 0.0;
+    double sumOfDegreesOfFreedom = 0.0;
     int indexm = 0;
     for( int col = 7; col < 25; col += 2 )
     {
@@ -575,10 +623,15 @@ double MarsDtmAtmosphereModel::getTotalDensity( const double altitude,
         double gl = computeGl_Subr( latitude, longitude, minutes_, hours_, day_, month_, year_, col );
 
         rho += rho0 * fi * exp( gl );
-        molarDensity += rho0 * fi * exp( gl ) / mmass_[ indexm ];  // mol/cm3
+        const double speciesMolarDensity = rho0 * fi * exp( gl ) / mmass_[ indexm ];  // mol/cm3
+        molarDensity += speciesMolarDensity;
+        sumOfDegreesOfFreedom += speciesMolarDensity * degreesOfFreedom_[ indexm ];
         indexm += 1;
     }
     currentMolarDensity_ = molarDensity * 1.0E6;  // mol/m3
+
+    // Ratio of specific heats, gamma = 1 + 2 n / sum( n_i f_i ), with f_i the degrees of freedom of species i
+    currentRatioOfSpecificHeats_ = 1.0 + 2.0 * molarDensity / sumOfDegreesOfFreedom;
     return rho * 1000;
 }
 

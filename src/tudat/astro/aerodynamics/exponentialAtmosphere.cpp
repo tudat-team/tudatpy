@@ -67,6 +67,24 @@ ExponentialAtmosphere::ExponentialAtmosphere( const BodiesWithPredefinedExponent
     }
 }
 
+double ExponentialAtmosphere::getSpecificGasConstant( const double, const double, const double, const double )
+{
+    if( specificGasConstant_ != specificGasConstant_ )
+    {
+        throw std::runtime_error( "Error, exponential atmosphere specific gas constant not defined" );
+    }
+    return specificGasConstant_;
+}
+
+double ExponentialAtmosphere::getRatioOfSpecificHeats( const double, const double, const double, const double )
+{
+    if( ratioOfSpecificHeats_ != ratioOfSpecificHeats_ )
+    {
+        throw std::runtime_error( "Error, exponential atmosphere ratio of specific heats not defined" );
+    }
+    return ratioOfSpecificHeats_;
+}
+
 }  // namespace aerodynamics
 
 }  // namespace tudat

@@ -62,11 +62,14 @@ public:
      *  Default constructor.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue Default value to be used for extrapolation, in case of use_default_value or
@@ -77,7 +80,7 @@ public:
                          const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                                         pressure_dependent_atmosphere,
                                                                                                         temperature_dependent_atmosphere },
-                         const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+                         const double specificGasConstant = TUDAT_NAN,
                          const double ratioOfSpecificHeats = 1.4,
                          const std::vector< interpolators::BoundaryInterpolationType >& boundaryHandling = {},
                          const std::vector< std::vector< std::pair< double, double > > >& defaultExtrapolationValue = {} ):
@@ -100,8 +103,9 @@ public:
      *  Constructor with default gas constant and specific heat ratio.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
@@ -116,7 +120,7 @@ public:
         TabulatedAtmosphere( atmosphereTableFile,
                              independentVariablesNames,
                              dependentVariablesNames,
-                             physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+                             TUDAT_NAN,
                              1.4,
                              boundaryHandling,
                              defaultExtrapolationValue )
@@ -130,7 +134,9 @@ public:
      *      containing altitude (first column), and the associated density, pressure and density values
      *      in the second, third and fourth columns.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue Default value to be used for extrapolation, in case of use_default_value or
@@ -140,7 +146,7 @@ public:
                          const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                                         pressure_dependent_atmosphere,
                                                                                                         temperature_dependent_atmosphere },
-                         const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+                         const double specificGasConstant = TUDAT_NAN,
                          const double ratioOfSpecificHeats = 1.4,
                          const interpolators::BoundaryInterpolationType boundaryHandling = interpolators::use_boundary_value,
                          const double defaultExtrapolationValue = IdentityElement::getAdditionIdentity< double >( ) ):
@@ -160,8 +166,9 @@ public:
      *  Constructor.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
@@ -174,8 +181,8 @@ public:
                          const std::vector< interpolators::BoundaryInterpolationType >& boundaryHandling,
                          const std::vector< double >& defaultExtrapolationValue ):
         atmosphereTableFile_( atmosphereTableFile ), independentVariables_( independentVariablesNames ),
-        dependentVariables_( dependentVariablesNames ), specificGasConstant_( physical_constants::SPECIFIC_GAS_CONSTANT_AIR ),
-        ratioOfSpecificHeats_( 1.4 ), boundaryHandling_( boundaryHandling )
+        dependentVariables_( dependentVariablesNames ), specificGasConstant_( TUDAT_NAN ), ratioOfSpecificHeats_( 1.4 ),
+        boundaryHandling_( boundaryHandling )
     {
         // Assign default values
         defaultExtrapolationValue_.resize( dependentVariablesNames.size( ) );
@@ -263,7 +270,8 @@ public:
 
     //! Get local pressure.
     /*!
-     *  Returns the local pressure of the atmosphere in Newton per meter^2, at the specified conditions.
+     *  Returns the local pressure of the atmosphere in Newton per meter^2, at the specified conditions. A negative value (e.g.
+     *  from extrapolation) is set to 0, with a warning printed once.
      *  \param altitude Altitude  at which pressure is to be computed.
      *  \param longitude Longitude at which pressure is to be computed.
      *  \param latitude Latitude at which pressure is to be computed.
@@ -296,7 +304,8 @@ public:
         // Give output
         try
         {
-            return interpolatorForPressure_->interpolate( independentVariableData );
+            return replaceNegativeValueWithZero(
+                    interpolatorForPressure_->interpolate( independentVariableData ), isNegativePressureWarningPrinted_, "pressure" );
         }
         catch( std::runtime_error& caughtException )
         {
@@ -306,7 +315,8 @@ public:
 
     //! Get local temperature.
     /*!
-     *  Returns the local temperature of the atmosphere in Kelvin, at the specified conditions.
+     *  Returns the local temperature of the atmosphere in Kelvin, at the specified conditions. A negative value (e.g. from
+     *  extrapolation) is set to 0, with a warning printed once.
      *  \param altitude Altitude at which temperature is to be computed
      *  \param longitude Longitude at which temperature is to be computed.
      *  \param latitude Latitude at which temperature is to be computed.
@@ -339,7 +349,9 @@ public:
         // Give output
         try
         {
-            return interpolatorForTemperature_->interpolate( independentVariableData );
+            return replaceNegativeValueWithZero( interpolatorForTemperature_->interpolate( independentVariableData ),
+                                                 isNegativeTemperatureWarningPrinted_,
+                                                 "temperature" );
         }
         catch( std::runtime_error& caughtException )
         {
@@ -349,7 +361,10 @@ public:
 
     //! Get specific gas constant.
     /*!
-     *  Returns the specific gas constant of the atmosphere in J/(kg K), at the specified conditions.
+     *  Returns the specific gas constant of the atmosphere in J/(kg K), at the specified conditions: the tabulated value if
+     *  available, otherwise the one from the tabulated molar mass if available, otherwise p / ( rho T ) if density, pressure
+     *  and temperature are tabulated (the value for air, with a warning printed once, where the density, pressure or
+     *  temperature is not positive), otherwise the constant value.
      *  \param altitude Altitude at which specific gas constant is to be computed.
      *  \param longitude Longitude at which specific gas constant is to be computed.
      *  \param latitude Latitude at which specific gas constant is to be computed.
@@ -359,51 +374,15 @@ public:
     double getSpecificGasConstant( const double altitude,
                                    const double longitude = 0.0,
                                    const double latitude = 0.0,
-                                   const double time = 0.0 )
-    {
-        if( dependentVariablesDependency_.at( gas_constant_dependent_atmosphere ) )
-        {
-            // Get list of independent variables
-            std::vector< double > independentVariableData;
-            for( unsigned int i = 0; i < numberOfIndependentVariables_; i++ )
-            {
-                switch( independentVariables_.at( i ) )
-                {
-                    case altitude_dependent_atmosphere:
-                        independentVariableData.push_back( altitude );
-                        break;
-                    case longitude_dependent_atmosphere:
-                        independentVariableData.push_back( longitude );
-                        break;
-                    case latitude_dependent_atmosphere:
-                        independentVariableData.push_back( latitude );
-                        break;
-                    case time_dependent_atmosphere:
-                        independentVariableData.push_back( time );
-                        break;
-                }
-            }
-
-            // Give output
-
-            try
-            {
-                return interpolatorForGasConstant_->interpolate( independentVariableData );
-            }
-            catch( std::runtime_error& caughtException )
-            {
-                throw std::runtime_error( "Error in tabulated gas constant.\nOriginal error: " + std::string( caughtException.what( ) ) );
-            }
-        }
-        else
-        {
-            return specificGasConstant_;
-        }
-    }
+                                   const double time = 0.0 );
 
     //! Get ratio of specific heats.
     /*!
-     *  Returns the ratio of specific heats of the atmosphere at the specified conditions.
+     *  Returns the ratio of specific heats of the atmosphere at the specified conditions: the tabulated value if available,
+     *  otherwise the constant value. Note that, unlike the specific gas constant (see getSpecificGasConstant), it is not
+     *  derived from the table, so the constant value does not follow changes in composition. For the US76 table above 86 km,
+     *  for instance, the specific gas constant from p / ( rho T ) is 520 J/(kg K) at 400 km (mostly atomic oxygen, for which
+     *  the ratio of specific heats is about 1.63), while the constant value is 1.4, so the speed of sound is about 7 % too low.
      *  \param altitude Altitude at which ratio of specific heats is to be computed
      *  \param longitude Longitude at which ratio of specific heats is to be computed.
      *  \param latitude Latitude at which ratio of specific heats is to be computed.
@@ -507,6 +486,9 @@ public:
         }
     }
 
+    //! Get mean molar mass in kg/mol: the tabulated molar mass if available, otherwise from the specific gas constant.
+    double getMeanMolarMass( const double altitude, const double longitude, const double latitude, const double time );
+
     //! Get local speed of sound in the atmosphere.
     /*!
      *  Returns the speed of sound in the atmosphere in m/s.
@@ -531,6 +513,9 @@ private:
      *  function also checks the compatibility of (in)dependent variables and determines which (in)dependent variables are in use.
      */
     void createAtmosphereInterpolators( );
+
+    //! Function to replace a negative interpolated value by 0, with a warning printed once per variable
+    double replaceNegativeValueWithZero( const double value, bool& isWarningPrinted, const std::string& variableName );
 
     //! Create interpolators for specified dependent variables, taking into consideration the number
     //! of independent variables (which is greater than one).
@@ -574,8 +559,18 @@ private:
     //! ratio of specific heats are located.
     std::vector< unsigned int > dependentVariableIndices_;
 
-    //! Specific gas constant of the atmosphere.
+    //! Constant specific gas constant of the atmosphere, used only if it does not follow from the table.
     double specificGasConstant_;
+
+    //! Whether the warning that the value for air is used for the specific gas constant (at zero density, pressure or
+    //! temperature) has been printed.
+    bool isGasConstantFallbackWarningPrinted_ = false;
+
+    //! Whether the warning that a negative tabulated pressure is set to 0 has been printed.
+    bool isNegativePressureWarningPrinted_ = false;
+
+    //! Whether the warning that a negative tabulated temperature is set to 0 has been printed.
+    bool isNegativeTemperatureWarningPrinted_ = false;
 
     //! Ratio of specific heats of the atmosphere at constant pressure and constant volume.
     double ratioOfSpecificHeats_;

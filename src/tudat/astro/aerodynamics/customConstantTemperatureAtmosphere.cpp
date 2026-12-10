@@ -159,6 +159,26 @@ CustomConstantTemperatureAtmosphere::CustomConstantTemperatureAtmosphere(
     }
 }
 
+double CustomConstantTemperatureAtmosphere::getSpecificGasConstant( const double, const double, const double, const double )
+{
+    return specificGasConstant_;
+}
+
+double CustomConstantTemperatureAtmosphere::getRatioOfSpecificHeats( const double, const double, const double, const double )
+{
+    return ratioOfSpecificHeats_;
+}
+
+double CustomNumberDensityAtmosphere::getSpecificGasConstant( const double, const double, const double, const double )
+{
+    return physical_constants::MOLAR_GAS_CONSTANT / molarMass_;
+}
+
+double CustomNumberDensityAtmosphere::getRatioOfSpecificHeats( const double, const double, const double, const double )
+{
+    return ratioOfSpecificHeats_;
+}
+
 }  // namespace aerodynamics
 
 }  // namespace tudat

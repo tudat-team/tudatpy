@@ -16,6 +16,7 @@ set(aerodynamics_SOURCES
         "aerodynamicTorque.cpp"
         "aerodynamicForce.cpp"
         "aerodynamics.cpp"
+        "atmosphereModel.cpp"
         "customConstantTemperatureAtmosphere.cpp"
         "exponentialAtmosphere.cpp"
         "hypersonicLocalInclinationAnalysis.cpp"

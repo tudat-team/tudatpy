@@ -415,12 +415,8 @@ BOOST_AUTO_TEST_CASE( testReasonAfterPropagationErrorCaught )
     std::vector< AtmosphereDependentVariables > dependentVariables = { density_dependent_atmosphere,
                                                                        pressure_dependent_atmosphere,
                                                                        temperature_dependent_atmosphere };
-    bodySettings.at( "Earth" )->atmosphereSettings =
-            std::make_shared< TabulatedAtmosphereSettings >( tabulatedAtmosphereFile,
-                                                             dependentVariables,
-                                                             physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
-                                                             1.4,
-                                                             interpolators::extrapolate_at_boundary );
+    bodySettings.at( "Earth" )->atmosphereSettings = std::make_shared< TabulatedAtmosphereSettings >(
+            tabulatedAtmosphereFile, dependentVariables, TUDAT_NAN, 1.4, interpolators::extrapolate_at_boundary );
 
     SystemOfBodies bodies = createSystemOfBodies( bodySettings );
 
