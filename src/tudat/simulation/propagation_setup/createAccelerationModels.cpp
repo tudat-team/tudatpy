@@ -552,18 +552,43 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
                     "when making mutual spherical harmonics gravity acceleration on " + nameOfBodyUndergoingAcceleration;
             throw std::runtime_error( errorMessage );
         }
-        else if( sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration == nullptr )
-        {
-            std::string errorMessage = "Error " + nameOfBodyUndergoingAcceleration + " does not have a spherical harmonics gravity field " +
-                    "when making mutual spherical harmonics gravity acceleration on " + nameOfBodyUndergoingAcceleration;
-            throw std::runtime_error( errorMessage );
-        }
         else
         {
+            int maximumDegreeOfUndergoingBody, maximumOrderOfUndergoingBody;
+            if( !acceleratedBodyIsCentralBody )
+            {
+                maximumDegreeOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumDegreeOfBodyUndergoingAcceleration_;
+                maximumOrderOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumOrderOfBodyUndergoingAcceleration_;
+            }
+            else
+            {
+                maximumDegreeOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumDegreeOfCentralBody_;
+                maximumOrderOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumOrderOfCentralBody_;
+            }
+
+            // A body undergoing the acceleration without spherical harmonic gravity field (e.g. a spacecraft) is a point mass, for
+            // which the rotation is irrelevant
+            std::function< Eigen::Quaterniond( ) > rotationToGlobalFrameOfBodyUndergoingAcceleration = [ bodyUndergoingAcceleration ]( ) {
+                return bodyUndergoingAcceleration->getCurrentRotationToGlobalFrame( );
+            };
+            if( sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration == nullptr )
+            {
+                if( maximumDegreeOfUndergoingBody != 0 || maximumOrderOfUndergoingBody != 0 )
+                {
+                    throw std::runtime_error( "Error " + nameOfBodyUndergoingAcceleration +
+                                              " does not have a spherical harmonics gravity field when making mutual spherical harmonics "
+                                              "gravity acceleration on it, so its maximum degree and order must be 0" );
+                }
+                sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration = std::make_shared< SphericalHarmonicsGravityField >( 0.0, 1.0 );
+                rotationToGlobalFrameOfBodyUndergoingAcceleration = []( ) { return Eigen::Quaterniond::Identity( ); };
+            }
+
             std::function< double( ) > gravitationalParameterFunction;
 
-            // Create function returning summed gravitational parameter of the two bodies.
-            if( useCentralBodyFixedFrame == false )
+            // Create function returning summed gravitational parameter of the two bodies, if the body undergoing the
+            // acceleration has a gravity field.
+            const bool useMutualAttraction = useCentralBodyFixedFrame && bodyUndergoingAcceleration->getGravityFieldModel( ) != nullptr;
+            if( useMutualAttraction == false )
             {
                 gravitationalParameterFunction = [ sphericalHarmonicsGravityFieldOfBodyExertingAcceleration ]( ) {
                     return sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getGravitationalParameter( );
@@ -577,8 +602,8 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
                             return sphericalHarmonicsGravityFieldOfBodyExertingAcceleration->getGravitationalParameter( );
                         };
                 std::function< double( ) > gravitationalParameterOfBodyUndergoingAcceleration =
-                        [ sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration ]( ) {
-                            return sphericalHarmonicsGravityFieldOfBodyUndergoingAcceleration->getGravitationalParameter( );
+                        [ gravityField = bodyUndergoingAcceleration->getGravityFieldModel( ) ]( ) {
+                            return gravityField->getGravitationalParameter( );
                         };
                 gravitationalParameterFunction = std::bind( &utilities::sumFunctionReturn< double >,
                                                             gravitationalParameterOfBodyExertingAcceleration,
@@ -586,18 +611,6 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
             }
 
             // Create acceleration object.
-
-            int maximumDegreeOfUndergoingBody, maximumOrderOfUndergoingBody;
-            if( !acceleratedBodyIsCentralBody )
-            {
-                maximumDegreeOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumDegreeOfBodyUndergoingAcceleration_;
-                maximumOrderOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumOrderOfBodyUndergoingAcceleration_;
-            }
-            else
-            {
-                maximumDegreeOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumDegreeOfCentralBody_;
-                maximumOrderOfUndergoingBody = mutualSphericalHarmonicsSettings->maximumOrderOfCentralBody_;
-            }
 
             // The central term of the field of the body exerting the acceleration may be excluded
             SphericalHarmonicsBlock cosineCoefficientBlockOfBodyExertingAcceleration(
@@ -633,8 +646,8 @@ std::shared_ptr< gravitation::MutualSphericalHarmonicsGravitationalAccelerationM
                                              maximumDegreeOfUndergoingBody + 1,
                                              maximumOrderOfUndergoingBody + 1 ),
                     [ bodyExertingAcceleration ]( ) { return bodyExertingAcceleration->getCurrentRotationToGlobalFrame( ); },
-                    [ bodyUndergoingAcceleration ]( ) { return bodyUndergoingAcceleration->getCurrentRotationToGlobalFrame( ); },
-                    useCentralBodyFixedFrame );
+                    rotationToGlobalFrameOfBodyUndergoingAcceleration,
+                    useMutualAttraction );
         }
     }
     return accelerationModel;
