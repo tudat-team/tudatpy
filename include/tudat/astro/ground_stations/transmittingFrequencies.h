@@ -119,6 +119,29 @@ public:
         }
     }
 
+    /*! Templated function to compute the integral of the transmitted frequency over an interval of given length.
+     *
+     * Templated function to compute the integral of the transmitted frequency from a start time over an interval of given length,
+     * without rounding the length to the resolution of TimeType: the integral up to the (rounded) end time is corrected with the
+     * frequency at the end time times the rounding of the end time.
+     *
+     * @param quadratureStartTime Start time of integration interval.
+     * @param intervalLength Length of integration interval (may be negative).
+     * @param frequencyBand Frequency band for which to compute the frequency integral (if any).
+     * @return Frequency integral
+     */
+    template< typename ObservationScalarType = double, typename TimeType = Time >
+    ObservationScalarType getTemplatedFrequencyIntegralFromIntervalLength(
+            const TimeType& quadratureStartTime,
+            const ObservationScalarType intervalLength,
+            const std::optional< basic_astrodynamics::FrequencyBands >& frequencyBand )
+    {
+        const TimeType quadratureEndTime = static_cast< TimeType >( quadratureStartTime + intervalLength );
+        return getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >( quadratureStartTime, quadratureEndTime, frequencyBand ) +
+                getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( quadratureEndTime, frequencyBand ) *
+                ( intervalLength - static_cast< ObservationScalarType >( quadratureEndTime - quadratureStartTime ) );
+    }
+
     /*! Function to retrieve the interpolator to be used for a given frequency band.
      *
      * Function to retrieve the interpolator to be used for a given frequency band. Single-band interpolators are not

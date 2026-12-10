@@ -268,13 +268,15 @@ public:
         TimeType receptionTdbEndTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, receptionUtcEndTime, nominalReceivingStationState );
 
-        // Length (TDB) of the count at the receiver, from the count time, not from the count edges (see computeTdbMinusUtcChange)
+        // Length (TDB) of the count at the receiver, from the count time, not from the count edges (see
+        // earth_orientation::getTdbMinusUtcChange)
         const ObservationScalarType receptionTdbIntervalLength = static_cast< ObservationScalarType >( integrationTime ) +
-                computeTdbMinusUtcChange( receptionTdbStartTime,
-                                          receptionTdbEndTime,
-                                          receptionUtcStartTime,
-                                          receptionUtcEndTime,
-                                          nominalReceivingStationState );
+                earth_orientation::getTdbMinusUtcChange< ObservationScalarType, TimeType >( timeScaleConverter_,
+                                                                                            receptionTdbStartTime,
+                                                                                            receptionTdbEndTime,
+                                                                                            receptionUtcStartTime,
+                                                                                            receptionUtcEndTime,
+                                                                                            nominalReceivingStationState );
 
         Eigen::Vector3d nominalTransmittingStationState = ( stationStates_.count( transmitter ) == 0 )
                 ? Eigen::Vector3d::Zero( )
@@ -344,21 +346,18 @@ public:
 
         // Length (UTC) of the count at the transmitter, from the length at the receiver, not from the count edges
         const ObservationScalarType transmissionUtcIntervalLength = receptionTdbIntervalLength - lightTimeChange -
-                computeTdbMinusUtcChange( transmissionTdbStartTime,
-                                          transmissionTdbEndTime,
-                                          transmissionUtcStartTime,
-                                          transmissionUtcEndTime,
-                                          nominalTransmittingStationState );
+                earth_orientation::getTdbMinusUtcChange< ObservationScalarType, TimeType >( timeScaleConverter_,
+                                                                                            transmissionTdbStartTime,
+                                                                                            transmissionTdbEndTime,
+                                                                                            transmissionUtcStartTime,
+                                                                                            transmissionUtcEndTime,
+                                                                                            nominalTransmittingStationState );
 
-        // Frequency integral between the count edges, corrected to the length of the count: the edges are rounded to the resolution
-        // of TimeType (4.5E-13 s where long double is double), which would enter the observable as frequency x rounding / count time
+        // Frequency integral over the length of the count, not between the count edges: the edges are rounded to the resolution of
+        // TimeType (4.5E-13 s where long double is double), which would enter the observable as frequency x rounding / count time
         ObservationScalarType transmitterFrequencyIntegral =
-                frequencyInterpolator_->template getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >(
-                        transmissionUtcStartTime, transmissionUtcEndTime, uplinkBand ) +
-                frequencyInterpolator_->template getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( transmissionUtcEndTime,
-                                                                                                                  uplinkBand ) *
-                        ( transmissionUtcIntervalLength -
-                          static_cast< ObservationScalarType >( transmissionUtcEndTime - transmissionUtcStartTime ) );
+                frequencyInterpolator_->template getTemplatedFrequencyIntegralFromIntervalLength< ObservationScalarType, TimeType >(
+                        transmissionUtcStartTime, transmissionUtcIntervalLength, uplinkBand );
 
         // Moyer (2000), eq. 13-54
         Eigen::Matrix< ObservationScalarType, 1, 1 > observation =
@@ -430,24 +429,6 @@ public:
     }
 
 private:
-    /*! Change of TDB - UTC at a station from the start to the end of a count, without differencing the count edges, whose rounding
-     * to the resolution of TimeType would remain in the result. The change of TDB - TT is evaluated directly. The change of TT - UTC
-     * over a count is normally zero; where the edges show a change well above their rounding (1E-9 s), it is used as is.
-     */
-    ObservationScalarType computeTdbMinusUtcChange( const TimeType tdbStartTime,
-                                                    const TimeType tdbEndTime,
-                                                    const TimeType utcStartTime,
-                                                    const TimeType utcEndTime,
-                                                    const Eigen::Vector3d& stationPosition )
-    {
-        const ObservationScalarType tdbMinusTtChange = static_cast< ObservationScalarType >(
-                timeScaleConverter_->getTDBminusTT( static_cast< double >( tdbEndTime ), stationPosition ) -
-                timeScaleConverter_->getTDBminusTT( static_cast< double >( tdbStartTime ), stationPosition ) );
-        const ObservationScalarType ttMinusUtcChange =
-                static_cast< ObservationScalarType >( ( tdbEndTime - utcEndTime ) - ( tdbStartTime - utcStartTime ) ) - tdbMinusTtChange;
-        return tdbMinusTtChange + ( std::fabs( ttMinusUtcChange ) > 1.0E-9 ? ttMinusUtcChange : 0.0 );
-    }
-
     // Function to compute the light time of the start or end of the Doppler integration time, setting the frequencies (for
     // ionosphere/corona) if needed
     TimeType computeArcLightTime( const std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcObservationModel,
