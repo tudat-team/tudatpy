@@ -27,6 +27,20 @@ body:
 
 - type: textarea
   attributes:
+    label: "Full error message:"
+    description: >
+      If an error occurred, paste its complete output, from the first "Traceback" line to the end,
+      without shortening, rewording or translating it. If loading tudatpy fails (for example
+      "DLL load failed while importing kernel"), the error includes a report on loading tudatpy.
+      If it does not, print that report with the same Python as the failing code:
+      `python -m tudatpy._dll_report`, or in a notebook
+      `import tudatpy._dll_report as r; print(r.report())`.
+    render: text
+  validations:
+    required: false
+
+- type: textarea
+  attributes:
     label: "OS and Python version:"
     placeholder: |
       OS: << macOS Intel/ARM, Linux, Windows >>
