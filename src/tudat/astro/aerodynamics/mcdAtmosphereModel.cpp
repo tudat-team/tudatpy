@@ -82,7 +82,7 @@ double McdAtmosphereModel::getSpecificGasConstant( double altitude, double longi
     double R = marsClimateDatabaseClimateModel_->getExtraVariable(
             mcd_interface::ExtVar::reduced_molecular_gas_constant, altitude, longitude, latitude, time );  // extvar(61): R (J/kg/K)
 
-    // Fallback to Mars default, J/kg/K for Mars CO2 atmosphere
+    // MCD leaves extvar(61) at 0 if not requested (the constructor requests it): Mars value for a mean molar mass of 43.3 g/mol
     return ( R > 0.0 ) ? R : 192.0;
 }
 
@@ -93,7 +93,7 @@ double McdAtmosphereModel::getRatioOfSpecificHeats( double altitude, double long
     double gamma = marsClimateDatabaseClimateModel_->getExtraVariable(
             mcd_interface::ExtVar::ratio_of_specific_heats, altitude, longitude, latitude, time );  // extvar(60): gamma
 
-    // Fallback to Mars default
+    // MCD leaves extvar(60) at 0 if not requested (the constructor requests it): value of CO2 at Martian temperatures
     return ( gamma > 0.0 ) ? gamma : 1.3;
 }
 

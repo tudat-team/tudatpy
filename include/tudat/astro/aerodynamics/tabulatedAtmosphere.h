@@ -304,7 +304,7 @@ public:
         // Give output
         try
         {
-            return getNonNegativeValue(
+            return replaceNegativeValueWithZero(
                     interpolatorForPressure_->interpolate( independentVariableData ), isNegativePressureWarningPrinted_, "pressure" );
         }
         catch( std::runtime_error& caughtException )
@@ -349,9 +349,9 @@ public:
         // Give output
         try
         {
-            return getNonNegativeValue( interpolatorForTemperature_->interpolate( independentVariableData ),
-                                        isNegativeTemperatureWarningPrinted_,
-                                        "temperature" );
+            return replaceNegativeValueWithZero( interpolatorForTemperature_->interpolate( independentVariableData ),
+                                                 isNegativeTemperatureWarningPrinted_,
+                                                 "temperature" );
         }
         catch( std::runtime_error& caughtException )
         {
@@ -514,8 +514,8 @@ private:
      */
     void createAtmosphereInterpolators( );
 
-    //! Function to return a tabulated value, or 0 if it is negative (with a warning printed once per variable)
-    double getNonNegativeValue( const double value, bool& isWarningPrinted, const std::string& variableName );
+    //! Function to replace a negative interpolated value by 0, with a warning printed once per variable
+    double replaceNegativeValueWithZero( const double value, bool& isWarningPrinted, const std::string& variableName );
 
     //! Create interpolators for specified dependent variables, taking into consideration the number
     //! of independent variables (which is greater than one).

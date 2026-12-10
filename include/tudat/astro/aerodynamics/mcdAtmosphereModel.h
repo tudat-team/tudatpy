@@ -64,8 +64,12 @@ public:
 
     double getSpeedOfSound( double, double, double, double ) override;
 
+    //! Specific gas constant from MCD extvar(61). If MCD does not provide it (value not positive, which only happens if the
+    //! extra variable is not requested), 192.0 J/(kg K) is returned (Mars mean molar mass of about 43.3 g/mol).
     double getSpecificGasConstant( double, double, double, double ) override;
 
+    //! Ratio of specific heats from MCD extvar(60). If MCD does not provide it (value not positive, which only happens if the
+    //! extra variable is not requested), 1.3 is returned (CO2 at Martian atmospheric temperatures).
     double getRatioOfSpecificHeats( double, double, double, double ) override;
 
     double getZonalWind( double, double, double, double ) const;

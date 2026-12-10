@@ -413,7 +413,7 @@ double TabulatedAtmosphere::getSpecificGasConstant( const double altitude,
     }
 }
 
-double TabulatedAtmosphere::getNonNegativeValue( const double value, bool& isWarningPrinted, const std::string& variableName )
+double TabulatedAtmosphere::replaceNegativeValueWithZero( const double value, bool& isWarningPrinted, const std::string& variableName )
 {
     if( value < 0.0 )
     {

@@ -1026,15 +1026,13 @@ bool
                   py::arg( "time" ),
                   R"doc(
 
-         Function to compute the specific gas constant of the atmosphere at a given location.
+         Function to compute the specific gas constant :math:`R` of the atmosphere at a given location.
 
-         The density, pressure and temperature of the atmosphere model follow the ideal gas law :math:`p = \rho R T` with this value,
-         unless they are independent input data (e.g. a table that also contains the specific gas constant or molar mass).
-         Atmosphere models with a constant composition use a constant value, models that describe the composition compute it
-         from the molar masses of the species, and the MCD model takes it from the Mars Climate Database. Tabulated models take
-         it from the tabulated specific gas constant or molar mass, or otherwise compute it as :math:`R = p / ( \rho T )` if the
-         density, pressure and temperature are tabulated (the value for air where one of these is not positive). An error is thrown
-         if the atmosphere model does not provide it.
+         The density, pressure and temperature of the atmosphere model follow the ideal gas law, :math:`p = \rho R T`, with this
+         value, unless the model takes :math:`R` (or the mean molar mass) from input data that are independent of its density,
+         pressure and temperature. How each atmosphere model defines :math:`R`, including these exceptions, is described with its
+         settings in the :mod:`~tudatpy.dynamics.environment_setup.atmosphere` module. An error is thrown if the atmosphere model
+         does not provide it.
 
          Parameters
          ----------
@@ -1062,11 +1060,11 @@ bool
                   py::arg( "time" ),
                   R"doc(
 
-         Function to compute the ratio of specific heats of the atmosphere at a given location.
+         Function to compute the ratio of specific heats :math:`\gamma` of the atmosphere at a given location.
 
-         The speed of sound of the atmosphere model is :math:`\sqrt{\gamma R T}` with this ratio :math:`\gamma` of the specific heats at
-         constant pressure and constant volume. Atmosphere models with a constant composition use a constant value; models that
-         describe the composition compute it from the species. An error is thrown if the atmosphere model does not provide it.
+         The speed of sound of the atmosphere model is :math:`\sqrt{\gamma R T}`, with :math:`\gamma` the ratio of the specific heats at
+         constant pressure and constant volume. How each atmosphere model defines :math:`\gamma` is described with its settings in the
+         :mod:`~tudatpy.dynamics.environment_setup.atmosphere` module. An error is thrown if the atmosphere model does not provide it.
 
          Parameters
          ----------
@@ -1096,8 +1094,10 @@ bool
 
          Function to compute the mean molar mass of the atmosphere at a given location.
 
-         The mean molar mass :math:`M` is consistent with the specific gas constant, :math:`R = R_{u} / M`, with :math:`R_{u}` the molar
-         gas constant. An error is thrown if the atmosphere model does not provide it.
+         The mean molar mass :math:`M` is consistent with the specific gas constant :math:`R` given by
+         :meth:`~tudatpy.dynamics.environment.AtmosphereModel.get_specific_gas_constant`, :math:`R = R_{u} / M`, with :math:`R_{u}` the
+         molar gas constant (:data:`~tudatpy.constants.MOLAR_GAS_CONSTANT`). An error is thrown if the atmosphere model does not
+         provide it.
 
          Parameters
          ----------

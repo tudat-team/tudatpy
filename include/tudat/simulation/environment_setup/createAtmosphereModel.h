@@ -1549,17 +1549,17 @@ public:
      * \param temperaturePolyData Pre-loaded polynomial coefficient dataset for temperature
      * \param maxDegree Maximum spherical harmonic degree for temperature (-1 for auto)
      * \param maxOrder Maximum spherical harmonic order for temperature (-1 for auto)
-     * \param gamma Heat capacity ratio (default 1.33 for water vapor)
+     * \param ratioOfSpecificHeats Ratio of specific heats (default 1.33 for water vapor)
      */
     void addTemperatureModel( const ComaPolyDataset& temperaturePolyData,
                               const int maxDegree = -1,
                               const int maxOrder = -1,
-                              const double gamma = 1.33 )
+                              const double ratioOfSpecificHeats = 1.33 )
     {
         temperatureData_ = temperaturePolyData;
         temperatureMaxDegree_ = maxDegree;
         temperatureMaxOrder_ = maxOrder;
-        heatCapacityRatio_ = gamma;
+        ratioOfSpecificHeats_ = ratioOfSpecificHeats;
         hasTemperatureModel_ = true;
     }
 
@@ -1568,17 +1568,17 @@ public:
      * \param temperatureStokesData Pre-computed Stokes coefficient dataset for temperature
      * \param maxDegree Maximum spherical harmonic degree for temperature (-1 for auto)
      * \param maxOrder Maximum spherical harmonic order for temperature (-1 for auto)
-     * \param gamma Heat capacity ratio (default 1.33 for water vapor)
+     * \param ratioOfSpecificHeats Ratio of specific heats (default 1.33 for water vapor)
      */
     void addTemperatureModel( const ComaStokesDataset& temperatureStokesData,
                               const int maxDegree = -1,
                               const int maxOrder = -1,
-                              const double gamma = 1.33 )
+                              const double ratioOfSpecificHeats = 1.33 )
     {
         temperatureData_ = temperatureStokesData;
         temperatureMaxDegree_ = maxDegree;
         temperatureMaxOrder_ = maxOrder;
-        heatCapacityRatio_ = gamma;
+        ratioOfSpecificHeats_ = ratioOfSpecificHeats;
         hasTemperatureModel_ = true;
     }
 
@@ -1651,11 +1651,11 @@ public:
     }
 
     /**
-     * \brief Get heat capacity ratio
+     * \brief Get ratio of specific heats
      */
-    double getHeatCapacityRatio( ) const
+    double getRatioOfSpecificHeats( ) const
     {
-        return heatCapacityRatio_;
+        return ratioOfSpecificHeats_;
     }
 
     /**
@@ -1747,12 +1747,12 @@ private:
     int availableMaxOrder_{ 0 };   // Maximum available in data
 
     // Temperature model data members
-    bool hasTemperatureModel_{ false };  // Flag indicating if temperature model is added
-    DataVariant temperatureData_;        // Holds either poly or Stokes data for temperature
-    int temperatureMaxDegree_{ -1 };     // Maximum degree for temperature model
-    int temperatureMaxOrder_{ -1 };      // Maximum order for temperature model
-    double heatCapacityRatio_{ 1.33 };   // Heat capacity ratio (gamma)
-    bool isLog2Data_{ true };            // Whether coefficients represent log2-transformed number density
+    bool hasTemperatureModel_{ false };    // Flag indicating if temperature model is added
+    DataVariant temperatureData_;          // Holds either poly or Stokes data for temperature
+    int temperatureMaxDegree_{ -1 };       // Maximum degree for temperature model
+    int temperatureMaxOrder_{ -1 };        // Maximum order for temperature model
+    double ratioOfSpecificHeats_{ 1.33 };  // Ratio of specific heats (gamma)
+    bool isLog2Data_{ true };              // Whether coefficients represent log2-transformed number density
 };
 
 //! @get_docstring(exponentialAtmosphereSettings,2)

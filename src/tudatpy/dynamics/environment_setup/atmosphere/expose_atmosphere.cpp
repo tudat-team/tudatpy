@@ -638,7 +638,11 @@ AtmosphereSettings
     Instance of the :class:`~tudatpy.dynamics.environment_setup.atmosphere.AtmosphereSettings` class
 
 
-
+Notes
+-----
+The mean molar mass and specific gas constant follow from the number densities and molar masses of the species, and the
+pressure from the ideal gas law with these. The ratio of specific heats also follows from the species, with 3 degrees of
+freedom for atoms and 5 for molecules (vibration is neglected).
 
 
 Examples
@@ -687,6 +691,8 @@ ratio_of_specific_heats : float, default = 1.4
 
 Notes
 -----
+If the data file contains the specific gas constant or the molar mass :math:`M` (with :math:`R = R_{u} / M`), the specific gas
+constant is taken from it, and the tabulated density, pressure and temperature need not follow the ideal gas law with it.
 Negative tabulated pressures or temperatures (e.g. from extrapolation) are set to 0, with a warning printed once per variable.
 )doc" );
 
@@ -925,8 +931,9 @@ Negative tabulated pressures or temperatures (e.g. from extrapolation) are set t
 
  Notes
  -----
- The temperature, specific gas constant and ratio of specific heats (and therefore the speed of sound) are those of the
- unscaled model. The pressure follows the scaled density through the ideal gas law, :math:`p = \rho R T`.
+ Only the amount of gas is scaled, not its composition or temperature, so the temperature, mean molar mass, specific gas
+ constant and ratio of specific heats (and therefore the speed of sound) are those of the unscaled model. The pressure follows
+ the scaled density through the ideal gas law, :math:`p = \rho R T`.
 
 
 
@@ -982,8 +989,9 @@ Negative tabulated pressures or temperatures (e.g. from extrapolation) are set t
 
  Notes
  -----
- The temperature, specific gas constant and ratio of specific heats (and therefore the speed of sound) are those of the
- unscaled model. The pressure follows the scaled density through the ideal gas law, :math:`p = \rho R T`.
+ Only the amount of gas is scaled, not its composition or temperature, so the temperature, mean molar mass, specific gas
+ constant and ratio of specific heats (and therefore the speed of sound) are those of the unscaled model. The pressure follows
+ the scaled density through the ideal gas law, :math:`p = \rho R T`.
 
 
 
@@ -1043,7 +1051,8 @@ Negative tabulated pressures or temperatures (e.g. from extrapolation) are set t
      distribution. Create using :func:`~tudatpy.data_input.environment_data.coma.coma_model_file_processor`.
 
  molecular_weight : float
-     Molecular weight (molar mass) of the gas species [kg/mol]. For water vapor (H2O), use 0.018015 kg/mol.
+     Molecular weight (molar mass) :math:`M` of the gas species [kg/mol], which defines the specific gas constant
+     :math:`R = R_{u} / M`. For water vapor (H2O), use 0.018015 kg/mol.
 
  max_degree : int, default = -1
      Maximum spherical harmonic degree to use in density calculations. Set to -1 to automatically
@@ -1138,7 +1147,8 @@ Negative tabulated pressures or temperatures (e.g. from extrapolation) are set t
      or load from pre-existing Stokes coefficient CSV files.
 
  molecular_weight : float
-     Molecular weight (molar mass) of the gas species [kg/mol]. For water vapor (H2O), use 0.018015 kg/mol.
+     Molecular weight (molar mass) :math:`M` of the gas species [kg/mol], which defines the specific gas constant
+     :math:`R = R_{u} / M`. For water vapor (H2O), use 0.018015 kg/mol.
 
  max_degree : int, default = -1
      Maximum spherical harmonic degree to use in density calculations. Set to -1 to automatically
@@ -1288,7 +1298,7 @@ max_order : int, default = -1
     the maximum order available in the dataset.
 
 gamma : float, default = 1.33
-    Heat capacity ratio (gamma = Cp/Cv) for the gas species. Default value 1.33 is
+    Ratio of specific heats (gamma = Cp/Cv) for the gas species. Default value 1.33 is
     appropriate for water vapor.
 
 Examples
@@ -1338,7 +1348,7 @@ max_order : int, default = -1
     the maximum order available in the dataset.
 
 gamma : float, default = 1.33
-    Heat capacity ratio (gamma = Cp/Cv) for the gas species. Default value 1.33 is
+    Ratio of specific heats (gamma = Cp/Cv) for the gas species. Default value 1.33 is
     appropriate for water vapor.
 
 Examples
@@ -1387,6 +1397,13 @@ Returns
 -------
 AtmosphereSettings
     Instance of the :class:`~tudatpy.dynamics.environment_setup.atmosphere.AtmosphereSettings` class
+
+Notes
+-----
+The mean molar mass and specific gas constant follow from the number densities and molar masses of the species, and the
+pressure from the ideal gas law with these. The ratio of specific heats also follows from the species, with 3 degrees of
+freedom for atoms and 5 for molecules (vibration is neglected). This gives 1.4 for CO2, against about 1.29 to 1.38 at 150 to
+300 K when its vibration is included.
 
 Examples
 --------
@@ -1643,6 +1660,13 @@ In this example, we create Mars DTM atmosphere settings with a custom space weat
 	    Vertical coordinate with which the MCD is queried. With ``radius_from_centre``, Tudat passes the distance from
 	    the centre of Mars and MCD computes the height above its own topography. Always use ``radius_from_centre`` within
 	    a numerical propagation (see :class:`~tudatpy.dynamics.environment_setup.atmosphere.McdVerticalCoordinate`).
+
+	Notes
+	-----
+	The specific gas constant and ratio of specific heats are those of the MCD (its extra variables 61 and 60, computed from
+	its composition). The MCD computes its density from its pressure and temperature with a separately interpolated gas
+	constant, so the density, pressure and temperature follow the ideal gas law with this specific gas constant only
+	approximately.
 
 	Examples
 	--------
