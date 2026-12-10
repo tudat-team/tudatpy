@@ -14,6 +14,8 @@ except ModuleNotFoundError:
     DUCKDB_AVAILABLE = False
 
 _DEFAULT_GAIA_RESOURCES = DEFAULT_DEST / "gaia"
+_OBSERVATION_PARQUET = _DEFAULT_GAIA_RESOURCES / "SsoObservation.parquet"
+_SOURCE_PARQUET = _DEFAULT_GAIA_RESOURCES / "SsoSource.parquet"
 
 
 def _download_parquet_files(
@@ -150,3 +152,29 @@ def download_gaia_archive(
             memory_limit_gb,
             thread_limit,
         )
+
+
+def _query_aip(query: str):
+    """Run an ADQL query on the AIP mirror of the Gaia archive and return an astropy table"""
+    from io import BytesIO
+    from astropy.io.votable import parse
+    import requests
+
+    response = requests.get(
+        "https://gaia.aip.de/tap/sync",
+        params={
+            "REQUEST": "doQuery",
+            "LANG": "ADQL",
+            "FORMAT": "votable",
+            "MAXREC": 200000,
+            "QUERY": query,
+        },
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    result = parse(BytesIO(response.content))
+    for resource in result.resources:
+        for info in resource.infos:
+            if info.name == "QUERY_STATUS" and info.value != "OK":
+                raise RuntimeError(f"Gaia AIP query {info.value}: {info.content}")
+    return result.get_first_table().to_table(use_names_over_ids=True)
