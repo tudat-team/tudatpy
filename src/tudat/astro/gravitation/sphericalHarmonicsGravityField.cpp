@@ -26,18 +26,6 @@ namespace tudat
 namespace gravitation
 {
 
-Eigen::Matrix3d SphericalHarmonicsGravityField::getInertiaTensor( )
-{
-    if( cosineCoefficients_.size( ) > 2 && sineCoefficients_.size( ) > 2 )
-    {
-        return gravitation::getInertiaTensorFromGravityField( shared_from_this( ), scaledMeanMomentOfInertia_ );
-    }
-    else
-    {
-        return Eigen::Matrix3d::Zero( );
-    }
-}
-
 //! Compute the potential gradient (in spherical coordinates) of a single geodesy-normalized spherical harmonic term.
 Eigen::Vector3d computeGeodesyNormalizedPotentialGradientTerm( const Eigen::Vector3d& sphericalPosition,
                                                                const double preMultiplier,
@@ -190,8 +178,8 @@ Eigen::Matrix3d getInertiaTensorFromGravityField( const std::shared_ptr< Spheric
         Eigen::MatrixXd normalizedCosineCoefficients = Eigen::Matrix3d::Zero( );
         Eigen::MatrixXd normalizedSineCoefficient = Eigen::Matrix3d::Zero( );
         basic_mathematics::convertGeodesyNormalizedToUnnormalizedCoefficients(
-                sphericalHarmonicGravityField->getCosineCoefficients( ).block( 0, 0, 3, 3 ),
-                sphericalHarmonicGravityField->getSineCoefficients( ).block( 0, 0, 3, 3 ),
+                sphericalHarmonicGravityField->getCosineCoefficientsReference( ).block( 0, 0, 3, 3 ),
+                sphericalHarmonicGravityField->getSineCoefficientsReference( ).block( 0, 0, 3, 3 ),
                 normalizedCosineCoefficients,
                 normalizedSineCoefficient );
 
