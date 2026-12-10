@@ -45,6 +45,10 @@ public:
 
     virtual void updateMassDistribution( const double currentTime ) = 0;
 
+    //! Function to set the inertia tensor derivative from the time derivatives of the degree two gravity field coefficients
+    //! (only used for properties derived from a gravity field)
+    virtual void updateInertiaTensorDerivative( const Eigen::Vector5d& ) {}
+
     virtual void resetCurrentTime( );
 
     double getCurrentMass( );
@@ -53,8 +57,14 @@ public:
 
     Eigen::Matrix3d getCurrentInertiaTensor( );
 
+    //! Function to retrieve the time derivative of the inertia tensor, as set by the latest call to update function
+    virtual Eigen::Matrix3d getCurrentDerivativeInertiaTensor( );
+
     //! Function to retrieve whether these properties define an inertia tensor
     bool isInertiaTensorAvailable( ) const;
+
+    //! Function to retrieve whether these properties define a time derivative of the inertia tensor
+    bool isInertiaTensorDerivativeAvailable( ) const;
 
     virtual void setCurrentMass( const double currentMass ) = 0;
 
@@ -67,6 +77,9 @@ protected:
 
     Eigen::Matrix3d currentInertiaTensor_;
 
+    //! Time derivative of inertia tensor, as set by the latest call to update function
+    Eigen::Matrix3d currentDerivativeInertiaTensor_;
+
     bool isBodyInPropagation_;
 
     bool isMassComputed_;
@@ -75,16 +88,32 @@ protected:
 
     bool isInertiaTensorComputed_;
 
+    //! Boolean denoting whether the inertia tensor derivative has been computed for the current time
+    bool isDerivativeInertiaTensorComputed_;
+
     //! Boolean denoting whether these properties define an inertia tensor
     bool isInertiaTensorAvailable_;
+
+    //! Boolean denoting whether these properties define a time derivative of the inertia tensor
+    bool isDerivativeInertiaTensorAvailable_;
 };
 
 class TimeDependentRigidBodyProperties : public RigidBodyProperties
 {
 public:
+    //! Constructor, with properties defined as functions of time
+    /*!
+     * Constructor, with properties defined as functions of time
+     * \param massFunction Function returning the mass as a function of time
+     * \param centerOfMassFunction Function returning the center of mass as a function of time (none if empty)
+     * \param inertiaTensorFunction Function returning the inertia tensor as a function of time (none if empty)
+     * \param inertiaTensorDerivativeFunction Function returning the time derivative of the inertia tensor as a function of time
+     * (none if empty; may only be defined if inertiaTensorFunction is defined)
+     */
     TimeDependentRigidBodyProperties( const std::function< double( const double ) > massFunction,
                                       const std::function< Eigen::Vector3d( const double ) > centerOfMassFunction = nullptr,
-                                      const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction = nullptr );
+                                      const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction = nullptr,
+                                      const std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction = nullptr );
 
     TimeDependentRigidBodyProperties( const double mass,
                                       const Eigen::Vector3d& centerOfMass = Eigen::Vector3d::Constant( TUDAT_NAN ),
@@ -112,14 +141,27 @@ protected:
     std::function< Eigen::Vector3d( const double ) > centerOfMassFunction_;
 
     std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction_;
+
+    //! Function returning the time derivative of the inertia tensor as a function of time
+    std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction_;
 };
 
 class MassDependentRigidBodyProperties : public RigidBodyProperties
 {
 public:
+    //! Constructor, with center of mass and inertia tensor defined as functions of mass
+    /*!
+     * Constructor, with center of mass and inertia tensor defined as functions of mass
+     * \param currentMass Initial mass of the body
+     * \param centerOfMassFunction Function returning the center of mass as a function of mass (none if empty)
+     * \param inertiaTensorFunction Function returning the inertia tensor as a function of mass (none if empty)
+     * \param inertiaTensorDerivativeFunction Function returning the time derivative of the inertia tensor as a function of mass,
+     * including the contribution of the mass rate (none if empty; may only be defined if inertiaTensorFunction is defined)
+     */
     MassDependentRigidBodyProperties( const double currentMass,
                                       const std::function< Eigen::Vector3d( const double ) > centerOfMassFunction,
-                                      const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction );
+                                      const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction,
+                                      const std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction = nullptr );
 
     virtual ~MassDependentRigidBodyProperties( );
 
@@ -133,9 +175,12 @@ protected:
     std::function< Eigen::Vector3d( const double ) > centerOfMassFunction_;
 
     std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction_;
+
+    //! Function returning the time derivative of the inertia tensor as a function of mass
+    std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction_;
 };
 
-//! Rigid-body properties (mass, center of mass and inertia tensor) derived from a body's gravity field.
+//! Rigid-body properties (mass, center of mass, inertia tensor and its derivative) derived from a body's gravity field.
 /*!
  * Rigid-body properties derived from a body's gravity field. The properties are recomputed from the gravity field when updated
  * (for a time-dependent gravity field, once per time step during propagation).
@@ -154,6 +199,18 @@ public:
     void updateMass( const double currentTime ) override;
 
     void updateMassDistribution( const double currentTime ) override;
+
+    //! Function to retrieve the time derivative of the inertia tensor, at the time of the latest update of the mass distribution
+    /*!
+     * Function to retrieve the time derivative of the inertia tensor, at the time of the latest update of the mass distribution. For
+     * a time-dependent gravity field, the derivative is computed at the first call after each update, so that it is only computed if
+     * it is used (for instance by an inertial torque), and only once per update.
+     * \return Time derivative of the inertia tensor
+     */
+    Eigen::Matrix3d getCurrentDerivativeInertiaTensor( ) override;
+
+    //! Set the inertia tensor derivative from the time derivatives of the (C20, C21, C22, S21, S22) coefficients.
+    void updateInertiaTensorDerivative( const Eigen::Vector5d& derivativeDegreeTwoCoefficients ) override;
 
     void setCurrentMass( const double currentMass ) override;
 
@@ -179,7 +236,13 @@ protected:
     void computeMassFromGravityField( );
 
     //! Function to compute the center of mass and inertia tensor from the gravity field
-    void computeMassDistributionFromGravityField( );
+    /*!
+     * Function to compute the center of mass and inertia tensor from the gravity field (and the inertia tensor derivative for a
+     * static field)
+     * \param currentTime Time of the update, at which the inertia tensor derivative of a time-dependent field is computed when
+     * requested (not computed if NaN)
+     */
+    void computeMassDistributionFromGravityField( const double currentTime );
 
     //! Gravity field from which properties are derived.
     std::shared_ptr< gravitation::GravityFieldModel > gravityFieldModel_;
@@ -188,6 +251,9 @@ protected:
     double scaledMeanMomentOfInertia_;
 
     bool modelIsTimeDependent_;
+
+    //! Time of the latest update of the mass distribution (NaN if not updated for the current time)
+    double massDistributionUpdateTime_;
 
     //! Inertia tensor per unit mass of (homogeneous) polyhedron
     Eigen::Matrix3d polyhedronInertiaTensorPerUnitMass_;

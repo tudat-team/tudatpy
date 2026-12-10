@@ -36,6 +36,8 @@
 #include "tudat/simulation/environment_setup/createSystemModel.h"
 #include "tudat/simulation/estimation_setup/createNumericalSimulator.h"
 #include "tudat/simulation/estimation_setup/createEstimatableParametersFactory.h"
+#include "tudat/astro/gravitation/polynomialGravityFieldVariations.h"
+#include "tudat/astro/gravitation/timeDependentSphericalHarmonicsGravityField.h"
 
 namespace tudat
 {
@@ -1075,6 +1077,134 @@ BOOST_AUTO_TEST_CASE( testPhobosRotationVariationalEquationCalculation )
               << std::endl;
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
             ( manualPartial.block( 0, 13, 13, 8 ) ), ( stateTransitionAndSensitivityMatrixAtEpoch.block( 0, 13, 13, 8 ) ), 7.5E-3 );
+}
+
+//! Function to propagate the rotational dynamics and variational equations of a body with gravity-derived inertia tensor, with only
+//! the inertial torque acting on it. If the gravity field varies linearly in time, the inertia tensor derivative is constant.
+std::pair< Eigen::MatrixXd, Eigen::VectorXd > propagateRotationWithGravityDerivedInertia( const Eigen::Vector7d& initialRotationalState,
+                                                                                          const bool useTimeVaryingGravityField )
+{
+    const double initialTime = 0.0;
+    const double finalTime = 3600.0;
+    const double testTime = 3000.0;
+
+    // Create gravity field with (optionally) linearly varying degree two coefficients
+    Eigen::MatrixXd nominalCosineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
+    Eigen::MatrixXd nominalSineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
+    nominalCosineCoefficients( 0, 0 ) = 1.0;
+    nominalCosineCoefficients( 2, 0 ) = -1.0E-2;
+    nominalCosineCoefficients( 2, 2 ) = 4.0E-3;
+
+    Eigen::MatrixXd cosineCoefficientRates = Eigen::MatrixXd::Zero( 1, 3 );
+    Eigen::MatrixXd sineCoefficientRates = Eigen::MatrixXd::Zero( 1, 3 );
+    if( useTimeVaryingGravityField )
+    {
+        cosineCoefficientRates << 1.0E-6, -2.0E-6, 1.5E-6;
+        sineCoefficientRates << 0.0, 1.0E-6, -2.0E-6;
+    }
+
+    // Create body with placeholder rotation model, and rigid body properties derived from the gravity field
+    std::map< double, Eigen::Vector7d > dummyRotationMap;
+    dummyRotationMap[ -1.0E100 ] = initialRotationalState;
+    dummyRotationMap[ 1.0E100 ] = initialRotationalState;
+    BodyListSettings bodySettings( "SSB", "ECLIPJ2000" );
+    bodySettings.addSettings( "Body" );
+    bodySettings.at( "Body" )->ephemerisSettings = constantEphemerisSettings( Eigen::Vector6d::Zero( ), "SSB", "ECLIPJ2000" );
+    bodySettings.at( "Body" )->rotationModelSettings =
+            tabulatedRotationSettings( dummyRotationMap, "ECLIPJ2000", "Body_Fixed", interpolators::linearInterpolation( ) );
+    bodySettings.at( "Body" )->gravityFieldSettings = std::make_shared< SphericalHarmonicsGravityFieldSettings >(
+            1.0E6, 1.0E4, nominalCosineCoefficients, nominalSineCoefficients, "Body_Fixed" );
+    bodySettings.at( "Body" )->gravityFieldVariationSettings.push_back(
+            polynomialGravityFieldVariationsSettings( std::map< int, Eigen::MatrixXd >( { { 1, cosineCoefficientRates } } ),
+                                                      std::map< int, Eigen::MatrixXd >( { { 1, sineCoefficientRates } } ),
+                                                      0.0,
+                                                      2,
+                                                      0 ) );
+    bodySettings.at( "Body" )->rigidBodyPropertiesSettings = fromGravityFieldRigidBodyPropertiesSettings( 0.4 );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+
+    // Create torque models (inertial torque only), and propagation settings
+    SelectedTorqueMap torqueMap;
+    torqueMap[ "Body" ];
+    basic_astrodynamics::TorqueModelMap torqueModelMap = createTorqueModelsMap( bodies, torqueMap, { "Body" } );
+
+    std::shared_ptr< IntegratorSettings< double > > integratorSettings =
+            std::make_shared< IntegratorSettings< double > >( rungeKutta4, 10.0 );
+    std::shared_ptr< RotationalStatePropagatorSettings< double > > propagatorSettings =
+            std::make_shared< RotationalStatePropagatorSettings< double > >(
+                    torqueModelMap,
+                    std::vector< std::string >( { "Body" } ),
+                    initialRotationalState,
+                    initialTime,
+                    integratorSettings,
+                    std::make_shared< PropagationTimeTerminationSettings >( finalTime ) );
+    propagatorSettings->getOutputSettings( )->setIntegratedResult( true );
+
+    std::vector< std::shared_ptr< EstimatableParameterSettings > > parameterNames;
+    parameterNames.push_back( std::make_shared< InitialRotationalStateEstimatableParameterSettings< double > >(
+            "Body", initialRotationalState, "ECLIPJ2000" ) );
+    parameterNames.push_back( std::make_shared< EstimatableParameterSettings >( "Body", gravitational_parameter ) );
+    std::shared_ptr< EstimatableParameterSet< double > > parametersToEstimate = createParametersToEstimate( parameterNames, bodies );
+
+    // Propagate dynamics and variational equations, and retrieve state and state transition matrix at test time
+    SingleArcVariationalEquationsSolver< double, double > variationalEquationsSolver(
+            bodies, propagatorSettings, parametersToEstimate, true );
+
+    return std::make_pair(
+            variationalEquationsSolver.getStateTransitionMatrixInterface( )->getCombinedStateTransitionAndSensitivityMatrix( testTime ),
+            variationalEquationsSolver.getDynamicsSimulator( )->getEquationsOfMotionNumericalSolution( ).at( testTime ) );
+}
+
+//! Test state transition matrix of rotational dynamics with only the inertial torque, for a body with a time-varying inertia tensor
+//! derived from a time-varying gravity field, by comparing it with numerical partials w.r.t. the initial angular velocity.
+BOOST_AUTO_TEST_CASE( testRotationalVariationalEquationsWithInertiaTensorDerivative )
+{
+    Eigen::Vector7d initialRotationalState = Eigen::Vector7d::Zero( );
+    initialRotationalState.segment( 0, 4 ) = linear_algebra::convertQuaternionToVectorFormat( Eigen::Quaterniond(
+            Eigen::AngleAxisd( 0.3, Eigen::Vector3d::UnitZ( ) ) * Eigen::AngleAxisd( 1.2, Eigen::Vector3d::UnitX( ) ) ) );
+    initialRotationalState.segment( 4, 3 ) << 2.0E-4, -1.0E-4, 5.0E-4;
+
+    // Compute state transition and sensitivity matrices, and states, for time-varying and constant gravity field
+    std::pair< Eigen::MatrixXd, Eigen::VectorXd > timeVaryingInertiaResults =
+            propagateRotationWithGravityDerivedInertia( initialRotationalState, true );
+    std::pair< Eigen::MatrixXd, Eigen::VectorXd > constantInertiaResults =
+            propagateRotationWithGravityDerivedInertia( initialRotationalState, false );
+    Eigen::MatrixXd stateTransitionMatrix = timeVaryingInertiaResults.first;
+    Eigen::MatrixXd constantInertiaStateTransitionMatrix = constantInertiaResults.first;
+
+    // Compute numerical partials of state at test time w.r.t. initial angular velocity
+    const double angularVelocityPerturbation = 1.0E-8;
+    Eigen::MatrixXd numericalPartials = Eigen::MatrixXd::Zero( 7, 3 );
+    for( int i = 0; i < 3; i++ )
+    {
+        Eigen::Vector7d perturbedInitialState = initialRotationalState;
+        perturbedInitialState( 4 + i ) += angularVelocityPerturbation;
+        Eigen::VectorXd upPerturbedState = propagateRotationWithGravityDerivedInertia( perturbedInitialState, true ).second;
+
+        perturbedInitialState( 4 + i ) -= 2.0 * angularVelocityPerturbation;
+        Eigen::VectorXd downPerturbedState = propagateRotationWithGravityDerivedInertia( perturbedInitialState, true ).second;
+
+        numericalPartials.block( 0, i, 7, 1 ) = ( upPerturbedState - downPerturbedState ) / ( 2.0 * angularVelocityPerturbation );
+    }
+
+    // Compare partials of quaternion (rows 0-3) and angular velocity (rows 4-6) w.r.t. initial angular velocity with numerical partials,
+    // and check that the inertia tensor derivative changes these partials well above the tolerance of this comparison
+    for( int startRow : { 0, 4 } )
+    {
+        const int numberOfRows = ( startRow == 0 ) ? 4 : 3;
+        Eigen::MatrixXd analyticalBlock = stateTransitionMatrix.block( startRow, 4, numberOfRows, 3 );
+        Eigen::MatrixXd constantInertiaBlock = constantInertiaStateTransitionMatrix.block( startRow, 4, numberOfRows, 3 );
+        Eigen::MatrixXd numericalBlock = numericalPartials.block( startRow, 0, numberOfRows, 3 );
+
+        BOOST_CHECK_SMALL( ( analyticalBlock - numericalBlock ).norm( ) / numericalBlock.norm( ), 1.0E-6 );
+        BOOST_CHECK_GT( ( analyticalBlock - constantInertiaBlock ).norm( ) / numericalBlock.norm( ), 1.0E-3 );
+    }
+
+    // Inertia tensor and its derivative are both proportional to the gravitational parameter, so the state is independent of it. Check
+    // that the sensitivity to the gravitational parameter (scaled by its value of 1.0E6) is zero, well below the effect of the inertia
+    // tensor derivative on the state (which an error in the inertia tensor derivative contribution to this partial would produce)
+    BOOST_CHECK_SMALL( 1.0E6 * timeVaryingInertiaResults.first.block( 0, 7, 7, 1 ).norm( ),
+                       1.0E-8 * ( timeVaryingInertiaResults.second - constantInertiaResults.second ).norm( ) );
 }
 
 BOOST_AUTO_TEST_CASE( testMassRateVariationalEquations )

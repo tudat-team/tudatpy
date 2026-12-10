@@ -19,6 +19,7 @@
 #include "tudat/astro/gravitation/polyhedronGravityField.h"
 #include "tudat/astro/gravitation/ringGravityField.h"
 #include "tudat/astro/gravitation/timeDependentSphericalHarmonicsGravityField.h"
+#include "tudat/math/basic/legendrePolynomials.h"
 
 namespace tudat
 {
@@ -64,8 +65,9 @@ void computeSphericalHarmonicMassDistribution( const std::shared_ptr< gravitatio
 
 RigidBodyProperties::RigidBodyProperties( ):
     currentMass_( TUDAT_NAN ), currentCenterOfMass_( Eigen::Vector3d::Constant( TUDAT_NAN ) ),
-    currentInertiaTensor_( Eigen::Matrix3d::Constant( TUDAT_NAN ) ), isBodyInPropagation_( false ), isMassComputed_( false ),
-    isComComputed_( false ), isInertiaTensorComputed_( false ), isInertiaTensorAvailable_( false )
+    currentInertiaTensor_( Eigen::Matrix3d::Constant( TUDAT_NAN ) ), currentDerivativeInertiaTensor_( Eigen::Matrix3d::Zero( ) ),
+    isBodyInPropagation_( false ), isMassComputed_( false ), isComComputed_( false ), isInertiaTensorComputed_( false ),
+    isDerivativeInertiaTensorComputed_( false ), isInertiaTensorAvailable_( false ), isDerivativeInertiaTensorAvailable_( false )
 {}
 
 RigidBodyProperties::~RigidBodyProperties( ) {}
@@ -81,6 +83,7 @@ void RigidBodyProperties::resetCurrentTime( )
     isMassComputed_ = false;
     isComComputed_ = false;
     isInertiaTensorComputed_ = false;
+    isDerivativeInertiaTensorComputed_ = false;
 }
 
 double RigidBodyProperties::getCurrentMass( )
@@ -110,9 +113,27 @@ Eigen::Matrix3d RigidBodyProperties::getCurrentInertiaTensor( )
     return currentInertiaTensor_;
 }
 
+Eigen::Matrix3d RigidBodyProperties::getCurrentDerivativeInertiaTensor( )
+{
+    if( !isDerivativeInertiaTensorAvailable_ )
+    {
+        throw std::runtime_error( "Error when retrieving inertia tensor derivative: no derivative model is defined." );
+    }
+    if( !isDerivativeInertiaTensorComputed_ )
+    {
+        throw std::runtime_error( "Error when retrieving inertia tensor derivative: not updated for the current epoch." );
+    }
+    return currentDerivativeInertiaTensor_;
+}
+
 bool RigidBodyProperties::isInertiaTensorAvailable( ) const
 {
     return isInertiaTensorAvailable_;
+}
+
+bool RigidBodyProperties::isInertiaTensorDerivativeAvailable( ) const
+{
+    return isDerivativeInertiaTensorAvailable_;
 }
 
 void RigidBodyProperties::setIsBodyInPropagation( const bool isBodyInPropagation )
@@ -123,10 +144,19 @@ void RigidBodyProperties::setIsBodyInPropagation( const bool isBodyInPropagation
 TimeDependentRigidBodyProperties::TimeDependentRigidBodyProperties(
         const std::function< double( const double ) > massFunction,
         const std::function< Eigen::Vector3d( const double ) > centerOfMassFunction,
-        const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction ):
-    massFunction_( massFunction ), centerOfMassFunction_( centerOfMassFunction ), inertiaTensorFunction_( inertiaTensorFunction )
+        const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction,
+        const std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction ):
+    massFunction_( massFunction ), centerOfMassFunction_( centerOfMassFunction ), inertiaTensorFunction_( inertiaTensorFunction ),
+    inertiaTensorDerivativeFunction_( inertiaTensorDerivativeFunction )
 {
     isInertiaTensorAvailable_ = ( inertiaTensorFunction_ != nullptr );
+    if( inertiaTensorDerivativeFunction_ != nullptr && !isInertiaTensorAvailable_ )
+    {
+        throw std::runtime_error(
+                "Error when creating time-dependent rigid body properties: inertia tensor derivative function is "
+                "defined, but inertia tensor function is not." );
+    }
+    isDerivativeInertiaTensorAvailable_ = ( inertiaTensorDerivativeFunction_ != nullptr );
 }
 
 TimeDependentRigidBodyProperties::TimeDependentRigidBodyProperties( const double mass,
@@ -148,6 +178,8 @@ TimeDependentRigidBodyProperties::TimeDependentRigidBodyProperties( const double
         currentInertiaTensor_ = inertiaTensor;
         isInertiaTensorComputed_ = true;
         isInertiaTensorAvailable_ = true;
+        isDerivativeInertiaTensorAvailable_ = true;
+        isDerivativeInertiaTensorComputed_ = true;
     }
 }
 
@@ -168,6 +200,11 @@ void TimeDependentRigidBodyProperties::resetCurrentTime( )
     if( inertiaTensorFunction_ != nullptr )
     {
         isInertiaTensorComputed_ = false;
+    }
+
+    if( inertiaTensorDerivativeFunction_ != nullptr )
+    {
+        isDerivativeInertiaTensorComputed_ = false;
     }
 }
 
@@ -192,6 +229,14 @@ void TimeDependentRigidBodyProperties::setInertiaTensor( const Eigen::Matrix3d& 
     currentInertiaTensor_ = inertiaTensor;
     isInertiaTensorComputed_ = true;
     isInertiaTensorAvailable_ = true;
+
+    // Constant inertia tensor has zero derivative (not if the inertia tensor is recomputed from a function at the next update)
+    if( inertiaTensorFunction_ == nullptr )
+    {
+        currentDerivativeInertiaTensor_.setZero( );
+        isDerivativeInertiaTensorAvailable_ = true;
+        isDerivativeInertiaTensorComputed_ = true;
+    }
 }
 
 void TimeDependentRigidBodyProperties::updateMass( const double currentTime )
@@ -216,15 +261,30 @@ void TimeDependentRigidBodyProperties::updateMassDistribution( const double curr
         currentInertiaTensor_ = inertiaTensorFunction_( currentTime );
         isInertiaTensorComputed_ = true;
     }
+
+    if( inertiaTensorDerivativeFunction_ != nullptr && ( !isDerivativeInertiaTensorComputed_ || !isBodyInPropagation_ ) )
+    {
+        currentDerivativeInertiaTensor_ = inertiaTensorDerivativeFunction_( currentTime );
+        isDerivativeInertiaTensorComputed_ = true;
+    }
 }
 
 MassDependentRigidBodyProperties::MassDependentRigidBodyProperties(
         const double currentMass,
         const std::function< Eigen::Vector3d( const double ) > centerOfMassFunction,
-        const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction ):
-    centerOfMassFunction_( centerOfMassFunction ), inertiaTensorFunction_( inertiaTensorFunction )
+        const std::function< Eigen::Matrix3d( const double ) > inertiaTensorFunction,
+        const std::function< Eigen::Matrix3d( const double ) > inertiaTensorDerivativeFunction ):
+    centerOfMassFunction_( centerOfMassFunction ), inertiaTensorFunction_( inertiaTensorFunction ),
+    inertiaTensorDerivativeFunction_( inertiaTensorDerivativeFunction )
 {
     isInertiaTensorAvailable_ = ( inertiaTensorFunction_ != nullptr );
+    if( inertiaTensorDerivativeFunction_ != nullptr && !isInertiaTensorAvailable_ )
+    {
+        throw std::runtime_error(
+                "Error when creating mass-dependent rigid body properties: inertia tensor derivative function is "
+                "defined, but inertia tensor function is not." );
+    }
+    isDerivativeInertiaTensorAvailable_ = ( inertiaTensorDerivativeFunction_ != nullptr );
     setCurrentMass( currentMass );
     updateMassDistribution( TUDAT_NAN );
 }
@@ -246,6 +306,12 @@ void MassDependentRigidBodyProperties::updateMassDistribution( const double curr
         currentInertiaTensor_ = inertiaTensorFunction_( currentMass_ );
         isInertiaTensorComputed_ = true;
     }
+
+    if( isDerivativeInertiaTensorAvailable_ && ( !isDerivativeInertiaTensorComputed_ || !isBodyInPropagation_ ) )
+    {
+        currentDerivativeInertiaTensor_ = inertiaTensorDerivativeFunction_( currentMass_ );
+        isDerivativeInertiaTensorComputed_ = true;
+    }
 }
 
 void MassDependentRigidBodyProperties::setCurrentMass( const double currentMass )
@@ -257,7 +323,8 @@ void MassDependentRigidBodyProperties::setCurrentMass( const double currentMass 
 FromGravityFieldRigidBodyProperties::FromGravityFieldRigidBodyProperties(
         const std::shared_ptr< gravitation::GravityFieldModel > gravityFieldModel,
         const double scaledMeanMomentOfInertia ):
-    gravityFieldModel_( nullptr ), scaledMeanMomentOfInertia_( scaledMeanMomentOfInertia ), modelIsTimeDependent_( false )
+    gravityFieldModel_( nullptr ), scaledMeanMomentOfInertia_( scaledMeanMomentOfInertia ), modelIsTimeDependent_( false ),
+    massDistributionUpdateTime_( TUDAT_NAN )
 {
     resetGravityFieldModel( gravityFieldModel );
 }
@@ -270,6 +337,8 @@ void FromGravityFieldRigidBodyProperties::resetCurrentTime( )
     {
         isComComputed_ = false;
         isInertiaTensorComputed_ = false;
+        isDerivativeInertiaTensorComputed_ = false;
+        massDistributionUpdateTime_ = TUDAT_NAN;
     }
 }
 
@@ -285,8 +354,41 @@ void FromGravityFieldRigidBodyProperties::updateMassDistribution( const double c
 {
     if( ( modelIsTimeDependent_ && ( !isComComputed_ || !isInertiaTensorComputed_ ) ) || !isBodyInPropagation_ )
     {
-        computeMassDistributionFromGravityField( );
+        computeMassDistributionFromGravityField( currentTime );
     }
+}
+
+void FromGravityFieldRigidBodyProperties::updateInertiaTensorDerivative( const Eigen::Vector5d& derivativeDegreeTwoCoefficients )
+{
+    const std::shared_ptr< gravitation::SphericalHarmonicsGravityField > sphericalHarmonicsGravityField =
+            std::dynamic_pointer_cast< gravitation::SphericalHarmonicsGravityField >( gravityFieldModel_ );
+    if( !isInertiaTensorAvailable_ || sphericalHarmonicsGravityField == nullptr )
+    {
+        throw std::runtime_error(
+                "Error when updating inertia tensor derivative: gravity field does not provide degree-two inertia data." );
+    }
+
+    // Denormalize coefficient rates, and compute inertia tensor derivative (mean moment of inertia is constant)
+    Eigen::MatrixXd normalizedCosineCoefficientDerivatives = Eigen::Matrix3d::Zero( );
+    Eigen::MatrixXd normalizedSineCoefficientDerivatives = Eigen::Matrix3d::Zero( );
+    normalizedCosineCoefficientDerivatives( 2, 0 ) = derivativeDegreeTwoCoefficients( 0 );
+    normalizedCosineCoefficientDerivatives( 2, 1 ) = derivativeDegreeTwoCoefficients( 1 );
+    normalizedCosineCoefficientDerivatives( 2, 2 ) = derivativeDegreeTwoCoefficients( 2 );
+    normalizedSineCoefficientDerivatives( 2, 1 ) = derivativeDegreeTwoCoefficients( 3 );
+    normalizedSineCoefficientDerivatives( 2, 2 ) = derivativeDegreeTwoCoefficients( 4 );
+
+    Eigen::MatrixXd unnormalizedCosineCoefficientDerivatives, unnormalizedSineCoefficientDerivatives;
+    basic_mathematics::convertGeodesyNormalizedToUnnormalizedCoefficients( normalizedCosineCoefficientDerivatives,
+                                                                           normalizedSineCoefficientDerivatives,
+                                                                           unnormalizedCosineCoefficientDerivatives,
+                                                                           unnormalizedSineCoefficientDerivatives );
+    currentDerivativeInertiaTensor_ =
+            gravitation::getInertiaTensor( unnormalizedCosineCoefficientDerivatives,
+                                           unnormalizedSineCoefficientDerivatives,
+                                           0.0,
+                                           gravityFieldModel_->getGravitationalParameter( ) / physical_constants::GRAVITATIONAL_CONSTANT,
+                                           sphericalHarmonicsGravityField->getReferenceRadius( ) );
+    isDerivativeInertiaTensorComputed_ = true;
 }
 
 void FromGravityFieldRigidBodyProperties::setCurrentMass( const double currentMass )
@@ -299,7 +401,7 @@ void FromGravityFieldRigidBodyProperties::setCurrentMass( const double currentMa
 void FromGravityFieldRigidBodyProperties::setIsBodyInPropagation( const bool isBodyInPropagation )
 {
     computeMassFromGravityField( );
-    computeMassDistributionFromGravityField( );
+    computeMassDistributionFromGravityField( TUDAT_NAN );
     isBodyInPropagation_ = isBodyInPropagation;
 }
 
@@ -317,8 +419,12 @@ void FromGravityFieldRigidBodyProperties::resetGravityFieldModel(
 
     // Polyhedron inertia tensor per unit mass is recomputed for the new gravity field
     polyhedronInertiaTensorPerUnitMass_.setConstant( TUDAT_NAN );
+    currentDerivativeInertiaTensor_.setZero( );
     computeMassFromGravityField( );
-    computeMassDistributionFromGravityField( );
+    computeMassDistributionFromGravityField( TUDAT_NAN );
+
+    // Inertia tensor derivative is zero for a static field, and computed from gravity field variations for a time-dependent field
+    isDerivativeInertiaTensorAvailable_ = isInertiaTensorAvailable_;
 }
 
 void FromGravityFieldRigidBodyProperties::computeMassFromGravityField( )
@@ -327,7 +433,7 @@ void FromGravityFieldRigidBodyProperties::computeMassFromGravityField( )
     isMassComputed_ = true;
 }
 
-void FromGravityFieldRigidBodyProperties::computeMassDistributionFromGravityField( )
+void FromGravityFieldRigidBodyProperties::computeMassDistributionFromGravityField( const double currentTime )
 {
     const gravitation::GravityFieldModel& gravityFieldReference = *gravityFieldModel_;
     if( const auto sphericalHarmonicsGravityField =
@@ -377,6 +483,44 @@ void FromGravityFieldRigidBodyProperties::computeMassDistributionFromGravityFiel
 
     isComComputed_ = true;
     isInertiaTensorComputed_ = isInertiaTensorAvailable_;
+
+    // Inertia tensor derivative is zero for a static field. For a time-dependent field, it is computed for the time of this update
+    // when it is first requested (see getCurrentDerivativeInertiaTensor)
+    massDistributionUpdateTime_ = currentTime;
+    if( !modelIsTimeDependent_ )
+    {
+        currentDerivativeInertiaTensor_.setZero( );
+        isDerivativeInertiaTensorComputed_ = isInertiaTensorAvailable_;
+    }
+    else
+    {
+        isDerivativeInertiaTensorComputed_ = false;
+    }
+}
+
+Eigen::Matrix3d FromGravityFieldRigidBodyProperties::getCurrentDerivativeInertiaTensor( )
+{
+    // Compute inertia tensor derivative from time derivatives of degree two coefficients, once per update of the mass distribution
+    if( modelIsTimeDependent_ && isDerivativeInertiaTensorAvailable_ && !isDerivativeInertiaTensorComputed_ &&
+        !std::isnan( massDistributionUpdateTime_ ) )
+    {
+        Eigen::MatrixXd sineCoefficientDerivatives = Eigen::MatrixXd::Zero( 3, 3 );
+        Eigen::MatrixXd cosineCoefficientDerivatives = Eigen::MatrixXd::Zero( 3, 3 );
+        std::shared_ptr< gravitation::GravityFieldVariationsSet > gravityFieldVariationsSet =
+                std::dynamic_pointer_cast< gravitation::TimeDependentSphericalHarmonicsGravityField >( gravityFieldModel_ )
+                        ->getGravityFieldVariationsSet( );
+        if( gravityFieldVariationsSet != nullptr )
+        {
+            gravityFieldVariationsSet->addSphericalHarmonicsCorrectionTimeDerivatives(
+                    massDistributionUpdateTime_, sineCoefficientDerivatives, cosineCoefficientDerivatives );
+        }
+
+        Eigen::Vector5d degreeTwoCoefficientDerivatives;
+        degreeTwoCoefficientDerivatives << cosineCoefficientDerivatives( 2, 0 ), cosineCoefficientDerivatives( 2, 1 ),
+                cosineCoefficientDerivatives( 2, 2 ), sineCoefficientDerivatives( 2, 1 ), sineCoefficientDerivatives( 2, 2 );
+        updateInertiaTensorDerivative( degreeTwoCoefficientDerivatives );
+    }
+    return RigidBodyProperties::getCurrentDerivativeInertiaTensor( );
 }
 
 double FromGravityFieldRigidBodyProperties::getScaledMeanMomentOfInertia( ) const
@@ -387,7 +531,12 @@ double FromGravityFieldRigidBodyProperties::getScaledMeanMomentOfInertia( ) cons
 void FromGravityFieldRigidBodyProperties::setScaledMeanMomentOfInertia( const double scaledMeanMomentOfInertia )
 {
     scaledMeanMomentOfInertia_ = scaledMeanMomentOfInertia;
-    computeMassDistributionFromGravityField( );
+    computeMassDistributionFromGravityField( TUDAT_NAN );
+    isDerivativeInertiaTensorAvailable_ = isInertiaTensorAvailable_;
+    if( !isDerivativeInertiaTensorAvailable_ )
+    {
+        isDerivativeInertiaTensorComputed_ = false;
+    }
 }
 
 //! Function to retrieve the gravitational parameter function of rigid body properties derived from a gravity field
