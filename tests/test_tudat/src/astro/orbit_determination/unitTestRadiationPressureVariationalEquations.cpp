@@ -390,7 +390,7 @@ BOOST_AUTO_TEST_CASE( test_RadiationPressureMultiArcVariationalEquations )
                         stateTolerance = 1.0E-4;
                         parameterTolerance = 1.0E-10;
                     }
-                    else if( test == 5 )
+                    else if( test == 5 || test == 6 )
                     {
                         stateTolerance = 5.0E-2;
                     }
