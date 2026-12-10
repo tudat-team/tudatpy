@@ -78,18 +78,17 @@ public:
         inputTimeScale_( inputTimeScale ), frameBias_( Eigen::Matrix3d::Identity( ) )
 
     {
-        if( baseFrame == "J2000" )
+        // J2000 has ICRF axes, as in SPICE, so it has the GCRS axes; EME2000 is the mean equator and equinox of J2000.0
+        if( baseFrame == "EME2000" )
         {
             frameBias_ = sofa_interface::getFrameBias(
                     0.0, anglesCalculator->getPrecessionNutationCalculator( )->getPrecessionNutationTheory( ) );
         }
         else if( baseFrame == "ECLIPJ2000" )
         {
-            frameBias_ = spice_interface::getRotationFromJ2000ToEclipJ2000( ) *
-                    sofa_interface::getFrameBias( 0.0,
-                                                  anglesCalculator->getPrecessionNutationCalculator( )->getPrecessionNutationTheory( ) );
+            frameBias_ = spice_interface::getRotationFromJ2000ToEclipJ2000( );
         }
-        else if( baseFrame != "J2000" && baseFrame != "ECLIPJ2000" && baseFrame != "GCRS" )
+        else if( baseFrame != "J2000" && baseFrame != "GCRS" )
         {
             throw std::runtime_error( "Error in GCRS<->ITRS model, base frame not recognized" );
         }
@@ -375,7 +374,8 @@ private:
 
     //! Frame rotation from GCRS to base frame
     /*!
-     * Frame rotation from GCRS to base frame. If base frame is J2000, this is the standard frame bias, as computed from Spice.
+     * Frame rotation from GCRS to base frame: identity for GCRS and J2000, the frame bias for EME2000, and the rotation to the
+     * ecliptic for ECLIPJ2000.
      */
     Eigen::Matrix3d frameBias_;
 };

@@ -112,6 +112,11 @@ cmake_dependent_option(
     "TUDAT_BUILD_TESTS"
     OFF
 )
+option(TUDAT_BUILD_WITH_OPENMP "Enable opt-in parallel spherical-harmonic gravity." OFF)
+if(TUDAT_BUILD_WITH_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+endif()
+
 option(
     TUDAT_BUILD_WITH_SERIALIZATION
     "Build Tudat binary/JSON serialization, polymorphic registrations, and Python pickle/file-I/O bindings."
@@ -188,6 +193,13 @@ else()
         ON
     )
 endif()
+
+# Build with `long double` as `STATE_SCALAR_TYPE`
+option(
+    TUDATPY_LONG_DOUBLE_STATE
+    "Set `STATE_SCALAR_TYPE` to `long double` instead of `double`"
+    OFF
+)
 
 # Build as part of a GitHub Actions workflow
 # Option enables the use of ccache by MSVC

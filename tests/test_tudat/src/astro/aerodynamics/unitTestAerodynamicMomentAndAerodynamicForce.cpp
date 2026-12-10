@@ -1465,6 +1465,28 @@ BOOST_AUTO_TEST_CASE( test_panelled_coefficients )
             }
         }
     }
+    // TEST 7: Constant coefficients, with the projected panel area as reference area
+    {
+        ConstantInteractionModel constantModel( allPanels, referenceArea, 0, false );
+        constantModel.setConstantAerodynamicCoefficients( Eigen::Vector3d( 1.5, 0.0, 0.0 ) );
+        Eigen::Vector3d incomingDirection;
+        double cosineDelta;
+        for( unsigned int i = 0; i < angleOfAttack.size( ); i++ )
+        {
+            for( unsigned int j = 0; j < angleOfSideslip.size( ); j++ )
+            {
+                incomingDirection = Eigen::Vector3d( -std::cos( angleOfAttack[ i ] ) * std::cos( angleOfSideslip[ j ] ),
+                                                     -std::sin( angleOfSideslip[ j ] ),
+                                                     -std::sin( angleOfAttack[ i ] ) * std::cos( angleOfSideslip[ j ] ) );
+                constantModel.setIncomingDirection( incomingDirection );
+                constantModel.computeAerodynamicCoefficients( );
+
+                cosineDelta = localFrameSurfaceNormal( ).dot( -incomingDirection );
+                cosineDelta = cosineDelta > 0.0 ? cosineDelta : 0.0;
+                BOOST_CHECK_SMALL( std::fabs( constantModel.getReferenceArea( ) - panelArea * cosineDelta ), tolerance );
+            }
+        }
+    }
 }
 
 BOOST_AUTO_TEST_CASE( test_specific_gas_constant_from_atmosphere )
@@ -1713,8 +1735,9 @@ BOOST_AUTO_TEST_CASE( test_panelled_coefficients_propagation )
             }
             else
             {
-                // Drag with the area of the panel facing the flow (0.5 m^2) as reference area, also when the coefficients are scaled
-                double expectedAcceleration = 0.5 * density * vehicleFrameAirspeed.squaredNorm( ) * 0.5 * constantDragCoefficient / 1000.0;
+                // Drag with the projected area of the panel (0.5 m^2) as reference area, also when the coefficients are scaled
+                double expectedAcceleration =
+                        0.5 * density * vehicleFrameAirspeed.squaredNorm( ) * 0.5 * cosineDelta * constantDragCoefficient / 1000.0;
                 BOOST_CHECK_CLOSE_FRACTION( it.second.segment( 6, 3 ).norm( ), expectedAcceleration, 1.0E-14 );
             }
         }

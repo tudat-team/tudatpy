@@ -37,6 +37,8 @@
 
 // #include "tudat/math/interpolators/createInterpolator.h"
 
+#include "tudat/basics/parallelFor.h"
+
 namespace tudat
 {
 
@@ -233,10 +235,15 @@ public:
      *  \param maximumDegree Maximum degree
      *  \param maximumOrder Maximum order
      */
-    SphericalHarmonicAccelerationSettings( const int maximumDegree, const int maximumOrder, const bool removePointMass = false ):
+    SphericalHarmonicAccelerationSettings( const int maximumDegree,
+                                           const int maximumOrder,
+                                           const bool removePointMass = false,
+                                           const int numberOfThreads = 1 ):
         AccelerationSettings( basic_astrodynamics::spherical_harmonic_gravity ), maximumDegree_( maximumDegree ),
-        maximumOrder_( maximumOrder ), removePointMass_( removePointMass )
-    {}
+        maximumOrder_( maximumOrder ), removePointMass_( removePointMass ), numberOfThreads_( numberOfThreads )
+    {
+        utilities::validateNumberOfThreads( numberOfThreads );
+    }
 
     // Maximum degree that is to be used for spherical harmonic acceleration
     int maximumDegree_;
@@ -245,6 +252,9 @@ public:
     int maximumOrder_;
 
     bool removePointMass_;
+
+    // Number of parallel threads used to evaluate the acceleration
+    int numberOfThreads_ = 1;
 
 protected:
     // Default constructor for serialization
@@ -259,7 +269,7 @@ protected:
             return false;
         }
         return AccelerationSettings::equals( other ) && maximumDegree_ == rhs->maximumDegree_ && maximumOrder_ == rhs->maximumOrder_ &&
-                removePointMass_ == rhs->removePointMass_;
+                removePointMass_ == rhs->removePointMass_ && numberOfThreads_ == rhs->numberOfThreads_;
     }
 
 private:
@@ -272,6 +282,7 @@ private:
         ar( CEREAL_NVP( maximumDegree_ ) );
         ar( CEREAL_NVP( maximumOrder_ ) );
         ar( CEREAL_NVP( removePointMass_ ) );
+        ar( CEREAL_NVP( numberOfThreads_ ) );
     }
 
     template< class Archive >
@@ -281,15 +292,17 @@ private:
         ar( CEREAL_NVP( maximumDegree_ ) );
         ar( CEREAL_NVP( maximumOrder_ ) );
         ar( CEREAL_NVP( removePointMass_ ) );
+        ar( CEREAL_NVP( numberOfThreads_ ) );
     }
 };
 
 //! @get_docstring(sphericalHarmonicAcceleration)
 inline std::shared_ptr< AccelerationSettings > sphericalHarmonicAcceleration( const int maximumDegree,
                                                                               const int maximumOrder,
-                                                                              const bool removePointMass = false )
+                                                                              const bool removePointMass = false,
+                                                                              const int numberOfThreads = 1 )
 {
-    return std::make_shared< SphericalHarmonicAccelerationSettings >( maximumDegree, maximumOrder, removePointMass );
+    return std::make_shared< SphericalHarmonicAccelerationSettings >( maximumDegree, maximumOrder, removePointMass, numberOfThreads );
 }
 
 // Class for providing acceleration settings for mutual spherical harmonics acceleration model.
@@ -1529,6 +1542,119 @@ inline std::shared_ptr< AccelerationSettings > momentumWheelDesaturationAccelera
 {
     return std::make_shared< MomentumWheelDesaturationAccelerationSettings >(
             thrustMidTimes, deltaVValues, totalManeuverTime, maneuverRiseTime );
+}
+
+// Class to define settings for Marsden (non-gravitational) accelerations
+// @get_docstring(MarsdenAccelerationSettings.__docstring__)
+class MarsdenAccelerationSettings : public AccelerationSettings
+{
+    // Constructor
+    /*
+     * Constructor
+     * \param A1 Radial acceleration coefficient [m s^{-2}]
+     * \param A2 Transverse acceleration coefficient [m s^{-2}]
+     * \param A3 Normal acceleration coefficient [m s^{-2}]
+     * \param normalizationConstant Normalization constant of g(r) (default: standard Marsden value)
+     * \param scaleDistance Scale distance of g(r) [au] (default: standard Marsden value)
+     * \param exponentM Exponent m of g(r) (default: standard Marsden value)
+     * \param exponentN Exponent n of g(r) (default: standard Marsden value)
+     * \param exponentK Exponent k of g(r) (default: standard Marsden value)
+     * \param timeOffset Time offset between perihelion and peak activity [s] (default: 0)
+     */
+public:
+    MarsdenAccelerationSettings( const double A1 = 0.0,
+                                 const double A2 = 0.0,
+                                 const double A3 = 0.0,
+                                 const double normalizationConstant = 0.1112620426,
+                                 const double scaleDistance = 2.808,
+                                 const double exponentM = 2.15,
+                                 const double exponentN = 5.093,
+                                 const double exponentK = 4.6142,
+                                 const double timeOffset = 0.0 ):
+        AccelerationSettings( basic_astrodynamics::marsden_acceleration ), A1_( A1 ), A2_( A2 ), A3_( A3 ),
+        normalizationConstant_( normalizationConstant ), scaleDistance_( scaleDistance ), exponentM_( exponentM ), exponentN_( exponentN ),
+        exponentK_( exponentK ), timeOffset_( timeOffset )
+    {}
+
+    // declaration of the type of the stored parameters
+    double A1_;
+    double A2_;
+    double A3_;
+    double normalizationConstant_;
+    double scaleDistance_;  // [au]
+    double exponentM_;
+    double exponentN_;
+    double exponentK_;
+    double timeOffset_;
+
+protected:
+    // Default constructor for serialization
+    MarsdenAccelerationSettings( int ):
+        A1_( 0.0 ), A2_( 0.0 ), A3_( 0.0 ), normalizationConstant_( 0.1112620426 ), scaleDistance_( 2.808 ), exponentM_( 2.15 ),
+        exponentN_( 5.093 ), exponentK_( 4.6142 ), timeOffset_( 0.0 )
+    {}
+
+    // Used for serialization testing
+    bool equals( const AccelerationSettings& other ) const override
+    {
+        const auto* rhs = dynamic_cast< const MarsdenAccelerationSettings* >( &other );
+        if( !rhs )
+        {
+            return false;
+        }
+        return AccelerationSettings::equals( other ) && A1_ == rhs->A1_ && A2_ == rhs->A2_ && A3_ == rhs->A3_ &&
+                normalizationConstant_ == rhs->normalizationConstant_ && scaleDistance_ == rhs->scaleDistance_ &&
+                exponentM_ == rhs->exponentM_ && exponentN_ == rhs->exponentN_ && exponentK_ == rhs->exponentK_ &&
+                timeOffset_ == rhs->timeOffset_;
+    }
+
+private:
+    friend class cereal::access;  // serialization library
+
+    template< class Archive >
+    void save( Archive& ar ) const
+    {
+        ar( cereal::base_class< AccelerationSettings >( this ) );
+        ar( CEREAL_NVP( A1_ ) );
+        ar( CEREAL_NVP( A2_ ) );
+        ar( CEREAL_NVP( A3_ ) );
+        ar( CEREAL_NVP( normalizationConstant_ ) );
+        ar( CEREAL_NVP( scaleDistance_ ) );
+        ar( CEREAL_NVP( exponentM_ ) );
+        ar( CEREAL_NVP( exponentN_ ) );
+        ar( CEREAL_NVP( exponentK_ ) );
+        ar( CEREAL_NVP( timeOffset_ ) );
+    }
+
+    template< class Archive >
+    void load( Archive& ar )
+    {
+        ar( cereal::base_class< AccelerationSettings >( this ) );
+        ar( CEREAL_NVP( A1_ ) );
+        ar( CEREAL_NVP( A2_ ) );
+        ar( CEREAL_NVP( A3_ ) );
+        ar( CEREAL_NVP( normalizationConstant_ ) );
+        ar( CEREAL_NVP( scaleDistance_ ) );
+        ar( CEREAL_NVP( exponentM_ ) );
+        ar( CEREAL_NVP( exponentN_ ) );
+        ar( CEREAL_NVP( exponentK_ ) );
+        ar( CEREAL_NVP( timeOffset_ ) );
+    }
+};
+
+//! @get_docstring(marsdenAcceleration)
+inline std::shared_ptr< AccelerationSettings > marsdenAcceleration( const double A1,
+                                                                    const double A2,
+                                                                    const double A3,
+                                                                    const double normalizationConstant = 0.1112620426,
+                                                                    const double scaleDistance = 2.808,
+                                                                    const double exponentM = 2.15,
+                                                                    const double exponentN = 5.093,
+                                                                    const double exponentK = 4.6142,
+                                                                    const double timeOffset = 0.0 )
+{
+    return std::make_shared< MarsdenAccelerationSettings >(
+            A1, A2, A3, normalizationConstant, scaleDistance, exponentM, exponentN, exponentK, timeOffset );
 }
 
 // Typedef defining a list of acceleration settings, set up in the same manner as the

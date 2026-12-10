@@ -617,6 +617,57 @@ BOOST_AUTO_TEST_CASE( testReadIonexFile )
     BOOST_CHECK_CLOSE_FRACTION( tecAt10, 12.7, 1.0e-12 );
 }
 
+// Interpolation between rotated maps (IONEX format description, Schaer et al., 1998, Eq. 3): at the map epochs the maps
+// themselves; in between, the time-weighted mean of the two maps at the longitudes rotated by 360 deg/day since their epochs
+BOOST_AUTO_TEST_CASE( testIonexRotatedMapInterpolation )
+{
+    using namespace tudat::simulation_setup;
+    using namespace tudat::interpolators;
+    using namespace tudat::environment;
+
+    std::vector< std::string > filePaths = { tudat::paths::getTudatTestDataPath( ) + "/IGS0OPSRAP_20251220000_01D_02H_GIM.INX" };
+
+    SystemOfBodies bodies;
+    bodies.createEmptyBody( "Earth" );
+    setIonosphereModelFromIonex( filePaths, bodies );
+    std::shared_ptr< IonosphereModel > mapModel = bodies.at( "Earth" )->getIonosphereModel( );
+
+    SystemOfBodies rotatedBodies;
+    rotatedBodies.createEmptyBody( "Earth" );
+    setIonosphereModelFromIonex( filePaths, rotatedBodies, nullptr, {}, 30.0, true );
+    std::shared_ptr< IonosphereModel > rotatedMapModel = rotatedBodies.at( "Earth" )->getIonosphereModel( );
+
+    double t_08 = tudat::basic_astrodynamics::convertJulianDayToSecondsSinceEpoch(
+            tudat::basic_astrodynamics::convertCalendarDateToJulianDay( 2025, 5, 2, 8, 0, 0.0 ),
+            tudat::basic_astrodynamics::JULIAN_DAY_ON_J2000 );
+    double t_10 = t_08 + 7200.0;
+    double t_09 = t_08 + 3600.0;
+
+    // Epochs of about 8e8 s in double precision: rounding of the time differences (and so of the rotated longitudes and
+    // time weights) gives relative TEC differences of about 1e-10
+    const double tolerance = 1.0e-8;
+
+    // Grid points: at the map epochs both models give the map values
+    const double latitude = 50.0;
+    const double longitude = 0.0;
+    BOOST_CHECK_CLOSE_FRACTION( rotatedMapModel->getVerticalTotalElectronContent( latitude, longitude, t_08 ),
+                                mapModel->getVerticalTotalElectronContent( latitude, longitude, t_08 ),
+                                tolerance );
+    BOOST_CHECK_CLOSE_FRACTION( rotatedMapModel->getVerticalTotalElectronContent( latitude, longitude, t_10 ),
+                                mapModel->getVerticalTotalElectronContent( latitude, longitude, t_10 ),
+                                tolerance );
+
+    // Half-way: mean of the 08:00 map 15 deg east and the 10:00 map 15 deg west (both grid points)
+    const double expectedTec = 0.5 * mapModel->getVerticalTotalElectronContent( latitude, longitude + 15.0, t_08 ) +
+            0.5 * mapModel->getVerticalTotalElectronContent( latitude, longitude - 15.0, t_10 );
+    BOOST_CHECK_CLOSE_FRACTION( rotatedMapModel->getVerticalTotalElectronContent( latitude, longitude, t_09 ), expectedTec, tolerance );
+
+    // Longitudes rotated across the +-180 deg boundary are wrapped
+    const double expectedWrappedTec = 0.5 * mapModel->getVerticalTotalElectronContent( latitude, -165.0, t_08 ) +
+            0.5 * mapModel->getVerticalTotalElectronContent( latitude, 165.0, t_10 );
+    BOOST_CHECK_CLOSE_FRACTION( rotatedMapModel->getVerticalTotalElectronContent( latitude, 180.0, t_09 ), expectedWrappedTec, tolerance );
+}
+
 BOOST_AUTO_TEST_SUITE_END( )
 
 }  // namespace unit_tests

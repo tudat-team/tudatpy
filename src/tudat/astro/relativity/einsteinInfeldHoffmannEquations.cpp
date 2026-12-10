@@ -149,8 +149,8 @@ void EinsteinInfeldHoffmannEquations::update( const double currentTime )
             currentGravitationalParameters_[ i ] = gravitationalParameterFunction_[ i ]( );
 
             // Set local variables
-            currentPositions_[ i ] = currentBodyState.segment( 0, 3 );
-            currentVelocities_[ i ] = currentBodyState.segment( 3, 3 );
+            currentPositions_[ i ] = currentBodyState.segment< 3 >( 0 );
+            currentVelocities_[ i ] = currentBodyState.segment< 3 >( 3 );
             currentSquareSpeeds_[ i ] = currentVelocities_[ i ].dot( currentVelocities_[ i ] );
         }
 

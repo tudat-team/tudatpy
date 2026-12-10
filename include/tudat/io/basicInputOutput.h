@@ -80,6 +80,11 @@ static inline std::string getEarthDeformationDataFilesPath( )
     return std::string( get_resources_path( ) + "/earth_deformation" );
 }
 
+static inline std::string getPlanetaryRadiationModelsPath( )
+{
+    return std::string( get_resources_path( ) + "/planetary_radiation_models" );
+}
+
 static inline std::string getEarthOrientationDataFilesPath( )
 {
     return std::string( get_earth_orientation_path( ) ).c_str( );

@@ -154,6 +154,9 @@ void expose_acceleration_setup( py::module& m )
             .value( "gravitational_parameter_rate_acceleration_type",
                     tba::AvailableAcceleration::gravitational_parameter_rate_acceleration,
                     R"doc(Point-mass acceleration due to a linear variation of the gravitational parameter of the exerting body.)doc" )
+            .value( "marsden_acceleration_type",
+                    tba::AvailableAcceleration::marsden_acceleration,
+                    R"doc(Marsden non-gravitational acceleration.)doc" )
             .value( "relativistic_acceleration_from_metric_type",
                     tba::AvailableAcceleration::relativistic_acceleration_from_metric,
                     R"doc(
@@ -210,8 +213,13 @@ void expose_acceleration_setup( py::module& m )
          Class for providing settings for spherical harmonics acceleration model,
          including the maximum degree and order up to which the field is to be expanded. Note that
          the minimum degree and order are currently always set to zero.
-      )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::SphericalHarmonicAccelerationSettings )
-            TUDATPY_DEF_EQ_NE( tss::SphericalHarmonicAccelerationSettings );
+      )doc" )
+            .def_property_readonly(
+                    "number_of_threads",
+                    []( const tss::SphericalHarmonicAccelerationSettings& settings ) { return settings.numberOfThreads_; },
+                    R"doc(Number of parallel threads used to evaluate this acceleration.
+)doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::SphericalHarmonicAccelerationSettings )
+                    TUDATPY_DEF_EQ_NE( tss::SphericalHarmonicAccelerationSettings );
 
     //            .def(py::init<const int, const int>(),
     //            py::arg("maximum_degree"),
@@ -355,12 +363,18 @@ source/reference-body UVW frame of :cite:t:`mcmahon2015`.
          Schwarzschild, Lense-Thirring and de Sitter terms (see 'General relativity and Space Geodesy' by L. Combrinck,
          2012).
 
-
-
-
-
       )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::RelativisticAccelerationCorrectionSettings )
             TUDATPY_DEF_EQ_NE( tss::RelativisticAccelerationCorrectionSettings );
+
+    py::class_< tss::MarsdenAccelerationSettings, std::shared_ptr< tss::MarsdenAccelerationSettings >, tss::AccelerationSettings >(
+            m,
+            "MarsdenAccelerationSettings",
+            R"doc(
+
+       `AccelerationSettings`-derived class to define settings for the Marsden acceleration.
+
+    )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::MarsdenAccelerationSettings )
+            TUDATPY_DEF_EQ_NE( tss::MarsdenAccelerationSettings );
 
     py::class_< tss::CustomAccelerationSettings, std::shared_ptr< tss::CustomAccelerationSettings >, tss::AccelerationSettings >(
             m,
@@ -648,12 +662,17 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
 )doc" );
 
-    m.def( "spherical_harmonic_gravity",
-           &tss::sphericalHarmonicAcceleration,
-           py::arg( "maximum_degree" ),
-           py::arg( "maximum_order" ),
-           py::arg( "remove_point_mass" ) = false,
-           R"doc(
+    m.def(
+            "spherical_harmonic_gravity",
+            []( const int maximumDegree, const int maximumOrder, const bool removePointMass, const int numberOfThreads ) {
+                return tss::sphericalHarmonicAcceleration( maximumDegree, maximumOrder, removePointMass, numberOfThreads );
+            },
+            py::arg( "maximum_degree" ),
+            py::arg( "maximum_order" ),
+            py::arg( "remove_point_mass" ) = false,
+            py::kw_only( ),
+            py::arg( "number_of_threads" ) = 1,
+            R"doc(
 
  Creates settings for the spherical harmonic gravity acceleration.
 
@@ -681,6 +700,20 @@ ThreeCoefficientRadiationPressureAccelerationSettings
  remove_point_mass : bool, default=False
      Whether the central (degree zero) term is excluded, e.g. when the point mass of the body is part of another
      acceleration model (such as the Einstein-Infeld-Hoffmann acceleration).
+ number_of_threads : int, default=1
+     Number of parallel threads used to evaluate this acceleration. More than one requires a build configured with
+     ``TUDAT_BUILD_WITH_OPENMP=ON`` (see :func:`tudatpy.is_openmp_available`).
+
+     The runtime gains of using this feature are limited by the overhead of the parallelization itself. We recommend
+     not parallelizing for maximum degree < 20 and to use at most :math:`\approx l_{\max}/12` parallel threads for
+     higher maximum degrees.
+
+ Raises
+ ------
+ ValueError
+     If ``number_of_threads`` is not positive.
+ RuntimeError
+     If multiple threads are requested without the optional OpenMP backend.
  Returns
  -------
  SphericalHarmonicAccelerationSettings
@@ -689,6 +722,15 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
 
 
+
+ Notes
+ -----
+ Parallel evaluation (if ``number_of_threads`` > 1) fills the Legendre cache by
+ order after computing its diagonal sequentially, then computes the first
+ derivatives by degree. Each degree's potential-gradient terms are summed in
+ order, and the degree sums are added sequentially before transforming the
+ result. When evaluated inside an active OpenMP parallel region, the acceleration
+ is computed on a single thread.
 
  Examples
  --------
@@ -732,7 +774,12 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
  where :math:`U_{\hat{B}}` and :math:`U_{\hat{A}}` denote the spherical harmonic gravity fields a degree :math:`>=1` of bodies :math:`B` and :math:`A`, respectively.
  Both the body exerting the acceleration and the body undergoing it need to
- have spherical harmonic gravity field and rotation models defined.
+ have spherical harmonic gravity field and rotation models defined. The exception is a body undergoing the
+ acceleration without spherical harmonic gravity field (e.g. a spacecraft), which is treated as a point mass
+ (:math:`U_{\hat{A}}=0`), and for which ``maximum_degree_body_undergoing`` and ``maximum_order_body_undergoing``
+ must be 0. This permits a third-body mutual spherical harmonic acceleration on a spacecraft, which includes the
+ coupling between the mass of the third body and the spherical harmonic gravity field of the central body (indirect
+ oblateness, using ``maximum_degree_central_body`` and ``maximum_order_central_body``).
 
  Depending on the body undergoing the acceleration :math:`A`, the body exerting the acceleration :math:`B`, and the central body of propagation :math:`C`, choosing this option may create a direct spherical harmonic attraction (as above), a central spherical harmonic attraction (:math:`\mu_{B}\rightarrow\mu_{B}+\mu_{A}`, in the above equation and in :math:`U_{\hat{B}}`) or a third-body spherical harmonic attraction (see `dedicated user guide page  <https://docs.tudat.space/en/latest/_src_user_guide/state_propagation/propagation_setup/translational/third_body_acceleration.html>`_ for more details).
 
@@ -1351,6 +1398,74 @@ AccelerationSettings
      Acceleration settings object.
 
      )doc" );
+
+    m.def( "marsden",
+           &tss::marsdenAcceleration,
+           py::arg( "a1" ),
+           py::arg( "a2" ),
+           py::arg( "a3" ),
+           py::arg( "normalization_constant" ) = 0.1112620426,
+           py::arg( "scale_distance" ) = 2.808,
+           py::arg( "exponent_m" ) = 2.15,
+           py::arg( "exponent_n" ) = 5.093,
+           py::arg( "exponent_k" ) = 4.6142,
+           py::arg( "time_offset" ) = 0.0,
+           R"doc(
+Create settings for the Marsden non-gravitational acceleration.
+
+Creates settings for the non-gravitational acceleration model of :cite:t:`marsden1973`, extended with the time offset
+:math:`\tau` between perihelion and peak activity of :cite:t:`yeomans1989`. The acceleration is defined in the RSW frame
+of the body w.r.t. the central body (Sun) as
+
+.. math::
+   \mathbf{a}_{RSW}(t) = \begin{pmatrix} A_1 \\ A_2 \\ A_3 \end{pmatrix} g\left(r(t-\tau)\right), \qquad
+   g(r) = \alpha \left(\frac{r}{r_0}\right)^{-m} \left(1 + \left(\frac{r}{r_0}\right)^{n}\right)^{-k}
+
+with :math:`r` the heliocentric distance in au. The distance at :math:`t-\tau` is computed from the current
+heliocentric position :math:`\mathbf{r}(t)` and velocity :math:`\mathbf{v}(t)` using a linear motion approximation:
+
+.. math::
+   r(t-\tau) = \left\| \mathbf{r}(t) - \tau\,\mathbf{v}(t) \right\|
+
+The acceleration is rotated to the inertial frame using the RSW frame at time :math:`t`.
+
+.. note::
+   The linear motion approximation of :math:`r(t-\tau)` is only accurate for :math:`|\tau| \ll r/v`.
+   :cite:t:`yeomans1989` evaluate :math:`g` at the true heliocentric distance at :math:`t-\tau`, so for larger
+   time offsets (in particular close to perihelion) this model is not equivalent to theirs, and published time offsets
+   (e.g. the DT values of JPL) will not reproduce the published accelerations.
+
+.. note::
+   The coefficients :math:`A_1, A_2, A_3` are given in m/s^2, whereas published values (e.g. by JPL) are typically
+   given in au/d^2.
+
+Parameters
+----------
+a1 : float
+    Radial acceleration coefficient :math:`A_1` [m/s^2].
+a2 : float
+    Transverse acceleration coefficient :math:`A_2` [m/s^2].
+a3 : float
+    Normal acceleration coefficient :math:`A_3` [m/s^2].
+normalization_constant : float, default=0.1112620426
+    Normalization constant :math:`\alpha` of g(r).
+scale_distance : float, default=2.808
+    Scale distance :math:`r_0` of g(r) [au].
+exponent_m : float, default=2.15
+    Exponent :math:`m` of g(r).
+exponent_n : float, default=5.093
+    Exponent :math:`n` of g(r).
+exponent_k : float, default=4.6142
+    Exponent :math:`k` of g(r).
+time_offset : float, default=0.0
+    Time offset :math:`\tau` between perihelion and peak activity [s].
+
+Returns
+-------
+MarsdenAccelerationSettings
+    Settings object for the Marsden acceleration.
+
+    )doc" );
 
     m.def( "yarkovsky",
            &tss::yarkovskyAcceleration,

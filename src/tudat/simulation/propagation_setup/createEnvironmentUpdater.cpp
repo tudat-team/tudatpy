@@ -754,9 +754,14 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                         singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( accelerationModelIterator->first );
                         singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
                                 accelerationModelIterator->first );
-                        singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
-                        singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
-                                acceleratedBodyIterator->first );
+                        // Accelerated body without spherical harmonic gravity field is a point mass in this model
+                        if( std::dynamic_pointer_cast< gravitation::SphericalHarmonicsGravityField >(
+                                    bodies.at( acceleratedBodyIterator->first )->getGravityFieldModel( ) ) != nullptr )
+                        {
+                            singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
+                            singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
+                                    acceleratedBodyIterator->first );
+                        }
                         break;
                     case full_two_body_spherical_harmonic_gravity:
                         singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( accelerationModelIterator->first );
@@ -799,9 +804,14 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                         singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( accelerationModelIterator->first );
                         singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
                                 accelerationModelIterator->first );
-                        singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
-                        singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
-                                acceleratedBodyIterator->first );
+                        // Accelerated body without spherical harmonic gravity field is a point mass in this model
+                        if( std::dynamic_pointer_cast< gravitation::SphericalHarmonicsGravityField >(
+                                    bodies.at( acceleratedBodyIterator->first )->getGravityFieldModel( ) ) != nullptr )
+                        {
+                            singleAccelerationUpdateNeeds[ body_rotational_state_update ].push_back( acceleratedBodyIterator->first );
+                            singleAccelerationUpdateNeeds[ spherical_harmonic_gravity_field_update ].push_back(
+                                    acceleratedBodyIterator->first );
+                        }
 
                         std::shared_ptr< gravitation::ThirdBodyMutualSphericalHarmonicsGravitationalAccelerationModel >
                                 thirdBodyAcceleration = std::dynamic_pointer_cast<
@@ -1007,6 +1017,8 @@ createTranslationalEquationsOfMotionEnvironmentUpdaterSettings( const basic_astr
                     case yarkovsky_acceleration:
                         break;
                     case gravitational_parameter_rate_acceleration:
+                        break;
+                    case marsden_acceleration:
                         break;
                     case custom_acceleration:
                         break;

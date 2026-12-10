@@ -29,6 +29,7 @@ namespace basic_astrodynamics
 {
 class CustomAccelerationModel;
 class EmpiricalAcceleration;
+class MarsdenAcceleration;
 }  // namespace basic_astrodynamics
 
 namespace aerodynamics
@@ -210,7 +211,8 @@ std::shared_ptr< gravitation::SphericalHarmonicsGravitationalAccelerationModel >
 //! Function to create mutual spherical harmonic gravity acceleration model.
 /*!
  *  Function to create mutual spherical harmonic gravity acceleration model from bodies exerting and
- *  undergoing acceleration.
+ *  undergoing acceleration. A body undergoing the acceleration without spherical harmonic gravity field
+ *  (e.g. a spacecraft) is treated as a point mass, for which the maximum degree and order must be 0.
  *  \param bodyUndergoingAcceleration Pointer to object of body that is being accelerated.
  *  \param bodyExertingAcceleration Pointer to object of body that is exerting the mutual spherical
  *  harmonic gravity acceleration.
@@ -611,6 +613,23 @@ std::shared_ptr< gravitation::GravitationalParameterRateAcceleration > createGra
         const std::string& nameOfBodyUndergoingAcceleration,
         const std::string& nameOfBodyExertingAcceleration,
         const std::string& nameOfCentralBody,
+        const std::shared_ptr< AccelerationSettings > accelerationSettings );
+
+//! Function to create the Marsden acceleration model.
+/*!
+ *  Function to create the Marsden acceleration model
+ *  \param bodyUndergoingAcceleration Pointer to object of body that is being accelerated.
+ *  \param bodyExertingAcceleration Pointer to object of body wrt which orbit of body undergoing the acceleration is calculated.
+ *  \param nameOfBodyUndergoingAcceleration Name of body that is being accelerated.
+ *  \param nameOfBodyExertingAcceleration Name of body wrt which orbit of body undergoing the acceleration is calculated.
+ *  \param accelerationSettings Object containing additional settings for acceleration model, must be of type MarsdenAccelerationSettings
+ *  \return Pointer to object for calculating Marsde  acceleration.
+ */
+std::shared_ptr< basic_astrodynamics::MarsdenAcceleration > createMarsdenAcceleration(
+        const std::shared_ptr< Body > bodyUndergoingAcceleration,
+        const std::shared_ptr< Body > bodyExertingAcceleration,
+        const std::string& nameOfBodyUndergoingAcceleration,
+        const std::string& nameOfBodyExertingAcceleration,
         const std::shared_ptr< AccelerationSettings > accelerationSettings );
 
 //! Function to create acceleration model object.

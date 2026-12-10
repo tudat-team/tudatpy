@@ -119,10 +119,12 @@ public:
         }
     }
     // rotation update function
-    void updatePanel( const Eigen::Quaterniond& currentOrientation_ )
+    void updatePanel( const Eigen::Quaterniond& currentOrientation )
     {
-        bodyFixedSurfaceNormal_ = [ this, currentOrientation_ ]( ) { return currentOrientation_ * frameFixedSurfaceNormal_( ); };
-        bodyFixedPositionVector_ = [ this, currentOrientation_ ]( ) {
+        // The orientation is stored as a member, so that the functions only capture this (no heap allocation for the functions)
+        currentOrientation_ = currentOrientation;
+        bodyFixedSurfaceNormal_ = [ this ]( ) { return currentOrientation_ * frameFixedSurfaceNormal_( ); };
+        bodyFixedPositionVector_ = [ this ]( ) {
             Eigen::Vector3d frameFixedPositionRotated = currentOrientation_ * frameFixedPositionVector_( ) + frameOrigin_;
             return frameFixedPositionRotated;
         };
@@ -282,6 +284,9 @@ protected:
     Eigen::Vector3d frameOrigin_;
 
     bool geometryDefined_;
+
+    //! Orientation of the panel frame w.r.t. the body-fixed frame, as set by the last call to updatePanel
+    Eigen::Quaterniond currentOrientation_ = Eigen::Quaterniond::Identity( );
 
     std::function< Eigen::Vector3d( ) > bodyFixedSurfaceNormal_;
 

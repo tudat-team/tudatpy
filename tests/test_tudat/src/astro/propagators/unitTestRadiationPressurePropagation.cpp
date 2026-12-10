@@ -10,6 +10,8 @@
 
 #define BOOST_TEST_MAIN
 
+#include <algorithm>
+#include <limits>
 #include <memory>
 #include <boost/test/included/unit_test.hpp>
 
@@ -31,6 +33,8 @@
 #include "tudat/simulation/propagation_setup/createAccelerationModels.h"
 #include "tudat/simulation/propagation_setup/propagationSettings.h"
 #include "tudat/simulation/propagation_setup/singleArcDynamicsSimulator.h"
+#include "tudat/simulation/estimation_setup/createEstimatableParametersFactory.h"
+#include "tudat/simulation/estimation_setup/variationalEquationsSolver.h"
 
 namespace tudat
 {
@@ -560,6 +564,163 @@ BOOST_AUTO_TEST_CASE( testMultiTypeRadiationPressurePropagation )
             //        "," );
         }
     }
+}
+
+// Epoch, vehicle mass and radiation pressure coefficient of the Mars radiation pressure tests below
+const double marsLemoineTestInitialTime = 1.0E7;
+const double marsLemoineTestVehicleMass = 1000.0;
+const double marsLemoineTestRadiationPressureCoefficient = 1.2;
+
+//! Function to create the Sun, Mars (with the albedo and thermal emission models of Lemoine (1992), for solar longitude 69 deg, as
+//! paneled radiation source) and a vehicle with a cannonball radiation pressure target
+SystemOfBodies createMarsLemoineRadiationPressureBodies( const double vehicleArea )
+{
+    BodyListSettings bodySettings = getDefaultBodySettings( { "Sun", "Mars" }, "Mars", "J2000" );
+    const double solarLongitude = unit_conversions::convertDegreesToRadians( 69.0 );
+    bodySettings.at( "Mars" )->radiationSourceModelSettings = extendedRadiationSourceModelSettings(
+            { albedoPanelRadiosityModelSettingsGeneric(
+                      sphericalHarmonicsSurfacePropertyDistributionSettings(
+                              SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992, solarLongitude ),
+                      "Sun" ),
+              delayedThermalPanelRadiosityModelSettingsGeneric(
+                      sphericalHarmonicsSurfacePropertyDistributionSettings(
+                              SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992, solarLongitude ),
+                      "Sun" ) },
+            { 6, 12 } );
+
+    bodySettings.addSettings( "Vehicle" );
+    bodySettings.at( "Vehicle" )->rigidBodyPropertiesSettings = constantRigidBodyPropertiesSettings( marsLemoineTestVehicleMass );
+    bodySettings.at( "Vehicle" )->radiationPressureTargetModelSettings =
+            cannonballRadiationPressureTargetModelSettings( vehicleArea, marsLemoineTestRadiationPressureCoefficient );
+    return createSystemOfBodies( bodySettings );
+}
+
+//! Function to create the settings for a 300 s propagation (10 s time step) of the vehicle in a circular orbit, starting 400 km above
+//! the subsolar point (dayside: both albedo and thermal emission), with Mars point-mass gravity and (optionally) Mars radiation pressure
+std::shared_ptr< TranslationalStatePropagatorSettings< double > > createMarsLemoineTestPropagatorSettings( const SystemOfBodies& bodies,
+                                                                                                           const bool useRadiationPressure )
+{
+    SelectedAccelerationMap accelerationSettings;
+    accelerationSettings[ "Vehicle" ][ "Mars" ].push_back( pointMassGravityAcceleration( ) );
+    if( useRadiationPressure )
+    {
+        accelerationSettings[ "Vehicle" ][ "Mars" ].push_back( radiationPressureAcceleration( cannonball_target ) );
+    }
+    const AccelerationMap accelerationModels = createAccelerationModelsMap( bodies, accelerationSettings, { "Vehicle" }, { "Mars" } );
+
+    const Eigen::Vector3d sunDirection =
+            spice_interface::getBodyCartesianPositionAtEpoch( "Sun", "Mars", "J2000", "NONE", marsLemoineTestInitialTime ).normalized( );
+    const double orbitRadius = bodies.at( "Mars" )->getShapeModel( )->getAverageRadius( ) + 400.0E3;
+    Eigen::Vector6d initialState;
+    initialState << orbitRadius * sunDirection,
+            std::sqrt( bodies.at( "Mars" )->getGravitationalParameter( ) / orbitRadius ) *
+            Eigen::Vector3d::UnitZ( ).cross( sunDirection ).normalized( );
+
+    return std::make_shared< TranslationalStatePropagatorSettings< double > >(
+            std::vector< std::string >{ "Mars" },
+            accelerationModels,
+            std::vector< std::string >{ "Vehicle" },
+            initialState,
+            marsLemoineTestInitialTime,
+            rungeKutta4Settings< double >( 10.0 ),
+            propagationTimeTerminationSettings( marsLemoineTestInitialTime + 300.0 ) );
+}
+
+//! Function to compute the state transition matrix of a propagation at a given time with central differences
+Eigen::MatrixXd computeCentralDifferenceStateTransitionMatrix(
+        const SystemOfBodies& bodies,
+        const std::shared_ptr< TranslationalStatePropagatorSettings< double > >& propagatorSettings,
+        const double positionPerturbation,
+        const double velocityPerturbation,
+        const double evaluationTime )
+{
+    const Eigen::VectorXd nominalInitialState = propagatorSettings->getInitialStates( );
+    Eigen::MatrixXd stateTransition = Eigen::MatrixXd::Zero( 6, 6 );
+    for( int i = 0; i < 6; i++ )
+    {
+        Eigen::VectorXd initialStatePerturbation = Eigen::VectorXd::Zero( 6 );
+        initialStatePerturbation( i ) = ( i < 3 ) ? positionPerturbation : velocityPerturbation;
+
+        propagatorSettings->resetInitialStates( nominalInitialState + initialStatePerturbation );
+        SingleArcDynamicsSimulator<> upperturbedDynamics( bodies, propagatorSettings );
+        propagatorSettings->resetInitialStates( nominalInitialState - initialStatePerturbation );
+        SingleArcDynamicsSimulator<> downperturbedDynamics( bodies, propagatorSettings );
+
+        stateTransition.col( i ) = ( upperturbedDynamics.getEquationsOfMotionNumericalSolution( ).at( evaluationTime ) -
+                                     downperturbedDynamics.getEquationsOfMotionNumericalSolution( ).at( evaluationTime ) ) /
+                ( 2.0 * initialStatePerturbation( i ) );
+    }
+    propagatorSettings->resetInitialStates( nominalInitialState );
+    return stateTransition;
+}
+
+//! Function to compute the largest difference between two state transition matrices in each 3x3 block (position/velocity w.r.t. initial
+//! position/velocity), relative to the largest entry of the same block of the reference state transition matrix minus identity
+double getMaximumRelativeStateTransitionError( const Eigen::MatrixXd& stateTransition, const Eigen::MatrixXd& referenceStateTransition )
+{
+    const Eigen::MatrixXd stateTransitionError = stateTransition - referenceStateTransition;
+    const Eigen::MatrixXd referenceMinusIdentity = referenceStateTransition - Eigen::MatrixXd::Identity( 6, 6 );
+    double maximumRelativeError = 0.0;
+    for( int row = 0; row < 6; row += 3 )
+    {
+        for( int column = 0; column < 6; column += 3 )
+        {
+            maximumRelativeError = std::max( maximumRelativeError,
+                                             stateTransitionError.block( row, column, 3, 3 ).cwiseAbs( ).maxCoeff( ) /
+                                                     referenceMinusIdentity.block( row, column, 3, 3 ).cwiseAbs( ).maxCoeff( ) );
+        }
+    }
+    return maximumRelativeError;
+}
+
+//! Test state transition matrix along a 300 s arc in low Mars orbit, without and with the radiation pressure from the Mars albedo and
+//! thermal emission models of Lemoine (1992), by comparison with central differences for a sweep of perturbation sizes. The vehicle area is exaggerated (1.0E6 m^2), so
+//! that the radiation pressure contributes to the state transition matrix well above the error of the central differences.
+BOOST_AUTO_TEST_CASE( testMarsLemoineRadiationPressureStateTransitionMatrix )
+{
+    spice_interface::loadStandardSpiceKernels( );
+
+    // Scaling of the central-difference perturbations (1 m in position and 1 mm/s in velocity)
+    const std::vector< double > perturbationScalings = { 1.0E-3, 1.0E-2, 1.0E-1, 1.0, 1.0E1, 1.0E2, 1.0E3 };
+
+    std::vector< double > minimumRelativeErrors;
+    for( unsigned int test = 0; test < 2; test++ )
+    {
+        SystemOfBodies bodies = createMarsLemoineRadiationPressureBodies( 1.0E6 );
+        std::shared_ptr< TranslationalStatePropagatorSettings< double > > propagatorSettings =
+                createMarsLemoineTestPropagatorSettings( bodies, test == 1 );
+
+        // Propagate variational equations
+        std::shared_ptr< estimatable_parameters::EstimatableParameterSet< double > > parametersToEstimate =
+                createParametersToEstimate< double >(
+                        getInitialStateParameterSettings< double >( propagatorSettings, bodies ), bodies, propagatorSettings );
+        SingleArcVariationalEquationsSolver< double, double > variationalEquationsSolver(
+                bodies, propagatorSettings, parametersToEstimate );
+        const std::map< double, Eigen::MatrixXd > stateTransitionHistory =
+                variationalEquationsSolver.getSingleArcVariationalPropagationResults( )->getStateTransitionSolution( );
+        const double finalTime = stateTransitionHistory.rbegin( )->first;
+        const Eigen::MatrixXd analyticalStateTransition = stateTransitionHistory.rbegin( )->second;
+
+        // Compare with central differences for each perturbation size
+        double minimumRelativeError = std::numeric_limits< double >::infinity( );
+        for( const double perturbationScaling : perturbationScalings )
+        {
+            const double relativeError = getMaximumRelativeStateTransitionError(
+                    computeCentralDifferenceStateTransitionMatrix(
+                            bodies, propagatorSettings, perturbationScaling * 1.0, perturbationScaling * 1.0E-3, finalTime ),
+                    analyticalStateTransition );
+            std::cout << "Mars radiation pressure: " << test << ", perturbation scaling: " << perturbationScaling
+                      << ", maximum relative error: " << relativeError << std::endl;
+            minimumRelativeError = std::min( minimumRelativeError, relativeError );
+        }
+        minimumRelativeErrors.push_back( minimumRelativeError );
+    }
+
+    // Check that the state transition matrix is correct without radiation pressure (best agreement 1.1E-9), and not seriously degraded by
+    // adding it (best agreement 1.1E-7, limited by round-off in the outer ring boundary of the dynamic paneling, while the radiation
+    // pressure changes the state transition matrix by 3.4E-4)
+    BOOST_CHECK_SMALL( minimumRelativeErrors.at( 0 ), 1.0E-8 );
+    BOOST_CHECK_SMALL( minimumRelativeErrors.at( 1 ), 1.0E-6 );
 }
 
 BOOST_AUTO_TEST_SUITE_END( )
