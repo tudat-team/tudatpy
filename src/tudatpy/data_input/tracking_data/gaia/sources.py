@@ -5,9 +5,8 @@ from warnings import warn
 from tudatpy.astro.time_representation import TCB_to_TDB, julian_day_to_seconds_since_epoch
 from tudatpy.astro.element_conversion import j2000_to_eclipj2000
 from tudatpy.data_input.environment_data import spice
-from tudatpy.data_input.tracking_data.gaia.downloader import _DEFAULT_GAIA_RESOURCES
+from tudatpy.data_input.tracking_data.gaia.utils import _query_aip, _SOURCE_PARQUET
 
-_CATALOG = "gaiadr4"  # Gaia Data Release 4
 _J2010 = 2455197.5  # Reference time J2010.0 in Julian days
 _TIME_SCALE_CORRECTION = 1 - 1.550519768e-8  # See e.g. Klioner (2003)
 
@@ -277,8 +276,7 @@ def retrieve_gaia_sources(
     if len(set(sso_types) - {2, 3, 4}) > 0:
         raise ValueError("sso_type must be either 2, 3, or 4")
     # Try loading from locally downloaded archive
-    parquet_path = _DEFAULT_GAIA_RESOURCES / "SsoSource.parquet"
-    if parquet_path.exists():
+    if _SOURCE_PARQUET.exists():
         filters = []
         if mpc_numbers:
             filters.append([("number_mp", "in", mpc_numbers)])
@@ -289,12 +287,12 @@ def retrieve_gaia_sources(
                     ("type", "==", sso_type),
                 ]
             )
-        table = pd.read_parquet(parquet_path, filters=filters)
+        table = pd.read_parquet(_SOURCE_PARQUET, filters=filters)
     # Query online databases (first astroquery, then AIP mirror)
     else:
         print("Quering Gaia sources via astroquery...")
         query = (
-            f"SELECT * FROM {_CATALOG}.sso_source "
+            f"SELECT * FROM gaiadr4.sso_source "
             f"WHERE {_adql_source_condition(mpc_numbers, denominations, sso_types)}"
         )
         try:
@@ -316,7 +314,9 @@ def retrieve_gaia_sources(
     missing_mpc_number = set(mpc_numbers) - set(table["number_mp"])
     if missing_mpc_number:
         warn(f"No sources found matching MPC numbers {missing_mpc_number}")
-    missing_denominations = set(denominations) - set(table["denomination"])
+    missing_denominations = set([d.strip().lower() for d in denominations]) - set(
+        table["denomination"]
+    )
     if missing_denominations:
         warn(f"No sources found matching denominations {missing_denominations}")
     return [GaiaSource(row) for row in table.to_dict("records")]
@@ -337,29 +337,3 @@ def _adql_source_condition(
     if not conditions:
         raise ValueError("No sources given")
     return " OR ".join(conditions)
-
-
-def _query_aip(query: str):
-    """Run an ADQL query on the AIP mirror of the Gaia archive and return an astropy table"""
-    from io import BytesIO
-    from astropy.io.votable import parse
-    import requests
-
-    response = requests.get(
-        "https://gaia.aip.de/tap/sync",
-        params={
-            "REQUEST": "doQuery",
-            "LANG": "ADQL",
-            "FORMAT": "votable",
-            "MAXREC": 200000,
-            "QUERY": query,
-        },
-        timeout=30.0,
-    )
-    response.raise_for_status()
-    result = parse(BytesIO(response.content))
-    for resource in result.resources:
-        for info in resource.infos:
-            if info.name == "QUERY_STATUS" and info.value != "OK":
-                raise RuntimeError(f"Gaia AIP query {info.value}: {info.content}")
-    return result.get_first_table().to_table(use_names_over_ids=True)
