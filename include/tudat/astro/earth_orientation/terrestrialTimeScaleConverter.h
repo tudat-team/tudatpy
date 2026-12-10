@@ -423,7 +423,7 @@ public:
         return dailyUtcUt1CorrectionInterpolator_;
     }
 
-private:
+    //! Function to get TDB - TT (s) at a ground station (position in the Earth-fixed frame), at a TT or TDB epoch
     double getTDBminusTT( const double ttOrTdbSinceJ2000, const Eigen::Vector3d earthFixedPosition )
     {
         auto tupleToCheck = std::make_tuple( earthFixedPosition[ 0 ], earthFixedPosition[ 1 ], earthFixedPosition[ 2 ] );
@@ -444,6 +444,7 @@ private:
         }
     }
 
+private:
     //! Function to get current time list at requested numerical precision
     /*!
      *  Function to get current time list at requested numerical precision

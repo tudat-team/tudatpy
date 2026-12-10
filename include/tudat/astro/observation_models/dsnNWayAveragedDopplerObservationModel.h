@@ -263,6 +263,14 @@ public:
         TimeType receptionTdbEndTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, receptionUtcEndTime, nominalReceivingStationState );
 
+        // Length (TDB) of the count at the receiver, from the count time, not from the count edges (see computeTdbMinusUtcChange)
+        const ObservationScalarType receptionTdbIntervalLength = static_cast< ObservationScalarType >( integrationTime ) +
+                computeTdbMinusUtcChange( receptionTdbStartTime,
+                                          receptionTdbEndTime,
+                                          receptionUtcStartTime,
+                                          receptionUtcEndTime,
+                                          nominalReceivingStationState );
+
         Eigen::Vector3d nominalTransmittingStationState = ( stationStates_.count( transmitter ) == 0 )
                 ? Eigen::Vector3d::Zero( )
                 : stationStates_.at( transmitter )->getNominalCartesianPosition( );
@@ -313,11 +321,11 @@ public:
 
         // Change of the light time over the count from the link-end displacements, instead of differencing the two light times,
         // whose rounding dominates the numerical error at short count times
+        ObservationScalarType lightTimeChange = static_cast< ObservationScalarType >( endLightTime - startLightTime );
         if( linkEndMotionQuadrature_ != nullptr && static_cast< double >( integrationTime ) < maximumLinkEndMotionCountTime_ )
         {
-            endLightTime = startLightTime +
-                    computeLightTimeChange( static_cast< ObservationScalarType >( receptionTdbEndTime - receptionTdbStartTime ),
-                                            arcStartLinkEndStates );
+            lightTimeChange = computeLightTimeChange( receptionTdbIntervalLength, arcStartLinkEndStates );
+            endLightTime = startLightTime + lightTimeChange;
         }
 
         // Moyer (2000), eqs. 13-52 and 13-53
@@ -329,9 +337,22 @@ public:
         TimeType transmissionUtcEndTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTdbEndTime, nominalTransmittingStationState );
 
+        // Length (UTC) of the count at the transmitter, from the length at the receiver, not from the count edges
+        const ObservationScalarType transmissionUtcIntervalLength = receptionTdbIntervalLength - lightTimeChange -
+                computeTdbMinusUtcChange( transmissionTdbStartTime,
+                                          transmissionTdbEndTime,
+                                          transmissionUtcStartTime,
+                                          transmissionUtcEndTime,
+                                          nominalTransmittingStationState );
+
+        // Frequency integral between the count edges, corrected to the length of the count: the edges are rounded to the resolution
+        // of TimeType (4.5E-13 s where long double is double), which would enter the observable as frequency x rounding / count time
         ObservationScalarType transmitterFrequencyIntegral =
-                frequencyInterpolator_->template getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >( transmissionUtcStartTime,
-                                                                                                                   transmissionUtcEndTime );
+                frequencyInterpolator_->template getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >(
+                        transmissionUtcStartTime, transmissionUtcEndTime ) +
+                frequencyInterpolator_->template getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( transmissionUtcEndTime ) *
+                        ( transmissionUtcIntervalLength -
+                          static_cast< ObservationScalarType >( transmissionUtcEndTime - transmissionUtcStartTime ) );
 
         // Moyer (2000), eq. 13-54
         Eigen::Matrix< ObservationScalarType, 1, 1 > observation =
@@ -403,6 +424,24 @@ public:
     }
 
 private:
+    /*! Change of TDB - UTC at a station from the start to the end of a count, without differencing the count edges, whose rounding
+     * to the resolution of TimeType would remain in the result. The change of TDB - TT is evaluated directly. The change of TT - UTC
+     * over a count is normally zero; where the edges show a change well above their rounding (1E-9 s), it is used as is.
+     */
+    ObservationScalarType computeTdbMinusUtcChange( const TimeType tdbStartTime,
+                                                    const TimeType tdbEndTime,
+                                                    const TimeType utcStartTime,
+                                                    const TimeType utcEndTime,
+                                                    const Eigen::Vector3d& stationPosition )
+    {
+        const ObservationScalarType tdbMinusTtChange = static_cast< ObservationScalarType >(
+                timeScaleConverter_->getTDBminusTT( static_cast< double >( tdbEndTime ), stationPosition ) -
+                timeScaleConverter_->getTDBminusTT( static_cast< double >( tdbStartTime ), stationPosition ) );
+        const ObservationScalarType ttMinusUtcChange =
+                static_cast< ObservationScalarType >( ( tdbEndTime - utcEndTime ) - ( tdbStartTime - utcStartTime ) ) - tdbMinusTtChange;
+        return tdbMinusTtChange + ( std::fabs( ttMinusUtcChange ) > 1.0E-9 ? ttMinusUtcChange : 0.0 );
+    }
+
     // Function to compute the light time of the start or end of the Doppler integration time, setting the frequencies (for
     // ionosphere/corona) if needed
     TimeType computeArcLightTime( const std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcObservationModel,
