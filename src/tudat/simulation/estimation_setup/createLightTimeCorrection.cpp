@@ -621,7 +621,6 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
             {
                 throw std::runtime_error( "Error when creating Global TEC ionospheric correction: incompatible settings type." );
             }
-            // check that the Earth ionosphere is defined, else throw an error
 
             // If one of the link ends is the body with the atmosphere then create the ionospheric correction
             if( transmitter.bodyName_ != receiver.bodyName_ &&
@@ -645,9 +644,18 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
 
                 ObservableType baseObservableType = getBaseObservableType( observableType );
 
-                std::shared_ptr< GlobalIonosphereModelVtecCalculator > vtecCalculator =
-                        std::make_shared< GlobalIonosphereModelVtecCalculator >(
+                // Reference height and base radius of the mapping are those of the IONEX maps (Schaer et al., 1998)
+                std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel =
+                        std::dynamic_pointer_cast< environment::TabulatedIonosphereModel >(
                                 bodies.getBody( ionosphericCorrectionSettings->getBodyWithIonosphere( ) )->getIonosphereModel( ) );
+                if( ionosphereModel == nullptr )
+                {
+                    throw std::runtime_error( "Error when creating IONEX ionospheric correction: no IONEX ionosphere model set for body " +
+                                              ionosphericCorrectionSettings->getBodyWithIonosphere( ) );
+                }
+
+                std::shared_ptr< GlobalIonosphereModelVtecCalculator > vtecCalculator =
+                        std::make_shared< GlobalIonosphereModelVtecCalculator >( ionosphereModel );
 
                 // Create ionospheric correction
                 std::function< double( Eigen::Vector3d, double ) > elevationFunction =
@@ -672,26 +680,6 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                                            ->getGroundStation( groundStation.getReferencePointName( ) )
                                            ->getNominalStationState( ) );
 
-                // Get equatorial radius
-                double equatorialRadius;
-                std::shared_ptr< basic_astrodynamics::BodyShapeModel > shapeModel =
-                        bodies.getBody( groundStation.bodyName_ )->getShapeModel( );
-                if( std::dynamic_pointer_cast< basic_astrodynamics::SphericalBodyShapeModel >( shapeModel ) != nullptr )
-                {
-                    equatorialRadius =
-                            std::dynamic_pointer_cast< basic_astrodynamics::SphericalBodyShapeModel >( shapeModel )->getAverageRadius( );
-                }
-                else if( std::dynamic_pointer_cast< basic_astrodynamics::OblateSpheroidBodyShapeModel >( shapeModel ) != nullptr )
-                {
-                    equatorialRadius = std::dynamic_pointer_cast< basic_astrodynamics::OblateSpheroidBodyShapeModel >( shapeModel )
-                                               ->getEquatorialRadius( );
-                }
-                else
-                {
-                    throw std::runtime_error( "Error when creating Global TEC ionospheric corrections for body " + groundStation.bodyName_ +
-                                              ": shape model not recognized" );
-                }
-
                 lightTimeCorrection = std::make_shared< MappedVtecIonosphericCorrection >(
                         vtecCalculator,
                         elevationFunction,
@@ -699,7 +687,7 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                         groundStationGeodeticPositionFunction,
                         baseObservableType,
                         isUplinkCorrection,
-                        equatorialRadius,
+                        ionosphereModel->getBaseRadius( ),
                         ionex_vtec_ionospheric,
                         ionosphericCorrectionSettings->getFirstOrderDelayCoefficient( ) );
             }
@@ -1194,7 +1182,7 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
 
     // Create model and assign to Earth
     std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel = std::make_shared< environment::TabulatedIonosphereModel >(
-            interpolator, tecData.referenceIonosphereHeight_, times, useRotatedMapInterpolation );
+            interpolator, tecData.referenceIonosphereHeight_, tecData.baseRadius_, times, useRotatedMapInterpolation );
 
     // Build RMS interpolator if RMS maps are available
     if( !tecData.rmsMaps.empty( ) && tecData.rmsMaps.size( ) == tecData.tecMaps.size( ) )

@@ -54,7 +54,8 @@ public:
     /*!
      * Constructor directly from interpolator
      * \param interpolator Interpolator of the vertical TEC [TECU] over (time, latitude [deg], longitude [deg])
-     * \param referenceIonosphereHeight Height of the single-layer ionosphere [m]
+     * \param referenceIonosphereHeight Height of the single-layer ionosphere above the base radius [m]
+     * \param baseRadius Radius of the body used for the single-layer ionosphere mapping (IONEX 'BASE RADIUS') [m]
      * \param mapTimes Epochs of the maps in the interpolator (required for rotated-map interpolation)
      * \param useRotatedMapInterpolation Interpolate in time between maps rotated by the Earth's rotation w.r.t. the Sun
      * (IONEX format description, Schaer et al., 1998, Eq. 3) instead of between the maps at the same Earth-fixed longitude
@@ -62,6 +63,7 @@ public:
     explicit TabulatedIonosphereModel(
             const std::shared_ptr< interpolators::MultiDimensionalInterpolator< double, double, 3 > >& interpolator,
             const double referenceIonosphereHeight,
+            const double baseRadius,
             const std::vector< double >& mapTimes = std::vector< double >( ),
             const bool useRotatedMapInterpolation = false );
 
@@ -110,11 +112,18 @@ public:
         return referenceIonosphereHeight_;
     }
 
+    //! Get radius of the body used for the single-layer ionosphere mapping [m]
+    double getBaseRadius( ) const
+    {
+        return baseRadius_;
+    }
+
 private:
     std::shared_ptr< interpolators::MultiDimensionalInterpolator< double, double, 3 > > tecInterpolator_;
     std::shared_ptr< interpolators::MultiDimensionalInterpolator< double, double, 3 > > rmsInterpolator_;
     std::vector< double > lastQuery_;
     double referenceIonosphereHeight_;
+    double baseRadius_;
 
     //! Epochs of the maps in tecInterpolator_ (used for rotated-map interpolation)
     std::vector< double > mapTimes_;
