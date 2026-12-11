@@ -282,7 +282,7 @@ jobs:
     - name: Build Python package
       shell: bash -l {0}
       run: |
-        python build.py --skip-setup --skip-build --skip-stubs --tests -j${{ matrix.platform.build_jobs }}
+        python build.py --skip-setup --skip-build --tests -j${{ matrix.platform.build_jobs }}
 
     - name: Install
       shell: bash -l {0}
