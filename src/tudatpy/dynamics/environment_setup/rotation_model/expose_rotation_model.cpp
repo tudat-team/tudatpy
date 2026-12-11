@@ -832,6 +832,7 @@ void expose_rotation_model_setup( py::module& m )
            py::arg( "target_frame" ),
            py::arg( "custom_rotation_matrix_function" ),
            py::arg( "finite_difference_time_step" ),
+           py::arg( "orthonormalise_custom_function_return" ) = false,
            R"doc(
 
  Function for creating rotation model settings based on custom definition of rotation matrix.
@@ -852,6 +853,11 @@ void expose_rotation_model_setup( py::module& m )
      Function computing the body-fixed-to-inertial rotation matrix as a function of time in seconds since J2000 TDB.
  finite_difference_time_step: float
      Step size to use when computing the rotation matrix derivative numerically
+ orthonormalise_custom_function_return: bool, default = False
+     Project the matrix returned by the custom function onto the nearest rotation matrix (:math:`\mathbf{U}\mathbf{V}^{T}`
+     of its singular value decomposition) before it is used, for the rotation and its numerical derivative. Use this
+     when the custom function is not exactly orthonormal, e.g. an element-wise interpolation of a tabulated attitude
+     history of a fast-rotating body.
  Returns
  -------
  CustomRotationModelSettings
