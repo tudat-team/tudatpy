@@ -692,9 +692,11 @@ public:
     CustomRotationModelSettings( const std::string& baseFrameOrientation,
                                  const std::string& targetFrameOrientation,
                                  const std::function< Eigen::Matrix3d( const double ) > customOrientationFunction,
-                                 const double finiteDifferenceTimeStep ):
+                                 const double finiteDifferenceTimeStep,
+                                 const bool orthonormaliseCustomFunctionReturn = false ):
         RotationModelSettings( custom_rotation_model, baseFrameOrientation, targetFrameOrientation ),
-        customOrientationFunction_( customOrientationFunction ), finiteDifferenceTimeStep_( finiteDifferenceTimeStep )
+        customOrientationFunction_( customOrientationFunction ), finiteDifferenceTimeStep_( finiteDifferenceTimeStep ),
+        orthonormaliseCustomFunctionReturn_( orthonormaliseCustomFunctionReturn )
     {}
 
     ~CustomRotationModelSettings( ) {}
@@ -702,6 +704,10 @@ public:
     std::function< Eigen::Matrix3d( const double ) > customOrientationFunction_;
 
     double finiteDifferenceTimeStep_;
+
+    // Project the matrix returned by customOrientationFunction_ onto the nearest rotation matrix (e.g. for element-wise
+    // interpolated attitude histories, which are not exactly orthonormal)
+    bool orthonormaliseCustomFunctionReturn_;
 };
 
 std::function< Eigen::Matrix3d( const double ) > getRotationFunctionFromSatelliteBasedFrame(
@@ -1097,10 +1103,11 @@ inline std::shared_ptr< RotationModelSettings > customRotationModelSettings(
         const std::string& originalFrame,
         const std::string& targetFrame,
         const std::function< Eigen::Matrix3d( const double ) > customOrientationFunction,
-        const double finiteDifferenceTimeStep )
+        const double finiteDifferenceTimeStep,
+        const bool orthonormaliseCustomFunctionReturn = false )
 {
     return std::make_shared< CustomRotationModelSettings >(
-            originalFrame, targetFrame, customOrientationFunction, finiteDifferenceTimeStep );
+            originalFrame, targetFrame, customOrientationFunction, finiteDifferenceTimeStep, orthonormaliseCustomFunctionReturn );
 }
 
 //! @get_docstring(spiceRotationModelSettings)

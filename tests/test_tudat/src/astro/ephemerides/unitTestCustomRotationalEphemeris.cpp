@@ -18,6 +18,7 @@
 
 #include "tudat/basics/testMacros.h"
 #include "tudat/math/basic/linearAlgebra.h"
+#include "tudat/math/basic/mathematicalConstants.h"
 #include "tudat/interface/spice/spiceInterface.h"
 #include "tudat/simulation/environment_setup/body.h"
 #include "tudat/simulation/environment_setup/createRotationModel.h"
@@ -69,6 +70,46 @@ BOOST_AUTO_TEST_CASE( testCustomRotationalEphemeris )
         }
     }
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testAngularVelocity, spiceAngularVelocity, 1.0E-5 );
+}
+
+// Rotation about z at 6.8 deg per minute, distorted by ~1E-5 like an element-wise interpolated attitude history
+Eigen::Matrix3d getExactRotationMatrix( const double time )
+{
+    return Eigen::Matrix3d( Eigen::AngleAxisd( 6.8 * mathematical_constants::PI / 180.0 / 60.0 * time, Eigen::Vector3d::UnitZ( ) ) );
+}
+
+Eigen::Matrix3d getDistortedRotationMatrix( const double time )
+{
+    Eigen::Matrix3d distortion = Eigen::Matrix3d::Identity( );
+    distortion( 0, 0 ) += 1.0E-5;
+    distortion( 0, 1 ) += 0.5E-5;
+    distortion( 1, 0 ) += 0.5E-5;
+    return getExactRotationMatrix( time ) * distortion;
+}
+
+BOOST_AUTO_TEST_CASE( testCustomRotationalEphemerisOrthonormalisation )
+{
+    double testTime = 1234.5;
+    for( bool orthonormalise : { false, true } )
+    {
+        std::shared_ptr< RotationModelSettings > rotationSettings =
+                std::make_shared< CustomRotationModelSettings >( "J2000", "Body_Fixed", &getDistortedRotationMatrix, 10.0, orthonormalise );
+        std::shared_ptr< ephemerides::RotationalEphemeris > rotationModel =
+                createRotationModel( rotationSettings, "Body", SystemOfBodies( ) );
+
+        Eigen::Matrix3d testRotation = rotationModel->getRotationMatrixToBaseFrame( testTime );
+        double orthonormalityError = ( testRotation * testRotation.transpose( ) - Eigen::Matrix3d::Identity( ) ).cwiseAbs( ).maxCoeff( );
+        double errorWrtExactRotation = ( testRotation - getExactRotationMatrix( testTime ) ).cwiseAbs( ).maxCoeff( );
+        if( orthonormalise )
+        {
+            BOOST_CHECK_SMALL( orthonormalityError, 10.0 * std::numeric_limits< double >::epsilon( ) );
+            BOOST_CHECK_SMALL( errorWrtExactRotation, 1.0E-5 );
+        }
+        else
+        {
+            BOOST_CHECK( orthonormalityError > 1.0E-6 );
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END( )
