@@ -15,13 +15,17 @@
 #ifndef TUDAT_DSNNWAYAVERAGEDDOPPLEROBSERVATIONMODEL_H
 #define TUDAT_DSNNWAYAVERAGEDDOPPLEROBSERVATIONMODEL_H
 
+#include <cmath>
+#include <functional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "tudat/astro/ground_stations/groundStationState.h"
 #include "tudat/astro/ground_stations/transmittingFrequencies.h"
 #include "tudat/astro/observation_models/observableTypes.h"
 #include "tudat/astro/basic_astro/frequencyBands.h"
+#include "tudat/astro/observation_models/linkEndMotionQuadrature.h"
 #include "tudat/astro/observation_models/nWayRangeObservationModel.h"
 #include "tudat/astro/observation_models/transmissionFrequencyInterface.h"
 
@@ -264,6 +268,16 @@ public:
         TimeType receptionTdbEndTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, receptionUtcEndTime, nominalReceivingStationState );
 
+        // Length (TDB) of the count at the receiver, from the count time, not from the count edges (see
+        // earth_orientation::getTdbMinusUtcChange)
+        const ObservationScalarType receptionTdbIntervalLength = static_cast< ObservationScalarType >( integrationTime ) +
+                earth_orientation::getTdbMinusUtcChange< ObservationScalarType, TimeType >( timeScaleConverter_,
+                                                                                            receptionTdbStartTime,
+                                                                                            receptionTdbEndTime,
+                                                                                            receptionUtcStartTime,
+                                                                                            receptionUtcEndTime,
+                                                                                            nominalReceivingStationState );
+
         Eigen::Vector3d nominalTransmittingStationState = ( stationStates_.count( transmitter ) == 0 )
                 ? Eigen::Vector3d::Zero( )
                 : stationStates_.at( transmitter )->getNominalCartesianPosition( );
@@ -312,6 +326,15 @@ public:
                                                 arcEndLinkEndStates );
         }
 
+        // Change of the light time over the count from the link-end displacements, instead of differencing the two light times,
+        // whose rounding dominates the numerical error at short count times
+        ObservationScalarType lightTimeChange = static_cast< ObservationScalarType >( endLightTime - startLightTime );
+        if( linkEndMotionQuadrature_ != nullptr && static_cast< double >( integrationTime ) < maximumLinkEndMotionCountTime_ )
+        {
+            lightTimeChange = computeLightTimeChange( receptionTdbIntervalLength, arcStartLinkEndStates );
+            endLightTime = startLightTime + lightTimeChange;
+        }
+
         // Moyer (2000), eqs. 13-52 and 13-53
         TimeType transmissionTdbStartTime = receptionTdbStartTime - startLightTime;
         TimeType transmissionTdbEndTime = receptionTdbEndTime - endLightTime;
@@ -321,9 +344,20 @@ public:
         TimeType transmissionUtcEndTime = timeScaleConverter_->template getCurrentTime< TimeType >(
                 basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTdbEndTime, nominalTransmittingStationState );
 
+        // Length (UTC) of the count at the transmitter, from the length at the receiver, not from the count edges
+        const ObservationScalarType transmissionUtcIntervalLength = receptionTdbIntervalLength - lightTimeChange -
+                earth_orientation::getTdbMinusUtcChange< ObservationScalarType, TimeType >( timeScaleConverter_,
+                                                                                            transmissionTdbStartTime,
+                                                                                            transmissionTdbEndTime,
+                                                                                            transmissionUtcStartTime,
+                                                                                            transmissionUtcEndTime,
+                                                                                            nominalTransmittingStationState );
+
+        // Frequency integral over the length of the count, not between the count edges: the edges are rounded to the resolution of
+        // TimeType (4.5E-13 s where long double is double), which would enter the observable as frequency x rounding / count time
         ObservationScalarType transmitterFrequencyIntegral =
-                frequencyInterpolator_->template getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >(
-                        transmissionUtcStartTime, transmissionUtcEndTime, uplinkBand );
+                frequencyInterpolator_->template getTemplatedFrequencyIntegralFromIntervalLength< ObservationScalarType, TimeType >(
+                        transmissionUtcStartTime, transmissionUtcIntervalLength, uplinkBand );
 
         // Moyer (2000), eq. 13-54
         Eigen::Matrix< ObservationScalarType, 1, 1 > observation =
@@ -368,6 +402,17 @@ public:
         return subtractDopplerSignature_;
     }
 
+    /*! Set the computation of the link-end displacements over the count, used to compute the light-time change over counts
+     * shorter than maximumCountTime (s) without differencing the two light times, whose rounding dominates the numerical error at
+     * short count times
+     */
+    void setLinkEndMotionQuadrature( const std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature,
+                                     const double maximumCountTime )
+    {
+        linkEndMotionQuadrature_ = linkEndMotionQuadrature;
+        maximumLinkEndMotionCountTime_ = maximumCountTime;
+    }
+
     std::map< std::pair< LinkEndType, LinkEndType >, std::vector< std::shared_ptr< LightTimeCalculatorBase > > >
     getLegLightTimeCalculators( ) const override
     {
@@ -408,6 +453,46 @@ private:
                        receptionTdbTime, linkEndAssociatedWithTime, arcLinkEndTimes, arcLinkEndStates, ancillarySettings )( 0, 0 ) /
                 physical_constants::getSpeedOfLight< ObservationScalarType >( );
     }
+
+    /*! Change of the light time (with corrections) between the signals received at the start and at the end of the count,
+     * without differencing the two light times (see LinkEndMotionQuadrature).
+     */
+    ObservationScalarType computeLightTimeChange( const ObservationScalarType receptionIntervalLength,
+                                                  const std::vector< Eigen::Matrix< double, 6, 1 > >& arcStartLinkEndStates )
+    {
+        // Per leg, change over the count of the light time (with corrections) and of its corrections
+        std::vector< std::shared_ptr< LightTimeCalculator< ObservationScalarType, TimeType > > > startLegs =
+                arcStartObservationModel_->getLightTimeCalculators( );
+        std::vector< std::shared_ptr< LightTimeCalculator< ObservationScalarType, TimeType > > > endLegs =
+                arcEndObservationModel_->getLightTimeCalculators( );
+        std::vector< double > legLightTimeChanges( startLegs.size( ) );
+        std::vector< double > legCorrectionChanges( startLegs.size( ) );
+        for( unsigned int leg = 0; leg < startLegs.size( ); leg++ )
+        {
+            legCorrectionChanges.at( leg ) = static_cast< double >( endLegs.at( leg )->getCurrentLightTimeCorrection( ) -
+                                                                    startLegs.at( leg )->getCurrentLightTimeCorrection( ) );
+            legLightTimeChanges.at( leg ) = static_cast< double >( endLegs.at( leg )->getCurrentIdealLightTime( ) -
+                                                                   startLegs.at( leg )->getCurrentIdealLightTime( ) ) +
+                    legCorrectionChanges.at( leg );
+        }
+
+        // Link-end times of the signal received at the start of the count
+        const std::vector< TimeType >& startLinkEndTimes =
+                arcStartObservationModel_->getFullLinkLightTimeCalculator( )->getCurrentLinkEndTimes( );
+
+        return linkEndMotionQuadrature_->computeLightTimeChange(
+                static_cast< double >( receptionIntervalLength ),
+                legLightTimeChanges,
+                legCorrectionChanges,
+                std::vector< Time >( startLinkEndTimes.begin( ), startLinkEndTimes.end( ) ),
+                arcStartLinkEndStates );
+    }
+
+    // Light-time change over the count from the link-end motion (see setLinkEndMotionQuadrature); nullptr: light times differenced
+    std::shared_ptr< LinkEndMotionQuadrature > linkEndMotionQuadrature_;
+
+    // Count time (s) below which linkEndMotionQuadrature_ is used
+    double maximumLinkEndMotionCountTime_ = 0.0;
 
     // N-way range observation model associated with the start of the Doppler integration time.
     std::shared_ptr< NWayRangeObservationModel< ObservationScalarType, TimeType > > arcStartObservationModel_;

@@ -1401,17 +1401,123 @@ normalized_with_speed_of_light : bool, default = false
 
      )doc" );
 
+    py::class_< tom::DsnDopplerQuadratureSettings, std::shared_ptr< tom::DsnDopplerQuadratureSettings > >(
+            m,
+            "DsnDopplerQuadratureSettings",
+            R"doc(Settings for computing the change of the light time over a DSN averaged Doppler count from the link-end motion.
+
+Create with :func:`~tudatpy.estimation.observable_models_setup.model_settings.dsn_doppler_quadrature_settings`.
+)doc" );
+
+    m.def(
+            "dsn_doppler_quadrature_settings",
+            []( const double maximumSubIntervalLength, const unsigned int numberOfNodes, const double maximumCountTime ) {
+                return std::make_shared< tom::DsnDopplerQuadratureSettings >( maximumSubIntervalLength, numberOfNodes, maximumCountTime );
+            },
+            py::arg( "maximum_sub_interval_length" ) = 30.0,
+            py::arg( "number_of_nodes" ) = 7,
+            py::arg( "maximum_count_time" ) = 100.0,
+            R"doc(
+
+Function for creating settings to compute the change of the light time over a DSN averaged Doppler count from the link-end motion.
+
+The :func:`~tudatpy.estimation.observable_models_setup.model_settings.dsn_n_way_doppler_averaged` observable needs the length of
+the transmission interval (in TDB, then converted to UTC at the transmitter)
+
+.. math::
+
+   t_{T,e}-t_{T,s}=(t_{R,e}-t_{R,s})-(\tau_{e}-\tau_{s}),
+
+with :math:`t_{R,s}` and :math:`t_{R,e}` the start and end of the count at the receiver, :math:`t_{T,s}` and :math:`t_{T,e}` the
+transmission epochs of the signals received at these epochs, and :math:`\tau_{s}=t_{R,s}-t_{T,s}` and
+:math:`\tau_{e}=t_{R,e}-t_{T,e}` their light times (all in TDB). By default,
+:math:`\tau_{e}-\tau_{s}` is the difference of the two light times. Each of these (up to about :math:`10^{4}` s) has a rounding
+error of about :math:`10^{-12}` s (in double precision for the states), which dominates the numerical noise of the observable at
+short count times. With these settings, :math:`\tau_{e}-\tau_{s}` is instead computed using an algorithm that
+suppresses the numerical noise. With link ends :math:`j=0` (transmitter) to :math:`N` (receiver), :math:`t_{j,T}` and
+:math:`t_{j,R}` the transmission and reception times of link end :math:`j` (so :math:`t_{T}=t_{0,T}` and :math:`t_{R}=t_{N,R}`), and
+subscripts :math:`s` and :math:`e` for the light-time solutions at the start and end of the count:
+
+.. math::
+
+   \tau=\sum_{j=0}^{N-1}\left(\frac{\rho_{j}}{c}+C_{j}\right),\qquad\rho_{j}=|\boldsymbol{\rho}_{j}|,\qquad
+   \boldsymbol{\rho}_{j}=\mathbf{r}_{j+1}(t_{j+1,R})-\mathbf{r}_{j}(t_{j,T})
+
+with :math:`\mathbf{r}_{j}` the position of link end :math:`j` and :math:`C_{j}` the light-time corrections from link end :math:`j`
+to :math:`j+1`. The change of the light time over the count is then:
+
+.. math::
+
+   \tau_{e}-\tau_{s}=\sum_{j=0}^{N-1}\left(\frac{\Delta\rho_{j}}{c}+C_{j,e}-C_{j,s}\right)
+
+.. math::
+
+   \Delta\rho_{j}=\rho_{j,e}-\rho_{j,s}
+   =\frac{2\,\boldsymbol{\rho}_{j,s}\cdot\Delta\boldsymbol{\rho}_{j}+|\Delta\boldsymbol{\rho}_{j}|^{2}}{|\boldsymbol{\rho}_{j,s}+\Delta\boldsymbol{\rho}_{j}|+\rho_{j,s}}
+
+where :math:`\boldsymbol{\rho}_{j,s}` and :math:`C_{j,e}-C_{j,s}` are taken from the two light-time solutions, and:
+
+.. math::
+
+   \Delta\boldsymbol{\rho}_{j}=\boldsymbol{\rho}_{j,e}-\boldsymbol{\rho}_{j,s}=\Delta\mathbf{r}_{j+1,R}-\Delta\mathbf{r}_{j,T}
+
+The terms :math:`\Delta\mathbf{r}_{j,X}` (:math:`X\in\{T,R\}`) are the displacements of link end :math:`j` between its
+transmission (:math:`X=T`) or reception (:math:`X=R`) times in the solutions at the start and end of the count. Each is split into
+the displacement of the center of mass of the link end's body and the change of the link end's position w.r.t. that center of
+mass. The latter is small and is differenced directly; the former is computed by numerical quadrature of the body's velocity,
+instead of as the difference of two (large) positions, which suppresses the rounding error:
+
+.. math::
+
+   \Delta\mathbf{r}_{j,X}=\mathbf{r}_{j}(t_{j,X,e})-\mathbf{r}_{j}(t_{j,X,s})
+   =\int_{t_{j,X,s}}^{t_{j,X,e}}\mathbf{v}_{B_{j}}(t)\,dt+\mathbf{p}_{j}(t_{j,X,e})-\mathbf{p}_{j}(t_{j,X,s})
+
+with :math:`\mathbf{v}_{B_{j}}` the velocity of the center of mass of the body of link end :math:`j`, and :math:`\mathbf{p}_{j}` the
+position of its reference point (ground station or antenna) w.r.t. that center of mass. Each integral is computed by first
+splitting it up into :math:`M` equal sub-intervals of length :math:`h`, and then using Gauss-Legendre quadrature on each
+sub-interval to compute the total integral:
+
+.. math::
+
+   M=\left\lceil\frac{t_{j,X,e}-t_{j,X,s}}{h_{\max}}\right\rceil,\qquad h=\frac{t_{j,X,e}-t_{j,X,s}}{M}
+
+with :math:`h_{\max}` = ``maximum_sub_interval_length``, and ``number_of_nodes`` nodes per sub-interval. The velocity
+:math:`\mathbf{v}_{B_{j}}` must be consistent with the position of the body (its time derivative); this is not checked.
+
+Parameters
+----------
+maximum_sub_interval_length : float, default = 30.0
+    Maximum length (in seconds) of the equal sub-intervals into which the integration interval of each link end is split.
+
+number_of_nodes : int, default = 7
+    Number of Gauss-Legendre nodes per sub-interval.
+
+maximum_count_time : float, default = 100.0
+    Doppler count time (in seconds) below which the quadrature is used; for longer counts the two light times are differenced.
+
+Returns
+-------
+:class:`~tudatpy.estimation.observable_models_setup.model_settings.DsnDopplerQuadratureSettings`
+    Instance of the :class:`~tudatpy.estimation.observable_models_setup.model_settings.DsnDopplerQuadratureSettings` class,
+    to be passed as the ``dsn_doppler_quadrature_settings`` input of
+    :func:`~tudatpy.estimation.observable_models_setup.model_settings.dsn_n_way_doppler_averaged`.
+
+)doc" );
+
     m.def( "dsn_n_way_doppler_averaged",
            py::overload_cast< const tom::LinkDefinition&,
                               const std::vector< std::shared_ptr< tom::LightTimeCorrectionSettings > >,
                               const std::shared_ptr< tom::ObservationBiasSettings >,
                               const std::shared_ptr< tom::LightTimeConvergenceCriteria >,
-                              const bool >( &tom::dsnNWayAveragedDopplerObservationSettings ),
+                              const bool,
+                              const std::shared_ptr< tom::DsnDopplerQuadratureSettings > >(
+                   &tom::dsnNWayAveragedDopplerObservationSettings ),
            py::arg( "link_ends" ),
            py::arg( "light_time_correction_settings" ) = std::vector< std::shared_ptr< tom::LightTimeCorrectionSettings > >( ),
            py::arg_v( "bias_settings", std::shared_ptr< tom::ObservationBiasSettings >( ), "None" ),
            py::arg_v( "light_time_convergence_settings", tom::lightTimeConvergenceCriteria( ), "..." ),
            py::arg( "subtract_doppler_signature" ) = true,
+           py::arg_v( "dsn_doppler_quadrature_settings", std::shared_ptr< tom::DsnDopplerQuadratureSettings >( ), "None" ),
            R"doc(
 
 Function for creating settings for a two- or three-way Doppler observation model, as generated by DSN/ESTRACK.
@@ -1470,6 +1576,12 @@ light_time_convergence_settings : :class:`~tudatpy.estimation.observable_models_
 
 subtract_doppler_signature : bool, default = true
     Boolean defining if scaled frequency integral is to be subtracted or added (see formulation above)
+
+dsn_doppler_quadrature_settings : :class:`~tudatpy.estimation.observable_models_setup.model_settings.DsnDopplerQuadratureSettings`, default = None
+    If given, :math:`\bar{t}_{T,e}-\bar{t}_{T,s}` is computed using quadrature of the link end body velocities (instead of from
+    the difference of the two light times) which reduces the rounding noise at short count times (see
+    :func:`~tudatpy.estimation.observable_models_setup.model_settings.dsn_doppler_quadrature_settings` for details). If None
+    (default), the two light times are differenced.
 
 Returns
 -------

@@ -131,6 +131,63 @@ std::shared_ptr< ground_stations::StationFrequencyInterpolator > getTransmitting
     return transmitterFrequency;
 }
 
+std::shared_ptr< LinkEndMotionQuadrature > createLinkEndMotionQuadrature(
+        const simulation_setup::SystemOfBodies& bodies,
+        const LinkEnds& linkEnds,
+        const std::shared_ptr< DsnDopplerQuadratureSettings > quadratureSettings )
+{
+    // Per link end (transmitter to receiver): state of its body, and position of its reference point w.r.t. the body
+    std::vector< std::function< Eigen::Vector6d( const Time& ) > > bodyStateFunctions;
+    std::vector< std::function< Eigen::Vector3d( const Time& ) > > referencePointPositionFunctions;
+    for( unsigned int i = 0; i < linkEnds.size( ); i++ )
+    {
+        LinkEndId linkEnd = linkEnds.at( getNWayLinkEnumFromIndex( i, linkEnds.size( ) ) );
+        std::shared_ptr< simulation_setup::Body > body = bodies.at( linkEnd.bodyName_ );
+        std::string referencePoint = linkEnd.getReferencePointName( );
+
+        // State of the body in the global frame
+        bodyStateFunctions.push_back(
+                [ = ]( const Time& time ) { return body->getStateInBaseFrameFromEphemeris< double, Time >( time ); } );
+
+        // Reference point w.r.t. the body, in the orientation of the global frame (as in createReferencePointEphemerisFromId)
+        if( referencePoint == "" )
+        {
+            // Body center
+            referencePointPositionFunctions.push_back( nullptr );
+        }
+        else if( !simulation_setup::isReferencePointGroundStation( body, referencePoint ) )
+        {
+            // Reference point of the vehicle systems (e.g. spacecraft antenna), rotated with the spacecraft attitude
+            std::shared_ptr< system_models::VehicleSystems > vehicleSystems = body->getVehicleSystems( );
+            referencePointPositionFunctions.push_back( [ = ]( const Time& time ) {
+                return Eigen::Vector3d(
+                        ephemerides::transformStateToInertialOrientation< double, Time >(
+                                vehicleSystems->getReferencePointStateInBodyFixedFrame< double, Time >( referencePoint, time ),
+                                time,
+                                body->getRotationalEphemeris( ) )
+                                .segment( 0, 3 ) );
+            } );
+        }
+        else
+        {
+            // Ground station, rotated with the body
+            std::shared_ptr< ground_stations::GroundStation > station = body->getGroundStation( referencePoint );
+            std::string frameOrigin = bodies.getFrameOrigin( );
+            referencePointPositionFunctions.push_back( [ = ]( const Time& time ) {
+                return Eigen::Vector3d( ephemerides::transformStateToInertialOrientation< double, Time >(
+                                                station->getStateInPlanetFixedFrame< double, Time >( time, frameOrigin ),
+                                                time,
+                                                body->getRotationalEphemeris( ) )
+                                                .segment( 0, 3 ) );
+            } );
+        }
+    }
+    return std::make_shared< LinkEndMotionQuadrature >( bodyStateFunctions,
+                                                        referencePointPositionFunctions,
+                                                        quadratureSettings->maximumSubIntervalLength_,
+                                                        quadratureSettings->numberOfNodes_ );
+}
+
 }  // namespace observation_models
 
 }  // namespace tudat
