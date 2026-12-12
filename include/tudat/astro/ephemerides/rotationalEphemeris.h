@@ -105,8 +105,8 @@ Eigen::Matrix< StateScalarType, 6, 1 > transformStateToFrameFromRotations( const
 template< typename StateScalarType >
 Eigen::Matrix< StateScalarType, 6, 1 > transformStateToFrameFromRotationFunctions(
         const Eigen::Matrix< StateScalarType, 6, 1 >& stateInBaseFrame,
-        const std::function< Eigen::Quaterniond( ) > rotationToFrameFunction,
-        const std::function< Eigen::Matrix3d( ) > rotationMatrixToFrameDerivativeFunction )
+        const std::function< Eigen::Quaterniond( ) >& rotationToFrameFunction,
+        const std::function< Eigen::Matrix3d( ) >& rotationMatrixToFrameDerivativeFunction )
 {
     return transformStateToFrameFromRotations< StateScalarType >(
             stateInBaseFrame, rotationToFrameFunction( ), rotationMatrixToFrameDerivativeFunction( ) );
@@ -127,10 +127,10 @@ Eigen::Matrix< StateScalarType, 6, 1 > transformStateToFrameFromRotationFunction
  */
 template< typename StateScalarType >
 Eigen::Matrix< StateScalarType, 6, 1 > transformRelativeStateToFrame(
-        const std::function< Eigen::Matrix< StateScalarType, 6, 1 >( ) > stateInBaseFrame,
-        const std::function< Eigen::Matrix< StateScalarType, 6, 1 >( ) > centralBodyStateInBaseFrame,
-        const std::function< Eigen::Quaterniond( ) > rotationToFrameFunction,
-        const std::function< Eigen::Matrix3d( ) > rotationMatrixToFrameDerivativeFunction )
+        const std::function< Eigen::Matrix< StateScalarType, 6, 1 >( ) >& stateInBaseFrame,
+        const std::function< Eigen::Matrix< StateScalarType, 6, 1 >( ) >& centralBodyStateInBaseFrame,
+        const std::function< Eigen::Quaterniond( ) >& rotationToFrameFunction,
+        const std::function< Eigen::Matrix3d( ) >& rotationMatrixToFrameDerivativeFunction )
 {
     return transformStateToFrameFromRotations< StateScalarType >(
             std::move( stateInBaseFrame( ) ) - std::move( centralBodyStateInBaseFrame( ) ),
@@ -351,6 +351,18 @@ public:
     virtual Eigen::Vector3d getRotationalVelocityVectorInTargetFrame( const double secondsSinceEpoch )
     {
         return getRotationToTargetFrame( secondsSinceEpoch ) * getRotationalVelocityVectorInBaseFrame( secondsSinceEpoch );
+    }
+
+    //! Function to retrieve whether getFullRotationalQuantitiesToTargetFrame computes the rotation and its derivative jointly
+    /*!
+     * Function to retrieve whether getFullRotationalQuantitiesToTargetFrame is overridden to compute the rotation and its
+     * derivative jointly (rather than from getRotationToTargetFrame and getDerivativeOfRotationToTargetFrame). If false, a
+     * Body may compute the derivative only when it is needed (see Body::setCurrentRotationalStateToLocalFrameFromEphemeris).
+     * \return True if the rotation and its derivative are computed jointly.
+     */
+    virtual bool computesFullRotationalQuantitiesJointly( )
+    {
+        return false;
     }
 
     //! Function to calculate the full rotational state at given time

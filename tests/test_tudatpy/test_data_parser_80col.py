@@ -408,6 +408,30 @@ def test_survey_designation_is_unpacked():
     assert parsers.identify_object(row)["unpacked_name"] == "1222 T-1"
 
 
+@pytest.mark.parametrize(
+    "packed_prov_desig, expected_unpacked",
+    [
+        ("K08SF0Z", "2008 SZ150"),
+        ("K99AJ3Z", "2099 AZ193"),
+    ],
+)
+def test_provisional_minor_planet_ending_in_z(packed_prov_desig, expected_unpacked):
+    """Z is a valid second letter in packed minor-planet provisional designations.
+
+    MPC lettering skips I, but Z is used (e.g. K08SF0Z = 2008 SZ150). Require an
+    uppercase second letter so comet-fragment suffixes stay on the comet path.
+    """
+    row = pd.Series({"number": None, "provisional_designation": packed_prov_desig})
+    identified = identify_object(row)
+    assert identified["obj_type"] == "Minor Planet"
+    assert identified["unpacked_name"] == expected_unpacked
+
+    # Columns 1-5 empty (no permanent number); columns 6-12 hold the packed designation.
+    ident_fields = parsers.parse_80cols_identification_fields(f"     {packed_prov_desig} ")
+    assert ident_fields["type"] == "Minor Planet"
+    assert ident_fields["desig"] == expected_unpacked
+
+
 def test_identify_object_missing_ids():
     """Ensures error is raised if both ID columns are empty."""
     row = pd.Series({"number": "     ", "provisional_designation": "       "})

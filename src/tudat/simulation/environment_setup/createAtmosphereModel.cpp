@@ -404,7 +404,8 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                 {
                     throw std::runtime_error( "Error when creating MCD atmosphere model: Mars has no MCD climate model set." );
                 }
-                atmosphereModel = std::make_shared< aerodynamics::McdAtmosphereModel >( marsClimateDatabaseClimateModel );
+                atmosphereModel = std::make_shared< aerodynamics::McdAtmosphereModel >( marsClimateDatabaseClimateModel,
+                                                                                        mcdAtmosphereSettings->getVerticalCoordinate( ) );
             }
             break;
         }

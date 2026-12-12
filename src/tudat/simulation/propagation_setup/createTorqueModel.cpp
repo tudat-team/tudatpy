@@ -8,6 +8,14 @@
  *    http://tudat.tudelft.nl/LICENSE.
  */
 
+#include "tudat/astro/aerodynamics/aerodynamicTorque.h"
+#include "tudat/astro/aerodynamics/flightConditions.h"
+#include "tudat/astro/basic_astro/customTorque.h"
+#include "tudat/astro/electromagnetism/radiationPressureTorque.h"
+#include "tudat/astro/gravitation/fourthDegreeFullTwoBodyGravitationalTorque.h"
+#include "tudat/astro/gravitation/fullTwoBodySphericalHarmonicTorque.h"
+#include "tudat/astro/gravitation/secondDegreeGravitationalTorque.h"
+#include "tudat/astro/gravitation/sphericalHarmonicGravitationalTorque.h"
 #include "tudat/simulation/environment_setup/body.h"
 #include "tudat/simulation/environment_setup/createFlightConditions.h"
 #include "tudat/simulation/propagation_setup/createTorqueModel.h"
@@ -20,11 +28,23 @@ namespace tudat
 namespace simulation_setup
 {
 
+//! Function to check that the inertia tensor of a body that is required for a torque model is defined
+void checkInertiaTensorAvailability( const std::shared_ptr< Body > body, const std::string& bodyName, const std::string& torqueName )
+{
+    if( body->getMassProperties( ) == nullptr || !body->getMassProperties( )->isInertiaTensorAvailable( ) )
+    {
+        throw std::runtime_error( "Error when creating " + torqueName + ": no inertia tensor is defined for " + bodyName +
+                                  ". Define rigid body properties with an inertia tensor, or derive them from a spherical harmonic gravity "
+                                  "field with a scaled mean moment of inertia (rigid_body.from_gravity_field)." );
+    }
+}
+
 //! Function to create an aerodynamic torque model.
 std::shared_ptr< basic_astrodynamics::InertialTorqueModel > createInertialTorqueModel(
         const std::shared_ptr< simulation_setup::Body > bodyUndergoingTorque,
         const std::string& nameOfBodyUndergoingTorque )
 {
+    checkInertiaTensorAvailability( bodyUndergoingTorque, nameOfBodyUndergoingTorque, "inertial torque" );
     std::function< Eigen::Vector3d( ) > angularVelocityFunction =
             std::bind( &Body::getCurrentAngularVelocityVectorInLocalFrame, bodyUndergoingTorque );
     std::function< Eigen::Matrix3d( ) > inertiaTensorFunction = std::bind( &Body::getBodyInertiaTensor, bodyUndergoingTorque );
@@ -129,6 +149,10 @@ std::shared_ptr< gravitation::SecondDegreeGravitationalTorqueModel > createSecon
     }
 
     // Retrieve environment parameters
+    checkInertiaTensorAvailability(
+            bodyUndergoingTorque,
+            nameOfBodyUndergoingTorque,
+            "second degree gravitational torque on " + nameOfBodyUndergoingTorque + " due to " + nameOfBodyExertingTorque );
     std::function< Eigen::Matrix3d( ) > inertiaTensorOfRotatingBodyFunction =
             std::bind( &simulation_setup::Body::getBodyInertiaTensor, bodyUndergoingTorque );
     std::function< Eigen::Quaterniond( ) > rotationToBodyFixedFrameFunction =
@@ -240,6 +264,10 @@ std::shared_ptr< gravitation::FourthDegreeFullTwoBodyGravitationalTorqueModel > 
         throw std::runtime_error( "Error when creating fourth-degree full two-body gravitational torque on " + nameOfBodyUndergoingTorque +
                                   " due to " + nameOfBodyExertingTorque + ", body exerting torque has no mass properties." );
     }
+    const std::string torqueName =
+            "fourth-degree full two-body gravitational torque on " + nameOfBodyUndergoingTorque + " due to " + nameOfBodyExertingTorque;
+    checkInertiaTensorAvailability( bodyUndergoingTorque, nameOfBodyUndergoingTorque, torqueName );
+    checkInertiaTensorAvailability( bodyExertingTorque, nameOfBodyExertingTorque, torqueName );
     if( bodyUndergoingTorque->getRotationalEphemeris( ) == nullptr )
     {
         throw std::runtime_error( "Error when creating fourth-degree full two-body gravitational torque on " + nameOfBodyUndergoingTorque +

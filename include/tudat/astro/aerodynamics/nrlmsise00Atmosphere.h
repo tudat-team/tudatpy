@@ -17,7 +17,7 @@
 #include <algorithm>
 
 #include <functional>
-#include <boost/functional/hash.hpp>
+#include <array>
 
 #include "tudat/astro/basic_astro/physicalConstants.h"
 #include "tudat/astro/aerodynamics/atmosphereModel.h"
@@ -297,15 +297,15 @@ public:
                                                                              const double geodeticLatitude,
                                                                              const double time );
 
-    //! Reset the hash key
+    //! Reset the inputs of the last computation
     /*!
-     * Resets the hash key, this allows re-computation even if the
+     * Resets the inputs of the last computation, this allows re-computation even if the
      * independent parameters haven't changed. Such as in the case of
      * changes to the model.
      */
     void resetHashKey( )
     {
-        hashKey_ = 0;
+        currentInputs_.fill( TUDAT_NAN );
     }
 
     input_output::solar_activity::SolarActivityContainer& getSolarActivityContainer( )
@@ -339,8 +339,8 @@ private:
     //! Shared pointer to solar activity function
     NRLMSISE00InputFunction nrlmsise00InputFunction_;
 
-    //! Current key hash
-    size_t hashKey_;
+    //! Inputs (altitude, longitude, geodetic latitude, time) of the last computation (NaN if none)
+    std::array< double, 4 > currentInputs_;
 
     //!  Current local density (kg/m3)
     double density_;
@@ -455,25 +455,6 @@ private:
      *        in this model, INCLUDING anomalous oxygen.
      */
     nrlmsise_output output_;
-
-    //! Get Hash Key.
-    /*!
-     * Returns hash key value based on a vector of keys
-     * \param altitude Altitude [m].
-     * \param longitude Longitude [rad].
-     * \param geodeticLatitude Latitude [rad].
-     * \param time time.
-     * \return hash key value.
-     */
-    size_t hashFunc( const double altitude, const double longitude, const double geodeticLatitude, const double time )
-    {
-        size_t seed = 0;
-        boost::hash_combine( seed, boost::hash< double >( )( altitude ) );
-        boost::hash_combine( seed, boost::hash< double >( )( longitude ) );
-        boost::hash_combine( seed, boost::hash< double >( )( geodeticLatitude ) );
-        boost::hash_combine( seed, boost::hash< double >( )( time ) );
-        return seed;
-    }
 
     //! Compute the local atmospheric properties.
     /*!

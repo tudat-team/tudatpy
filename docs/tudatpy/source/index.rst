@@ -22,6 +22,9 @@ On this page, we provide a comprehensive overview of the functionality available
 * :ref:`json_interface`: This submodule creates Tudat settings objects from contract-governed JSON files.
 
 
+.. autofunction:: tudatpy.is_openmp_available
+
+
 .. toctree::
    :maxdepth: 2
    :caption: Modules

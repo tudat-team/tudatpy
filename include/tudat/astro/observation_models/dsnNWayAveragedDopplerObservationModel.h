@@ -40,8 +40,11 @@ namespace observation_models
  * integration interval. The second partial is multiplied by +1, hence here corresponds to the end of the
  * integration interval.
  *
- * @param bodies System of bodies
- * @param linkEnds Map of the linkEnds defining the observation model
+ * @param receivedFrequencyFunction Function returning the frequency received at the receiver (transmitted frequency
+ *      multiplied by the turnaround ratios), as a function of the frequency bands and the transmission time in UTC.
+ * @param subtractDopplerSignature Boolean indicating whether the Doppler signature is subtracted from the reference
+ *      frequency in the observable (determines the sign of the scaling factor).
+ * @param timeScaleConverter Object converting the transmission time (TDB) to UTC, at which the frequency is evaluated.
  * @param referenceLinkEnd Link end at which given time is valid, i.e. link end for which associated time
  *      is kept constant (to input value)
  * @param linkEndStates List of states at each link end during observation.
@@ -56,6 +59,7 @@ inline double getDsnNWayAveragedDopplerScalingFactor(
         const std::function< double( std::vector< basic_astrodynamics::FrequencyBands > frequencyBands, double time ) >
                 receivedFrequencyFunction,
         const bool subtractDopplerSignature,
+        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter,
         const observation_models::LinkEndType referenceLinkEnd,
         const std::vector< Eigen::Vector6d >& linkEndStates,
         const std::vector< double >& linkEndTimes,
@@ -104,8 +108,9 @@ inline double getDsnNWayAveragedDopplerScalingFactor(
         throw std::runtime_error( "Error when getting DSN N-way Doppler partials scaling factor: the selected reference link end (" +
                                   getLinkEndTypeString( referenceLinkEnd ) + ") is not valid." );
     }
-
-    double frequency = receivedFrequencyFunction( frequencyBands, transmissionTime );
+    const double utcTransmissionTime = timeScaleConverter->getCurrentTime< double >(
+            basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTime, Eigen::Vector3d::Zero( ) );
+    double frequency = receivedFrequencyFunction( frequencyBands, utcTransmissionTime );
 
     // Moyer (2000), eq. 13-59
     return ( subtractDopplerSignature ? mathematical_constants::getFloatingInteger< ObservationScalarType >( 1.0 )
@@ -317,8 +322,8 @@ public:
                 basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTdbEndTime, nominalTransmittingStationState );
 
         ObservationScalarType transmitterFrequencyIntegral =
-                frequencyInterpolator_->template getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >( transmissionUtcStartTime,
-                                                                                                                   transmissionUtcEndTime );
+                frequencyInterpolator_->template getTemplatedFrequencyIntegral< ObservationScalarType, TimeType >(
+                        transmissionUtcStartTime, transmissionUtcEndTime, uplinkBand );
 
         // Moyer (2000), eq. 13-54
         Eigen::Matrix< ObservationScalarType, 1, 1 > observation =

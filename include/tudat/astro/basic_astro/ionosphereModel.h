@@ -51,26 +51,22 @@ public:
     }
 
     //! Constructor directly from interpolator
+    /*!
+     * Constructor directly from interpolator
+     * \param interpolator Interpolator of the vertical TEC [TECU] over (time, latitude [deg], longitude [deg])
+     * \param referenceIonosphereHeight Height of the single-layer ionosphere [m]
+     * \param mapTimes Epochs of the maps in the interpolator (required for rotated-map interpolation)
+     * \param useRotatedMapInterpolation Interpolate in time between maps rotated by the Earth's rotation w.r.t. the Sun
+     * (IONEX format description, Schaer et al., 1998, Eq. 3) instead of between the maps at the same Earth-fixed longitude
+     */
     explicit TabulatedIonosphereModel(
             const std::shared_ptr< interpolators::MultiDimensionalInterpolator< double, double, 3 > >& interpolator,
-            const double referenceIonosphereHeight ):
-        tecInterpolator_( interpolator ), referenceIonosphereHeight_( referenceIonosphereHeight )
-    {}
+            const double referenceIonosphereHeight,
+            const std::vector< double >& mapTimes = std::vector< double >( ),
+            const bool useRotatedMapInterpolation = false );
 
     //! Get vertical TEC at given lat [deg], lon [deg], and time [s since J2000]
-    double getVerticalTotalElectronContent( const double latitude, const double longitude, const double time ) override
-    {
-        std::vector< double > query = { time, latitude, longitude };
-        lastQuery_ = query;
-        try
-        {
-            return tecInterpolator_->interpolate( query );
-        }
-        catch( std::runtime_error& caughtException )
-        {
-            throw std::runtime_error( "Error in TEC interpolator.\nOriginal error: " + std::string( caughtException.what( ) ) );
-        }
-    }
+    double getVerticalTotalElectronContent( const double latitude, const double longitude, const double time ) override;
 
     //! Get vertical TEC RMS/uncertainty at given lat [deg], lon [deg], and time [s since J2000].
     //! Returns NaN if no RMS data is available.
@@ -119,6 +115,12 @@ private:
     std::shared_ptr< interpolators::MultiDimensionalInterpolator< double, double, 3 > > rmsInterpolator_;
     std::vector< double > lastQuery_;
     double referenceIonosphereHeight_;
+
+    //! Epochs of the maps in tecInterpolator_ (used for rotated-map interpolation)
+    std::vector< double > mapTimes_;
+
+    //! Whether to interpolate in time between rotated maps (IONEX format description, Eq. 3)
+    bool useRotatedMapInterpolation_ = false;
 };
 
 }  // namespace environment

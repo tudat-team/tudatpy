@@ -33,17 +33,26 @@ public:
 
     void updateCurrentCoefficients( const std::vector< double >& independentVariables, const double currentTime = TUDAT_NAN ) override
     {
+        if( independentVariables.size( ) != numberOfIndependentVariables_ )
+        {
+            throw std::runtime_error( "Error in panelled aerodynamic coefficients, expected " +
+                                      std::to_string( numberOfIndependentVariables_ ) + " independent variables, but received " +
+                                      std::to_string( independentVariables.size( ) ) );
+        }
         gasSurfaceInteractionModel_->setIncomingDirection(
                 Eigen::Vector3d( -std::cos( independentVariables[ 0 ] ) * std::cos( independentVariables[ 1 ] ),
                                  -std::sin( independentVariables[ 1 ] ),
                                  -std::sin( independentVariables[ 0 ] ) * std::cos( independentVariables[ 1 ] ) ) );
-        if( gasSurfaceInteractionModelType_ == sentman || gasSurfaceInteractionModelType_ == cook )
-        {
-            gasSurfaceInteractionModel_->setFreeStreamTemperature( independentVariables[ 2 ] );
-        }
         if( gasSurfaceInteractionModelType_ == sentman )
         {
+            gasSurfaceInteractionModel_->setFreeStreamTemperature( independentVariables[ 2 ] );
             gasSurfaceInteractionModel_->setAirSpeed( independentVariables[ 3 ] );
+            gasSurfaceInteractionModel_->setSpecifiGasConstant( independentVariables[ 4 ] );
+        }
+        else if( gasSurfaceInteractionModelType_ == cook )
+        {
+            gasSurfaceInteractionModel_->setAirSpeed( independentVariables[ 2 ] );
+            gasSurfaceInteractionModel_->setSpecifiGasConstant( independentVariables[ 3 ] );
         }
         currentForceCoefficients_ = gasSurfaceInteractionModel_->computeAerodynamicCoefficients( );
 
