@@ -70,6 +70,7 @@ BOOST_AUTO_TEST_CASE( testReadAllIonexFiles )
         BOOST_REQUIRE_MESSAGE( std::filesystem::exists( filePath ), "Test file not found: " << filePath );
 
         input_output::IonexTecMap data;
+        data.baseRadius_ = 0.0;  // Overwrite the default, which is equal to the value in the files
         BOOST_REQUIRE_NO_THROW( input_output::readIonexFile( filePath, data ) );
 
         // Check epoch count
@@ -86,6 +87,9 @@ BOOST_AUTO_TEST_CASE( testReadAllIonexFiles )
 
         // Check reference height is stored in meters
         BOOST_CHECK_CLOSE( data.referenceIonosphereHeight_, tc.expectedHgtKm * 1.0e3, 1e-6 );
+
+        // Check base radius is read from the file and stored in meters
+        BOOST_CHECK_CLOSE( data.baseRadius_, 6371.0e3, 1e-6 );
 
         // Check grid sizes
         const std::size_t expectedLatPoints =

@@ -25,10 +25,11 @@ namespace environment
 TabulatedIonosphereModel::TabulatedIonosphereModel(
         const std::shared_ptr< interpolators::MultiDimensionalInterpolator< double, double, 3 > >& interpolator,
         const double referenceIonosphereHeight,
+        const double baseRadius,
         const std::vector< double >& mapTimes,
         const bool useRotatedMapInterpolation ):
-    tecInterpolator_( interpolator ), referenceIonosphereHeight_( referenceIonosphereHeight ), mapTimes_( mapTimes ),
-    useRotatedMapInterpolation_( useRotatedMapInterpolation )
+    tecInterpolator_( interpolator ), referenceIonosphereHeight_( referenceIonosphereHeight ), baseRadius_( baseRadius ),
+    mapTimes_( mapTimes ), useRotatedMapInterpolation_( useRotatedMapInterpolation )
 {
     if( useRotatedMapInterpolation_ && mapTimes_.size( ) < 2 )
     {
