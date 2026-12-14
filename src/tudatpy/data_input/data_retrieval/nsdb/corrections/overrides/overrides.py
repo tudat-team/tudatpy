@@ -148,6 +148,15 @@ class DatasetOverride:
             descriptor's own label cannot say.  sm0034's label is a code list
             naming all four of its row types, so it reads as differential and
             its absolute rows would never be precessed to J2000.
+        drop_rows: Column whose value marks rows that are not observations of a
+            body, with the prefixes to drop.  si0003 writes the plate centre's
+            own right ascension and declination on rows coded ``C*``, and the
+            plate centre's offset from a satellite on rows coded ``C5`` and
+            ``C3``: they are the astrometric solution the other rows were
+            reduced against, not a measurement of any satellite, and reading
+            them as one puts a phantom body in the system.  Dropping every row
+            whose subject starts with ``C`` leaves the 124 the descriptor
+            declares.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -189,6 +198,7 @@ class DatasetOverride:
     row_type_kinds: dict[str, str] = field(default_factory=dict)
     row_type_absolute: tuple[str, ...] = ()
     observation_type: str | None = None
+    drop_rows: tuple[str, tuple[str, ...]] | None = None
     unsupported: str | None = None
 
     @property

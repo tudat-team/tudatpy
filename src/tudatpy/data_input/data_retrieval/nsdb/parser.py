@@ -71,8 +71,19 @@ _FORMAT_PLAIN = re.compile(r"^\s*(\d+)\.\s*(.+)$")
 
 #: The CDS byte-by-byte table, ``  1-  3  I3    ---    Opp     Opposition ...``.
 #: The label is the fourth field; the explanation that follows it is prose.
+#: A CDS field: byte span, Fortran format, units, label, explanation.  The
+#: units are captured because the label alone does not always name them: si0002
+#: writes "X" and "Y" for a pair of arcsecond offsets, and a label with no unit
+#: falls back to degrees, which reads 432,000 arcsec as 2.1 radians.
 _FORMAT_BYTES = re.compile(
-    r"^\s*(\d+)\s*-\s*(\d+)\s+\S+\s+\S+\s+(\S+)\s{2,}(.+)$"
+    r"^\s*(\d+)\s*-\s*(\d+)\s+\S+\s+(\S+)\s+(\S+)\s{2,}(.+)$"
+)
+
+#: A CDS field one byte wide, which has no range: ``     6  I1    ---     Obs.M
+#: Month of the mean instant``.  Without this the line is read as a continuation
+#: of the column above it, and si0002's month is appended to its year.
+_FORMAT_BYTES_SINGLE = re.compile(
+    r"^\s*(\d+)\s+\S+\s+(\S+)\s+(\S+)\s{2,}(.+)$"
 )
 
 #: ``(999 if not given)``.
@@ -218,6 +229,21 @@ def _parse_fields(block: str) -> dict[str, str]:
     return {name: re.sub(r"\s+", " ", " ".join(parts)).strip() for name, parts in fields.items()}
 
 
+def _described(units: str, label: str, explanation: str) -> str:
+    """A column's description, with its declared units when it names any.
+
+    The units column is where a CDS table states the scale, and the label does
+    not always repeat it: si0002's "X" and "Y" are arcseconds, and a label with
+    no unit is read as degrees.  A placeholder ("---", "----") names nothing, so
+    it is left out rather than appended as if it were a unit.
+    """
+    text = f"{label.strip()} {explanation.strip()}"
+    unit = units.strip()
+    if unit and set(unit) != {"-"}:
+        text = f"{text} [{unit}]"
+    return text
+
+
 def _parse_format(block: str) -> tuple[FormatColumn, ...]:
     """Parse the ``Format`` section into declared columns.
 
@@ -251,13 +277,26 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
         # explanation is kept beside it rather than dropped.
         byte_span = _FORMAT_BYTES.match(line)
         if byte_span is not None:
-            start, end, label, explanation = byte_span.groups()
+            start, end, units, label, explanation = byte_span.groups()
             columns.append(
                 FormatColumn(
                     len(columns) + 1,
-                    f"{label.strip()} {explanation.strip()}",
+                    _described(units, label, explanation),
                     int(start),
                     int(end),
+                )
+            )
+            continue
+        # A one-byte CDS field has no range, so its start is its end.
+        single_byte = _FORMAT_BYTES_SINGLE.match(line)
+        if single_byte is not None:
+            start, units, label, explanation = single_byte.groups()
+            columns.append(
+                FormatColumn(
+                    len(columns) + 1,
+                    _described(units, label, explanation),
+                    int(start),
+                    int(start),
                 )
             )
             continue

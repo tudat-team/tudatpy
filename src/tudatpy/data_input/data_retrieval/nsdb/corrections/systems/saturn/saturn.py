@@ -211,8 +211,116 @@ _SM0019_COLUMNS = {
     8: "Second of declination (delta, '')",
 }
 
+#: si0003's per-row type code, and the pair of quantities each value means.
+#: Its own note gives the list: 0 is RA/DE, 1 is {Delta}RA*cosDE/{Delta}DE,
+#: 2 is {Delta}RA/{Delta}DE and 3 is a position angle with a separation.
+_SI0003_TYPES = {
+    "0": "ra_dec",
+    "1": "cartesian_xy",
+    "2": "cartesian_xy",
+    "3": "position_angle_separation",
+}
+
+#: si0003's satellite numbers, from its own note: 0 is Saturn, 1-8 are S1-S8,
+#: 12 is Helene, 13 Telesto and 14 Calypso.  "C" is the plate centre, which is
+#: not a physical body.
+_SI0003_SATELLITES = {
+    "0": "Saturn",
+    "1": "Mimas",
+    "2": "Enceladus",
+    "3": "Tethys",
+    "4": "Dione",
+    "5": "Rhea",
+    "6": "Titan",
+    "7": "Hyperion",
+    "8": "Iapetus",
+    "12": "Helene",
+    "13": "Telesto",
+    "14": "Calypso",
+}
+
+#: si0003's subject/reference pairs.  The code is the subject's number
+#: followed by the reference's, and either may be two characters ("12" for
+#: Helene) or one ("5" for Rhea), so the split is not at a fixed position:
+#: "125" is Helene against Rhea and "C5" is the plate centre against Rhea.
+#: A row measured against the plate centre has no satellite of its own to
+#: place, so its subject is left empty.
+_SI0003_PAIRS = {
+    f"{subject}{reference}": (_SI0003_SATELLITES[subject], _SI0003_SATELLITES[reference])
+    for subject in _SI0003_SATELLITES
+    for reference in _SI0003_SATELLITES
+}
+_SI0003_PAIRS.update(
+    {
+        subject: (_SI0003_SATELLITES[subject], "Saturn")
+        for subject in _SI0003_SATELLITES
+        if subject != "0"
+    }
+)
+_SI0003_PAIRS.update(
+    {
+        f"C{reference}": ("", _SI0003_SATELLITES[reference])
+        for reference in _SI0003_SATELLITES
+        if reference != "0"
+    }
+)
+_SI0003_PAIRS["C*"] = ("", "Saturn")
+
 OVERRIDES: tuple[DatasetOverride, ...] = (
     *_STRUGNELL_OVERRIDES,
+    DatasetOverride(
+        "si0003",
+        note="The descriptor declares X, Y, but the file is type-coded like the "
+        "Strugnell-Taylor catalogue: 'ObsType' says whether the two value "
+        "columns hold an absolute position, a differential RA/Dec pair or a "
+        "position angle with a separation, and 'Obs1'/'Obs2' are the values.  "
+        "The equinox, the frame centre and the subject/reference satellite are "
+        "per-row codes too, so a single answer for the file would rotate and "
+        "place most rows wrongly.  The plate centre 'C' is not a physical body, "
+        "so a row measured against it has no satellite of its own.",
+        columns={12: "X, arcsec", 13: "Y, arcsec"},
+        row_type_column="observation type",
+        row_type_kinds=_SI0003_TYPES,
+        row_type_absolute=("0",),
+        row_body_column="subject satellite",
+        row_body_pairs=_SI0003_PAIRS,
+        presence_columns=(
+            "flag of presence of the first coordinate",
+            "flag of presence of the second coordinate",
+        ),
+        row_equinox_column="reference system",
+        row_equinoxes={"0": "b1950", "1": "true of date", "2": "j2000"},
+        row_center_column="reference frame",
+        row_center_centers={"0": "topocentric", "1": "geocentric", "2": "heliocentric"},
+        row_unit_column="observation type",
+        row_units={"0": "degree", "1": "arcsec", "2": "arcsec"},
+        row_angle_units={"3": "degree"},
+        drop_rows=("subject satellite", ("C",)),
+    ),
+    DatasetOverride(
+        "si0004",
+        unsupported="the observable is a separation from Saturn's centre "
+        "projected onto the ring major axis, which is a one-dimensional "
+        "quantity rather than a direction",
+    ),
+    DatasetOverride(
+        "si1001",
+        unsupported="the observable is an apparent distance from Saturn's "
+        "centre, signed by which side of the planet the satellite is on, which "
+        "is a one-dimensional quantity rather than a direction",
+    ),
+    DatasetOverride(
+        "si1003",
+        unsupported="the observable is an apparent distance from Saturn's "
+        "centre, signed by which side of the planet the satellite is on, which "
+        "is a one-dimensional quantity rather than a direction",
+    ),
+    DatasetOverride(
+        "si1004",
+        unsupported="the observable is an apparent distance from Saturn's "
+        "centre, signed by which side of the planet the satellite is on, which "
+        "is a one-dimensional quantity rather than a direction",
+    ),
     DatasetOverride(
         "sm0010",
         note="The equinox is recorded per row: the epoch column writes 0 for "
@@ -290,7 +398,7 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         note="The descriptor declares a differential pair, but names its two "
         "value columns 'Position {Delta}RA' and 'Position {Delta}DE', which "
         "the right-ascension and declination markers do not match.",
-        columns={9: "X, arcsec", 10: "Y, arcsec"},
+        columns={11: "X, arcsec", 12: "Y, arcsec"},
         row_body_column="subject satellite",
         row_body_pairs=_STRUGNELL_PAIRS,
     ),
@@ -316,17 +424,22 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         row_equinoxes={"0": "b1950", "1": "date", "2": "j2000"},
         row_center_column="centre of frame",
         row_center_centers={"0": "topocentric", "1": "geocentric"},
+        drop_rows=("subject satellite", ("C",)),
     ),
     DatasetOverride(
         "sm0041",
         note="The descriptor declares X, Y, but the file's two value columns "
-        "are the observed right ascension and declination; the X/Y pair it "
-        "means is the 'Original coordinate in X/Y direction' pair at the end "
-        "of the row.  The subject and reference satellite are a per-row code, "
-        "written as Ns*10+Nr.",
+        "are the observed right ascension and declination in arcseconds, "
+        "named 'ObsRA' and 'ObsDE'; the 'Original coordinate in X/Y direction' "
+        "pair at the end of the row is in pixels, not an angle, so it is not "
+        "the observable.  The subject and reference satellite are a per-row "
+        "code, written as Ns*10+Nr.  The plate centre's own rows are coded "
+        "'C*', which are the astrometric solution rather than a measurement of "
+        "any satellite.",
         columns={10: "X, arcsec", 11: "Y, arcsec"},
         row_body_column="subject satellite",
         row_body_pairs=_STRUGNELL_PAIRS,
+        drop_rows=("subject satellite", ("C",)),
     ),
     DatasetOverride(
         "sm0045",
@@ -334,10 +447,13 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         "are named only by position, 'First coordinate' and 'Second "
         "coordinate'; the X/Y pair it means is the 'Original X/Y coordinate' "
         "pair at the end of the row.  The subject and reference satellite are "
-        "a per-row code, written as Ns*10+Nr.",
-        columns={9: "X, arcsec", 10: "Y, arcsec"},
+        "a per-row code, written as Ns*10+Nr.  The plate centre's own rows are "
+        "coded 'C*' and 'C5', which are the astrometric solution rather than a "
+        "measurement of any satellite.",
+        columns={12: "X, arcsec", 13: "Y, arcsec"},
         row_body_column="subject satellite",
         row_body_pairs=_STRUGNELL_PAIRS,
+        drop_rows=("subject satellite", ("C",)),
     ),
     DatasetOverride(
         "sm0074",

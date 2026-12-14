@@ -146,6 +146,22 @@ ANGULAR_UNITS: tuple[tuple[str, float], ...] = (
     ("part arcmin", ARCSECOND_TO_RADIANS * 60.0),
 )
 
+#: The units a CDS table writes in its own column, which the parser appends to
+#: the description in brackets.  These are exact tokens, not substrings: the
+#: column says "s" or "arcsec", never "seconds of time".
+_DECLARED_UNITS: tuple[tuple[str, float], ...] = (
+    ("mas", ARCSECOND_TO_RADIANS * 1e-3),
+    ("milliarcsecond", ARCSECOND_TO_RADIANS * 1e-3),
+    ("arcsec", ARCSECOND_TO_RADIANS),
+    ("arcsecond", ARCSECOND_TO_RADIANS),
+    ("arcmin", ARCSECOND_TO_RADIANS * 60.0),
+    ("arcminute", ARCSECOND_TO_RADIANS * 60.0),
+    ("s", SECONDS_OF_TIME_TO_RADIANS),
+    ("sec", SECONDS_OF_TIME_TO_RADIANS),
+    ("deg", np.pi / 180.0),
+    ("degree", np.pi / 180.0),
+)
+
 #: Time-scale phrase to canonical name.  ``grinwich`` is a typo in nine uranian
 #: datasets.
 TIME_SCALES: dict[str, str] = {
@@ -223,8 +239,20 @@ def angular_unit(phrase: str) -> float:
     declination column in degrees: the descriptors write "Hour of right
     ascension", "Right ascension (alpha), hours" and "Degrees of declination"
     without ever naming a unit in a form the table below carries.
+
+    A CDS table states the unit in its own column, which the parser appends to
+    the description in brackets.  That is the source's own answer, so it wins
+    over anything the label suggests: sm0020's "DRA Position {Delta}RA [s]" is a
+    right-ascension difference in seconds of time, and reading it as degrees
+    because the label says "RA" puts every residual 15 times too large.
     """
     text = re.sub(r"\s+", " ", phrase.strip().lower())
+    declared = re.search(r"\[([^\]]+)\]", text)
+    if declared is not None:
+        unit = declared.group(1).strip()
+        for name, scale in _DECLARED_UNITS:
+            if unit == name:
+                return scale
     for name, scale in ANGULAR_UNITS:
         if name in text:
             return scale

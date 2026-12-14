@@ -789,6 +789,17 @@ def format_frame(
     if override is not None and not override.is_supported:
         raise NSDBFormatError(f"{record.identifier}: {override.unsupported}")
 
+    # A row that is not a measurement of a body is dropped before anything
+    # reads the columns, so no later stage has to know it was there.
+    if override is not None and override.drop_rows:
+        column, prefixes = override.drop_rows
+        source = _find(list(data.columns), (column,))
+        if source is not None:
+            codes = data[source].astype(str).str.strip()
+            dropped = codes.str.startswith(tuple(prefixes))
+            if dropped.any():
+                data = data.loc[~dropped].reset_index(drop=True)
+
     parameters = record.informations
     if override is not None and override.coordinate_kind:
         kind = CoordinateKind(override.coordinate_kind)
