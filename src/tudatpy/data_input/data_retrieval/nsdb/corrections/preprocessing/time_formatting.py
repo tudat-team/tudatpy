@@ -68,6 +68,14 @@ _EPOCH_REFERENCE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+#: The definition of a Modified Julian Date, which is not an offset from one.
+#: so0005's label is "Julian date in MJD (JD - 2400000.5) UTC": the subtraction
+#: is what MJD *is*, and the values are already MJD.  Applying it as an offset
+#: adds 2,400,000 days and dates every row to the year 8566.
+_MJD_DEFINITION = re.compile(
+    r"\(\s*JD\s*[-\u2212]\s*2400000\.5\s*\)", re.IGNORECASE
+)
+
 #: A value at or above this is already a Julian Date rather than an offset from
 #: one.  Nothing astronomical is dated before JD 1,000,000 (year -4712 is JD 0),
 #: whereas every offset form seen in practice is a count of days since a recent
@@ -179,6 +187,10 @@ def _reference_offset_days(column_name: object, values: pd.Series) -> float:
     """
     match = _EPOCH_REFERENCE_PATTERN.search(str(column_name))
     if match is None:
+        return 0.0
+    # A label that spells out what MJD is is not declaring an offset from a
+    # Julian Date: the values are already MJD.
+    if _MJD_DEFINITION.search(str(column_name)):
         return 0.0
 
     reference = float(match.group("reference"))

@@ -329,13 +329,86 @@ SATELLITE_NAMES: dict[str, str] = {
     "s/2001 u 2": "Ferdinand",
     "s/2001 u 3": "Francisco",
     "s/2003 u 3": "Margaret",
-    # Saturnian misspellings: sm0023 and sm0024 write "Hiperion" for Hyperion.
+    # Saturnian misspellings: sm0023 and sm0024 write "Hiperion" for Hyperion,
+    # and the outer descriptors write "Erriapo" for Erriapus and "Hyrokkin" for
+    # Hyrrokkin.  Both are the IAU spelling with a letter dropped, and the
+    # ephemeris knows only the IAU one.
     "hiperion": "Hyperion",
+    "erriapo": "Erriapus",
+    "hyrokkin": "Hyrrokkin",
+    # Saturnian designations that have since been named.  The 2000 and 2003
+    # discoveries were all named in 2007, and the outer descriptors still write
+    # the designation: so1001's rows are Ymir, Paaliaq, Tarvos and Ijiraq.
+    "s/2000 s 1": "Ymir",
+    "s/2000 s 2": "Paaliaq",
+    "s/2000 s 3": "Tarvos",
+    "s/2000 s 4": "Ijiraq",
+    "s/2000 s 5": "Suttungr",
+    "s/2000 s 6": "Kiviuq",
+    "s/2000 s 7": "Mundilfari",
+    "s/2000 s 8": "Albiorix",
+    "s/2000 s 9": "Skathi",
+    "s/2000 s 10": "Erriapus",
+    "s/2000 s 11": "Siarnaq",
+    "s/2000 s 12": "Thrymr",
+    "s/2003 s 1": "Narvi",
     # Plutonian designations that have since been named.  The descriptors write
     # the short form "2005 P1" as well as the full "S/2011 (134340) 1".
     "2005 p1": "Hydra",
     "2005 p2": "Nix",
     "s/2011 (134340) 1": "Kerberos",
+}
+
+#: Saturn's numbered satellites, by IAU number.  The outer descriptors write the
+#: number as a designation: so1037's "Number of the satellite (N sat): 19 - S19"
+#: means Saturn XIX, which is Ymir.  Reading "S19" as a provisional designation
+#: leaves the body unnamed, and the ephemeris knows only the permanent name.
+#: Numbers 1-18 are the classical moons and the inner shepherds, which the
+#: descriptors name outright; 32, 33, 34, 35, 49 and 53 are likewise named in
+#: every dataset that observes them, so only the outer ones are listed here.
+SATURN_NUMBERS: dict[str, str] = {
+    "19": "Ymir",
+    "20": "Paaliaq",
+    "21": "Tarvos",
+    "22": "Ijiraq",
+    "23": "Suttungr",
+    "24": "Kiviuq",
+    "25": "Mundilfari",
+    "26": "Albiorix",
+    "27": "Skathi",
+    "28": "Erriapus",
+    "29": "Siarnaq",
+    "30": "Thrymr",
+    "31": "Narvi",
+    "36": "Aegir",
+    "37": "Bebhionn",
+    "38": "Bergelmir",
+    "39": "Bestla",
+    "40": "Farbauti",
+    "41": "Fenrir",
+    "42": "Fornjot",
+    "43": "Hati",
+    "44": "Hyrrokkin",
+    "45": "Kari",
+    "46": "Loge",
+    "47": "Skoll",
+    "48": "Surtur",
+    "50": "Jarnsaxa",
+    "51": "Greip",
+    "52": "Tarqeq",
+    "54": "Gridr",
+    "55": "Angrboda",
+    "56": "Skrymir",
+    "57": "Gerd",
+    "58": "Eggther",
+    "59": "Beli",
+    "60": "Gunnlod",
+    "61": "Thiazzi",
+    "62": "Alvaldi",
+    "63": "Geirrod",
+    "64": "S/2004 S 12",
+    "65": "S/2004 S 13",
+    "66": "S/2004 S 7",
 }
 
 
@@ -351,4 +424,11 @@ def satellite_name(name: object) -> str:
     # letter is not always N: the Uranian descriptors write U.
     text = re.sub(r"^(S/\d{4})\s*([A-Z])\s*0*(\d+)$", r"\1 \2 \3", text, flags=re.IGNORECASE)
     permanent = SATELLITE_NAMES.get(text.lower(), text)
+    # "S19" is Saturn XIX, not a provisional designation: the outer descriptors
+    # write the IAU number that way.  A provisional designation always carries a
+    # slash, so a bare "S<digits>" is unambiguous.
+    if permanent is text:
+        numbered = re.fullmatch(r"S(\d+)", text, flags=re.IGNORECASE)
+        if numbered is not None:
+            permanent = SATURN_NUMBERS.get(numbered.group(1), text)
     return permanent.replace(" ", "_")

@@ -345,13 +345,16 @@ def _parse_telescopes(block: str) -> tuple[dict, ...] | None:
     return tuple(entries) if entries else None
 
 
-def _parse_satellites(block: str) -> dict[str, dict]:
+def _parse_satellites(block: str, planet: str = "") -> dict[str, dict]:
     """Parse the ``satellites`` field.
 
     Entries are comma-separated and may run onto several lines.  Each is
     ``<index> - <designation> <name> : <count>``, where the index and the
     designation are both optional: ``N5 - Despina : 6``, ``9 - N9 Laomedeia :
     8``, ``1 - S/2002 N 1 : 17`` and ``200205 - S/2002 N05 : 26`` all occur.
+
+    ``planet`` is the descriptor's own planet name, used only to spell the
+    fallback designation of an entry that carries an index and nothing else.
     """
     satellites: dict[str, dict] = {}
     # Entries are separated by a comma or, in the Uranian and Plutonian
@@ -368,6 +371,11 @@ def _parse_satellites(block: str) -> dict[str, dict]:
         r"\1,",
         block.replace("\n", " "),
     )
+    # A single satellite may carry a per-year breakdown in parentheses, as
+    # so0005's "S9-Phoebe : 7 (1995-1995 : 6, 1997-1997 : 1 )" does.  The
+    # breakdown is a count of the same body, not a list of bodies, so it is
+    # dropped rather than read as entries of its own.
+    text = re.sub(r"\([^()]*\)", "", text)
     for entry in text.split(","):
         entry = entry.strip()
         if not entry:
@@ -405,11 +413,13 @@ def _parse_satellites(block: str) -> dict[str, dict]:
             name, designation = designation, ""
         # An entry may carry only an index, as uo0009's "21 - U21-" does.  Keep
         # it so the data file's own index still resolves, and let an override
-        # name the body.
+        # name the body.  The letter is the planet's own: so1037 lists Saturn's
+        # "19 - S19 : 7", and spelling it "U19" makes the index look like a
+        # Uranian designation.
         if not name:
             if not index:
                 continue
-            name = f"U{index}"
+            name = f"{planet[:1].upper() or 'U'}{index}"
         # "U1-Ariel/U4" is Ariel measured against Oberon, so the entry names a
         # pair rather than a single body.  A provisional designation also
         # carries a slash ("S/1999 U 1 Setebos"), so only a slash after the
@@ -487,7 +497,9 @@ def parse(path: str | Path) -> DatasetRecord:
         informations=parameters,
         format_columns=_parse_format(sections.get("format", "")),
         planet=planet,
-        satellites=_parse_satellites(contents.get("satellites", "")),
+        satellites=_parse_satellites(
+            contents.get("satellites", ""), (planet or {}).get("name", "")
+        ),
         total_number=total_number,
         observatories=observatories,
         telescopes=_parse_telescopes(parameters.get("telescope", "")),

@@ -453,7 +453,10 @@ def _epoch_layout(data: pd.DataFrame, columns):
     if epoch_column is None:
         raise NSDBFormatError("no epoch column found.")
     # The descriptor names the encoding, so pick the role from its wording
-    # rather than letting the detector guess from a renamed column.
+    # rather than letting the detector guess from a renamed column.  MJD is
+    # tested first because a label may name both: so0005 writes "Julian date in
+    # MJD (JD - 2400000.5)", which is a Modified Julian Date, and reading it as
+    # a Julian Date puts every epoch 2,400,000 days in the past.
     text = _normalise(epoch_column)
     if "mjd" in text or "modified" in text:
         kind = "mjd"

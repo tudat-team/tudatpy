@@ -6,6 +6,7 @@ that unit in a column of its own rather than in the label.
 """
 
 import numpy as np
+import pandas as pd
 
 from tudatpy.data_input.data_retrieval.nsdb.corrections import aliases
 from tudatpy.data_input.data_retrieval.nsdb.parser import _parse_format
@@ -72,3 +73,78 @@ def test_format_parser_omits_a_placeholder_unit():
     block = "  1-  3  I3    ---    Opp     Opposition year code\n"
     columns = _parse_format(block)
     assert "[" not in columns[0].description
+
+
+def test_satellite_index_fallback_uses_the_planet_letter():
+    """An entry with only an index is spelled with the descriptor's planet.
+
+    so1037 lists Saturn's "19 - S19 : 7".  Spelling the fallback "U19" makes the
+    index look like a Uranian designation, and the body is then never found.
+    """
+    from tudatpy.data_input.data_retrieval.nsdb.parser import _parse_satellites
+
+    saturn = _parse_satellites("19 - S19 : 7, 20 - S20 : 14", "Saturn")
+    assert set(saturn) == {"S19", "S20"}
+    assert saturn["S19"]["index"] == "19"
+
+    uranus = _parse_satellites("21 - U21- : 4", "Uranus")
+    assert set(uranus) == {"U21"}
+
+
+def test_satellite_list_drops_a_per_year_breakdown():
+    """A parenthesised breakdown counts one body, it does not list more.
+
+    so0005 writes "S9-Phoebe : 7 (1995-1995 : 6, 1997-1997 : 1 )": one satellite
+    observed in two years.  Read as entries, the breakdown invents a body called
+    "1997 : 1 )".
+    """
+    from tudatpy.data_input.data_retrieval.nsdb.parser import _parse_satellites
+
+    parsed = _parse_satellites("S9-Phoebe : 7 (1995-1995 : 6, 1997-1997 : 1 )", "Saturn")
+    assert set(parsed) == {"Phoebe"}
+    assert parsed["Phoebe"]["count"] == 7
+
+
+def test_saturn_number_is_not_a_provisional_designation():
+    """The outer descriptors write the IAU number as "S19", which is Ymir.
+
+    A provisional designation always carries a slash, so a bare "S<digits>" is
+    the number.  Reading it as a designation leaves the body unnamed and the
+    ephemeris cannot place it.
+    """
+    assert aliases.satellite_name("S19") == "Ymir"
+    assert aliases.satellite_name("S29") == "Siarnaq"
+    assert aliases.satellite_name("S/2004 S 12") == "S/2004_S_12"
+    assert aliases.satellite_name("S/2002 N 5") == "S/2002_N_5"
+
+
+def test_misspelled_saturnian_names_fold_to_the_iau_spelling():
+    """The outer descriptors drop a letter from two names."""
+    assert aliases.satellite_name("Erriapo") == "Erriapus"
+    assert aliases.satellite_name("Hyrokkin") == "Hyrrokkin"
+
+
+def test_mjd_definition_is_not_an_epoch_offset():
+    """A label that spells out what MJD is is not declaring an offset.
+
+    so0005's "Julian date in MJD (JD - 2400000.5) UTC" holds MJD values.  Read
+    as an offset from a Julian Date, every epoch lands in the year 8566.
+    """
+    from tudatpy.data_input.data_retrieval.nsdb.corrections.preprocessing import (
+        time_formatting,
+    )
+
+    values = pd.Series([49961.07556, 49963.05571])
+    assert (
+        time_formatting._reference_offset_days(
+            "Julian date in MJD (JD - 2400000.5) UTC", values
+        )
+        == 0.0
+    )
+    # A genuine offset is still applied.
+    assert (
+        time_formatting._reference_offset_days(
+            "Measurement epoch with respect to JD 2440000.0", pd.Series([7967.96])
+        )
+        == 2440000.0
+    )
