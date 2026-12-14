@@ -339,4 +339,23 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         row_body_column="subject satellite",
         row_body_pairs=_STRUGNELL_PAIRS,
     ),
+    DatasetOverride(
+        "sm0074",
+        note="A declination between -1 and 0 degrees is written as a bare 0 in "
+        "the degree field with no sign anywhere, so '0 6 13.983' composes to "
+        "+0.1039 degrees where the true value is -0.1039.  The file prints its "
+        "own (O-C) declination residual beside each row, but that residual is "
+        "measured against the catalogue position rather than the ephemeris, so "
+        "it cannot tell a lost sign from a genuinely small positive "
+        "declination: 17 rows on the 1981-03-30 plate are 750 arcsec out in "
+        "declination and 63 more are within a few arcsec.  The rows are left as "
+        "published.",
+    ),
+    DatasetOverride(
+        "sm0079",
+        note="The same missing declination sign as sm0074, which is the same "
+        "observations from the same plate collection: a declination between -1 "
+        "and 0 degrees is written as a bare 0 in the degree field, and the sign "
+        "cannot be recovered from the file.  The rows are left as published.",
+    ),
 )

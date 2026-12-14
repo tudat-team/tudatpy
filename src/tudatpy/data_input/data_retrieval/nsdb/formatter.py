@@ -1339,7 +1339,13 @@ def _satellite_column(
 
     index_column = _component(
         columns,
-        ("n sat", "number of satellite", "index of satellite", "observed satellite number"),
+        (
+            "n sat",
+            "number of satellite",
+            "index of satellite",
+            "satellite's index",
+            "observed satellite number",
+        ),
     )
     if index_column is None:
         return pd.Series(
@@ -1383,7 +1389,28 @@ def _satellite_column(
     resolved = raw.str.lower().map(lookup)
     if resolved.isna().all():
         resolved = raw.map(lambda value: lookup.get(str(int(value)) if value.isdigit() else ""))
+    # An index the descriptor's list does not name is the planet itself, not the
+    # first satellite: um0007 writes "0 for Uranus" and lists only U1-U5, so
+    # falling back to the first name would model 1,729 Uranian positions as
+    # Ariel.  A dataset whose index is simply unplaceable keeps the first name.
+    planet = _planet_name(record)
+    if planet:
+        resolved = resolved.fillna(
+            raw.map(lambda value: planet if value.strip() in _PLANET_INDEX_CODES else "")
+        )
     return resolved.fillna(names[0] if names else "").map(aliases.satellite_name).astype(object)
+
+
+#: Index codes a descriptor uses for the planet rather than a satellite.
+_PLANET_INDEX_CODES = frozenset({"0", "00", "-1", ""})
+
+
+def _planet_name(record: DatasetRecord) -> str:
+    """The planet a descriptor's rows are measured from, or ``""``."""
+    planet = record.planet
+    if not planet:
+        return ""
+    return aliases.satellite_name(planet.get("name") or "")
 
 
 def _observatory_column(

@@ -25,7 +25,12 @@ _FORMAT_END = re.compile(r"^(?:notes?|comments?)\b", re.IGNORECASE)
 
 #: ``key: value``.  Keys are words, spaces and periods only; excluding ``-`` and
 #: ``:`` is what stops a continuation line being promoted to a key.
-_FIELD = re.compile(r"^([\w .]+):\s*(.*)$")
+#:
+#: A key may not end in a digit: the Saturnian descriptors write their satellite
+#: list as ``S2 Enceladus: 2,`` / ``S3 Tethys : 188,``, and without this the
+#: designation of every entry but the first is read as a key of its own, leaving
+#: a seven-satellite dataset with one satellite.
+_FIELD = re.compile(r"^([\w .]*[^\d\W]):\s*(.*)$")
 
 #: ``8 - Neptune``.
 #: ``8 - Neptune``, and ``Neptune`` alone, which some descriptors write.
