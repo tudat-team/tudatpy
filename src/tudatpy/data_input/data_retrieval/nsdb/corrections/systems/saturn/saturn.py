@@ -100,13 +100,6 @@ _STRUGNELL_PAIRS["C*"] = ("", "Saturn")
 _STRUGNELL_OVERRIDES = tuple(
     DatasetOverride(
         identifier,
-        note="The Strugnell-Taylor catalogue stores an absolute position, a "
-        "pair of X/Y offsets, a differential RA/Dec and a position angle with "
-        "separation in the same two value columns, with a type code in the "
-        "'Observation type' column saying which each row is.  Reading the "
-        "whole file as one kind misreads the rows of the other three.  The "
-        "subject and reference satellite are a per-row code too, written as "
-        "Ns*10+Nr.",
         row_type_column="observation type",
         row_type_kinds=_STRUGNELL_TYPES,
         # Type 0 is an absolute position; the other three are offsets from the
@@ -137,6 +130,32 @@ _STRUGNELL_OVERRIDES = tuple(
             12: "X, arcsec",
             13: "Y, arcsec",
         },
+        # sm0035's station 136 (Engelhardt Observatory, Kasan) is offset by
+        # about +1350 arcsec in right ascension and -495 arcsec in declination.
+        # The offset is the same for all eight satellites, so it is the
+        # station's own position or reduction that is wrong rather than any one
+        # satellite's measurement.  The file carries no station coordinates to
+        # correct it with, so the rows are left as published.
+        note=(
+            "The Strugnell-Taylor catalogue stores an absolute position, a "
+            "pair of X/Y offsets, a differential RA/Dec and a position angle "
+            "with separation in the same two value columns, with a type code "
+            "in the 'Observation type' column saying which each row is.  "
+            "Reading the whole file as one kind misreads the rows of the other "
+            "three.  The subject and reference satellite are a per-row code "
+            "too, written as Ns*10+Nr."
+            + (
+                "  Station 136 (Engelhardt Observatory, Kasan) is offset by "
+                "about +1350 arcsec in right ascension and -495 arcsec in "
+                "declination, the same for all eight satellites, so the "
+                "station's own position or reduction is wrong rather than any "
+                "one satellite's measurement; the file carries no station "
+                "coordinates to correct it with, so those rows are left as "
+                "published."
+                if identifier == "sm0035"
+                else ""
+            )
+        ),
     )
     for identifier in _STRUGNELL_DATASETS
 )
@@ -191,8 +210,16 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         "equinox column writes 1950.0 or 2000.0, and the centre column 0 for "
         "geocentric and 1 for topocentric.  A single equinox for the file "
         "would rotate half the rows by the wrong amount, and a single centre "
-        "would place half the observations at the wrong origin.",
+        "would place half the observations at the wrong origin.  The source "
+        "also drops the sign of a declination between -1 and 0 degrees, "
+        "writing '0 50 52.86' where the value is -0.85 degrees: the degree "
+        "field is an integer, so the sign is lost when it truncates to zero.  "
+        "Thirteen rows are affected, all in 1981, and the file carries nothing "
+        "that recovers the sign, so they are left as published.  Row 872 "
+        "writes an hour of 37, and the 1974 Iapetus rows repeat one right "
+        "ascension across three nights; both are source defects too.",
         row_equinox_column="epoch of equinox",
+        row_equinoxes={"1950": "b1950", "2000": "j2000"},
         row_center_column="center of frame",
         row_center_centers={"0": "geocentric", "1": "topocentric"},
     ),

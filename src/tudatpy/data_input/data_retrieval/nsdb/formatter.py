@@ -61,6 +61,12 @@ _COORDINATE_WORDS = (
     "arcsec",
     "arcmin",
 )
+#: Words that mark a *correction* to the time scale rather than a time-of-day
+#: field.  The Strugnell-Taylor catalogue carries "ET-UTC in seconds to the
+#: nearest tenth of a second" beside the date; its description names seconds,
+#: but the value is a clock offset, and reading it as seconds-of-time displaces
+#: every epoch by that offset.
+_TIME_CORRECTION_WORDS = ("et-utc", "et - utc", "utc-ut", "ut1-utc", "correction")
 
 _DEGREES = ("delta, deg", "degree of declination", "degrees of declination")
 #: "Arcmin." and "Arcsec." are the abbreviations pm0002 uses.
@@ -433,7 +439,9 @@ def _epoch_layout(data: pd.DataFrame, columns):
                     columns, ("minute", "minutes"), exclude=_COORDINATE_WORDS
                 ),
                 "second": _component(
-                    columns, ("second", "seconds"), exclude=_COORDINATE_WORDS
+                    columns,
+                    ("second", "seconds"),
+                    exclude=_COORDINATE_WORDS + _TIME_CORRECTION_WORDS,
                 ),
             },
         )
@@ -966,6 +974,17 @@ def format_frame(
         if override is not None and override.epoch_of_equinox
         else parameters.get("epoch_of_equinox", "")
     )
+    # A file that records the equinox per row has no single equinox to report,
+    # and the descriptor's code list is not one: a caller reading it as an
+    # equinox name finds nothing it recognises.  The row's own equinox is what
+    # the row was reduced from, so that is what the column carries.
+    if override is not None and override.row_equinox_column:
+        source = _find(data.columns, (override.row_equinox_column,))
+        if source is not None:
+            codes = data[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+            mapped = codes.map({str(k): v for k, v in (override.row_equinoxes or {}).items()})
+            if mapped.notna().any():
+                frame["original_equinox"] = mapped.fillna(frame["original_equinox"])
     frame["original_reference_frame"] = parameters.get("reference_frame", "")
     frame["original_reduction"] = parameters.get("reduction", "")
     frame["first_unit"] = "rad"
