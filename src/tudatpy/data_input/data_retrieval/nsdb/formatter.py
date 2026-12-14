@@ -1038,7 +1038,7 @@ def format_frame(
         if override is not None and override.row_equinox_column:
             _precess_rows_to_j2000(frame, data, override)
         else:
-            _precess_to_j2000(frame, equinox)
+            _precess_to_j2000(frame, equinox, parameters.get("reference_frame", ""))
 
     # A dataset may mix frame centres row by row, as mm0023 does with its
     # geocentric and topocentric rows.  The frame's own centre is then the
@@ -1190,7 +1190,9 @@ def _to_tdb(
     return pd.Series(converted, index=epochs.index)
 
 
-def _precess_to_j2000(frame: pd.DataFrame, equinox: str) -> None:
+def _precess_to_j2000(
+    frame: pd.DataFrame, equinox: str, reference_frame: str = ""
+) -> None:
     """Reorient an RA/Dec pair from the source's equinox to J2000, in place.
 
     Only an RA/Dec pair is rotated.  A position angle is measured from the
@@ -1199,9 +1201,21 @@ def _precess_to_j2000(frame: pd.DataFrame, equinox: str) -> None:
     observable's ancillary settings.  A tangent-plane X/Y offset needs the
     reference body's direction at each epoch, which the reader does not have.
 
+    An ``apparent`` direction in the equinox of date is a *true* of-date one:
+    the descriptor's two fields are independent, and "apparent" says aberration
+    is included while "of date" says the axes are the mean equinox.  A meridian
+    circle measures against the true equator, so the nutation is in the numbers
+    and has to come out with the precession.  Read as mean of date, the nutation
+    is left in the residual, where it is a sinusoid of up to 18 arcsec with the
+    18.6-year period of the lunar node: ``sm0052``'s right ascension correlates
+    +0.94 with the nutation in longitude, and reading it as true of date halves
+    the rms and removes the drift.
+
     Rows marked "not given" are left alone: the sentinel is not an angle, and
     rotating it would turn it into a plausible-looking number.
     """
+    if reference_frame.strip().lower().startswith("apparent"):
+        equinox = _true_of_date(equinox)
     ra = frame["first_value"].to_numpy(dtype=float)
     dec = frame["second_value"].to_numpy(dtype=float)
     given = np.isfinite(ra) & np.isfinite(dec) & (ra != NOT_GIVEN) & (dec != NOT_GIVEN)
@@ -1220,6 +1234,17 @@ def _precess_to_j2000(frame: pd.DataFrame, equinox: str) -> None:
         return
     frame.loc[given, "first_value"] = rotated_ra
     frame.loc[given, "second_value"] = rotated_dec
+
+
+def _true_of_date(equinox: str) -> str:
+    """The true-of-date label for an equinox that names the mean equinox of date.
+
+    A fixed equinox is already unambiguous and is returned unchanged: only the
+    of-date family has a mean and a true form to choose between.
+    """
+    if precession.parse_equinox(equinox).system is precession.EquinoxSystem.OF_DATE:
+        return "true of date"
+    return equinox
 
 
 def _compose_position_angle(data, degrees, minutes, record, override):
