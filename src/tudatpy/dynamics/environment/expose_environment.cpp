@@ -145,40 +145,21 @@ namespace dynamics
 namespace environment
 {
 
-//! Function to retrieve the piecewise linear frequency interpolator of a multi-band frequency interpolator with a single
-//! frequency band, for the deprecated PiecewiseLinearFrequencyInterpolator functions of MultiBandFrequencyInterpolator
-std::shared_ptr< tgs::PiecewiseLinearFrequencyInterpolator > getDeprecatedSingleBandInterpolator(
-        const tgs::MultiBandFrequencyInterpolator& multiBandInterpolator,
-        const std::string& functionName )
+//! Function to retrieve the single existing interpolator of a multi-band interpolator, to call a deprecated function on
+std::shared_ptr< tgs::PiecewiseLinearFrequencyInterpolator > getSingleInterpolator( const tgs::MultiBandFrequencyInterpolator& multiBand,
+                                                                                    const std::string& functionName )
 {
-    const std::vector< tba::FrequencyBands > frequencyBands = multiBandInterpolator.getAvailableBands( );
-    if( frequencyBands.size( ) != 1 )
+    const auto& interpolators = multiBand.getBandInterpolators( );
+    auto interpolator = std::dynamic_pointer_cast< tgs::PiecewiseLinearFrequencyInterpolator >( interpolators.begin( )->second );
+    if( interpolators.size( ) != 1 || interpolator == nullptr )
     {
-        throw py::attribute_error( "Cannot use MultiBandFrequencyInterpolator." + functionName +
-                                   ": this deprecated function is only available if the calculator has a single frequency band, "
-                                   "but it has " +
-                                   std::to_string( frequencyBands.size( ) ) +
-                                   " bands. Retrieve the calculator of the required band first, with "
-                                   "GroundStation.get_transmitting_frequency_calculator(band) or "
-                                   "MultiBandFrequencyInterpolator.get_band_interpolator(band), and use " +
-                                   functionName + " on that calculator." );
+        throw py::attribute_error( functionName +
+                                   " is only available if the calculator has a single (piecewise linear) frequency band, use "
+                                   "get_band_interpolator(band) instead." );
     }
-
-    std::shared_ptr< tgs::PiecewiseLinearFrequencyInterpolator > piecewiseLinearInterpolator =
-            std::dynamic_pointer_cast< tgs::PiecewiseLinearFrequencyInterpolator >(
-                    multiBandInterpolator.getBandInterpolator( frequencyBands.at( 0 ) ) );
-    if( piecewiseLinearInterpolator == nullptr )
-    {
-        throw py::attribute_error( "Cannot use MultiBandFrequencyInterpolator." + functionName +
-                                   ": the calculator of its frequency band is not a PiecewiseLinearFrequencyInterpolator." );
-    }
-
-    const std::string bandName = py::cast( frequencyBands.at( 0 ) ).attr( "name" ).cast< std::string >( );
-    tudat::utilities::printDeprecationWarning(
-            "tudatpy.dynamics.environment.MultiBandFrequencyInterpolator." + functionName,
-            "GroundStation.get_transmitting_frequency_calculator(FrequencyBands." + bandName + ")." + functionName +
-                    " (or MultiBandFrequencyInterpolator.get_band_interpolator(FrequencyBands." + bandName + ")." + functionName + ")" );
-    return piecewiseLinearInterpolator;
+    tudat::utilities::printDeprecationWarning( "MultiBandFrequencyInterpolator." + functionName,
+                                               "MultiBandFrequencyInterpolator.get_band_interpolator(band)." + functionName );
+    return interpolator;
 }
 
 void expose_environment( py::module& m )
@@ -3816,44 +3797,43 @@ bool
             .def_property_readonly(
                     "start_times",
                     []( const tgs::MultiBandFrequencyInterpolator& self ) {
-                        return getDeprecatedSingleBandInterpolator( self, "start_times" )->getStartTimes( );
+                        return getSingleInterpolator( self, "start_times" )->getStartTimes( );
                     },
-                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.start_times` of the calculator of the frequency band (see :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`). Only available if a single frequency band is defined.)doc" )
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.start_times` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
             .def_property_readonly(
                     "end_times",
                     []( const tgs::MultiBandFrequencyInterpolator& self ) {
-                        return getDeprecatedSingleBandInterpolator( self, "end_times" )->getEndTimes( );
+                        return getSingleInterpolator( self, "end_times" )->getEndTimes( );
                     },
-                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.end_times` of the calculator of the frequency band (see :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`). Only available if a single frequency band is defined.)doc" )
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.end_times` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
             .def_property_readonly(
                     "ramp_rates",
                     []( const tgs::MultiBandFrequencyInterpolator& self ) {
-                        return getDeprecatedSingleBandInterpolator( self, "ramp_rates" )->getRampRates( );
+                        return getSingleInterpolator( self, "ramp_rates" )->getRampRates( );
                     },
-                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.ramp_rates` of the calculator of the frequency band (see :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`). Only available if a single frequency band is defined.)doc" )
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.ramp_rates` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
             .def_property_readonly(
                     "start_frequencies",
                     []( const tgs::MultiBandFrequencyInterpolator& self ) {
-                        return getDeprecatedSingleBandInterpolator( self, "start_frequencies" )->getStartFrequencies( );
+                        return getSingleInterpolator( self, "start_frequencies" )->getStartFrequencies( );
                     },
-                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.start_frequencies` of the calculator of the frequency band (see :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`). Only available if a single frequency band is defined.)doc" )
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.start_frequencies` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
             .def(
                     "compute_current_frequency",
                     []( const tgs::MultiBandFrequencyInterpolator& self, const tudat::Time& lookupTimeOriginal ) {
-                        return getDeprecatedSingleBandInterpolator( self, "compute_current_frequency" )
+                        return getSingleInterpolator( self, "compute_current_frequency" )
                                 ->computeCurrentFrequency< double, tudat::Time >( lookupTimeOriginal );
                     },
                     py::arg( "lookup_time_original" ),
-                    R"doc(Deprecated. Use :meth:`PiecewiseLinearFrequencyInterpolator.compute_current_frequency` of the calculator of the frequency band (see :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`). Only available if a single frequency band is defined.)doc" )
+                    R"doc(Deprecated. Use :meth:`PiecewiseLinearFrequencyInterpolator.compute_current_frequency` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
             .def(
                     "add_frequency_interpolator",
                     []( const tgs::MultiBandFrequencyInterpolator& self,
                         const std::shared_ptr< tgs::PiecewiseLinearFrequencyInterpolator >& frequencyInterpolatorToAdd ) {
-                        getDeprecatedSingleBandInterpolator( self, "add_frequency_interpolator" )
-                                ->addFrequencyInterpolator( frequencyInterpolatorToAdd );
+                        getSingleInterpolator( self, "add_frequency_interpolator" )->addFrequencyInterpolator( frequencyInterpolatorToAdd );
                     },
                     py::arg( "frequency_interpolator_to_add" ),
-                    R"doc(Deprecated. Use :meth:`PiecewiseLinearFrequencyInterpolator.add_frequency_interpolator` of the calculator of the frequency band (see :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`). Only available if a single frequency band is defined.)doc" );
+                    R"doc(Deprecated. Use :meth:`PiecewiseLinearFrequencyInterpolator.add_frequency_interpolator` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" );
 
     py::class_< tgs::PointingAnglesCalculator, std::shared_ptr< tgs::PointingAnglesCalculator > >( m, "PointingAnglesCalculator", R"doc(
 
