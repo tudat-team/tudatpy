@@ -116,14 +116,39 @@ _STRUGNELL_OVERRIDES = tuple(
         # 2 heliocentric.
         row_equinox_column="epoch of equinox",
         row_equinoxes={"0": "b1950", "1": "date", "2": "j2000"},
+        # The equinox code is wrong on the station-136 rows: it says 0 (B1950)
+        # on all of them, but references 38, 41, 45 and 51 are reduced to the
+        # mean equinox of date.  The offset is identical for all eight
+        # satellites and grows at the precession rate, which is what an equinox
+        # error looks like and what a station-position error does not.  Ref 56
+        # is genuinely B1950, so a blanket "0 is of-date" would break it.
+        row_equinoxes_by_column="reference code",
+        row_equinoxes_by={"38": "date", "41": "date", "45": "date", "51": "date"},
         row_center_column="centre of frame",
         row_center_centers={"0": "topocentric", "1": "geocentric"},
+        # The catalogue re-reduced the nineteenth-century observations into a
+        # modern file and dates them by the civil day.  Its pre-1925 day
+        # fractions peak at 5.8 h, which is a night observation on a civil
+        # clock; a noon-to-noon astronomical date would put it at 17.8 h.
+        # Read as astronomical, every pre-1925 epoch is twelve hours late and
+        # the position angles come out 19 degrees from the ephemeris where they
+        # are 1.4 degrees out as they stand.
+        civil_day=True,
         # An absolute position is in degrees, a differential pair in
         # arcseconds, and a position angle in degrees beside a separation in
-        # arcseconds, all in the same two columns.
+        # arcseconds, all in the same two columns.  Type 2 is the exception the
+        # descriptor's own comments name: "Type 2 are similar to type 1 except
+        # Delta alpha is in seconds of time", so its first column is a
+        # right-ascension difference in seconds of time while its second is
+        # still an arcsecond difference.  Read as arcseconds, the first column
+        # is fifteen times too small: the median residual is +41 arcsec as it
+        # stands and -1 arcsec once the unit is applied.
         row_unit_column="observation type",
         row_units={"0": "degree", "1": "arcsec", "2": "arcsec"},
         row_angle_units={"3": "degree"},
+        # The first column of a type-2 row is a difference in seconds of time,
+        # not an arcsecond offset, so it takes its own unit.
+        row_first_units={"2": "second of time"},
         # The two value columns are named by position, not by quantity, because
         # the quantity depends on the row's type code.
         columns={
@@ -147,11 +172,12 @@ _STRUGNELL_OVERRIDES = tuple(
             + (
                 "  Station 136 (Engelhardt Observatory, Kasan) is offset by "
                 "about +1350 arcsec in right ascension and -495 arcsec in "
-                "declination, the same for all eight satellites, so the "
-                "station's own position or reduction is wrong rather than any "
-                "one satellite's measurement; the file carries no station "
-                "coordinates to correct it with, so those rows are left as "
-                "published."
+                "declination, the same for all eight satellites and growing at "
+                "the precession rate.  That is an equinox error, not a station "
+                "position error: the rows carry equinox code 0 (nominally "
+                "B1950) but references 38, 41, 45 and 51 are reduced to the "
+                "mean equinox of date, so the equinox is resolved from the "
+                "reference code instead.  Reference 56 is genuinely B1950."
                 if identifier == "sm0035"
                 else ""
             )

@@ -410,7 +410,11 @@ def _epoch_layout(data: pd.DataFrame, columns):
     The descriptor's own column descriptions are the authority, because the data
     file has no header for the layout detector to read.
     """
-    year = _component(columns, "year")
+    # "Opposition year code number (1=1874 to 122=1999)" also carries the word
+    # "year", but it is the opposition's index, not a calendar year: read as
+    # one it dates every row to the first century.  The real column is the one
+    # beside it, "Year of observation".
+    year = _component(columns, "year", exclude=("opposition", "code"))
     month = _component(columns, "month")
     # The day of the month is written "Day of the moment of observation" or
     # "UTC date of observation (DD.dddddd)", the latter carrying the fraction
@@ -800,12 +804,23 @@ def format_frame(
     label = _normalise(parameters.get("coordinates", ""))
     is_differential = any(
         word in label for word in ("differential", "difference", "delta(", "delta (")
-    )
+    ) or label.startswith("relative")
     observation_type = (
         ObservationType.ABSOLUTE
         if kind is CoordinateKind.RA_DEC and not is_differential
         else ObservationType.RELATIVE
     )
+    # A descriptor whose label is a code list names every kind the file holds,
+    # so it cannot say whether one kind's rows are absolute.  sm0034's label
+    # lists "0 - absolute (alpha, delta), 1 - X, Y, 2 - differential ...",
+    # which reads as differential and would leave its absolute rows
+    # unprecessed to J2000.
+    if override is not None and override.observation_type:
+        observation_type = (
+            ObservationType.ABSOLUTE
+            if override.observation_type.strip().lower().startswith("abs")
+            else ObservationType.RELATIVE
+        )
 
     columns = list(data.columns)
     # A wide dataset holds one X/Y pair per satellite in each row; it is melted
@@ -979,12 +994,9 @@ def format_frame(
     # equinox name finds nothing it recognises.  The row's own equinox is what
     # the row was reduced from, so that is what the column carries.
     if override is not None and override.row_equinox_column:
-        source = _find(data.columns, (override.row_equinox_column,))
-        if source is not None:
-            codes = data[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
-            mapped = codes.map({str(k): v for k, v in (override.row_equinoxes or {}).items()})
-            if mapped.notna().any():
-                frame["original_equinox"] = mapped.fillna(frame["original_equinox"])
+        resolved = _row_equinoxes(data, override)
+        if resolved is not None and resolved.notna().any():
+            frame["original_equinox"] = resolved.fillna(frame["original_equinox"])
     frame["original_reference_frame"] = parameters.get("reference_frame", "")
     frame["original_reduction"] = parameters.get("reduction", "")
     frame["first_unit"] = "rad"
@@ -1010,7 +1022,12 @@ def format_frame(
     if override is not None and override.time_scale:
         raw_scale = override.time_scale
     scale = aliases.time_scale(raw_scale)
-    frame["epoch_tdb"] = _to_tdb(frame["epoch_tdb"], raw_scale or scale, record)
+    frame["epoch_tdb"] = _to_tdb(
+        frame["epoch_tdb"],
+        raw_scale or scale,
+        record,
+        astronomical_day=not (override is not None and override.civil_day),
+    )
 
     equinox = parameters.get("epoch_of_equinox", "")
     if override is not None and override.epoch_of_equinox:
@@ -1019,9 +1036,7 @@ def format_frame(
     # so rotating it as though it were a position would be meaningless.
     if kind is CoordinateKind.RA_DEC and observation_type is ObservationType.ABSOLUTE:
         if override is not None and override.row_equinox_column:
-            _precess_rows_to_j2000(
-                frame, data, override.row_equinox_column, override.row_equinoxes
-            )
+            _precess_rows_to_j2000(frame, data, override)
         else:
             _precess_to_j2000(frame, equinox)
 
@@ -1058,26 +1073,54 @@ def format_frame(
     )
 
 
+def _row_equinoxes(
+    data: pd.DataFrame, override: DatasetOverride
+) -> pd.Series | None:
+    """The equinox each row was reduced to, as the override resolves it.
+
+    The file's own equinox code is not always trustworthy: sm0035 writes 0
+    (B1950) on every station-136 row, but four of the five references those
+    rows cite are reduced to the equinox of date.  A second key column, keyed
+    on the reference code, therefore wins where it has an entry, and the
+    equinox code decides the rest.
+    """
+    resolved: pd.Series | None = None
+    if override.row_equinoxes_by_column:
+        source = _find(data.columns, (override.row_equinoxes_by_column,))
+        if source is not None:
+            codes = _codes(data[source])
+            resolved = codes.map(
+                {str(k): v for k, v in override.row_equinoxes_by.items()}
+            )
+    source = _find(data.columns, (override.row_equinox_column,))
+    if source is not None:
+        codes = _codes(data[source])
+        mapped = codes.map(
+            {str(k): v for k, v in (override.row_equinoxes or {}).items()}
+        )
+        resolved = mapped if resolved is None else resolved.fillna(mapped)
+    return resolved
+
+
+def _codes(column: pd.Series) -> pd.Series:
+    """A code column as stripped strings, with a trailing ``.0`` removed."""
+    return column.astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+
+
 def _precess_rows_to_j2000(
     frame: pd.DataFrame,
     data: pd.DataFrame,
-    column: str,
-    codes: dict[str, str] | None = None,
+    override: DatasetOverride,
 ) -> None:
     """Precess each row from its own equinox, when the file records one per row.
 
     mm0023 mixes B1950 and J2000 rows in one file, so a single equinox for the
     whole frame would rotate half of them by the wrong amount.  A file may write
-    a code rather than a name, which ``codes`` translates.
+    a code rather than a name, which the override's maps translate.
     """
-    source = _find(data.columns, (column,))
-    if source is None:
+    equinoxes = _row_equinoxes(data, override)
+    if equinoxes is None:
         return
-    equinoxes = data[source].astype(str).str.strip()
-    if codes:
-        equinoxes = equinoxes.map(
-            {str(k): v for k, v in codes.items()}
-        ).fillna(equinoxes)
     for equinox, positions in equinoxes.groupby(equinoxes).groups.items():
         subset = frame.loc[positions]
         ra = subset["first_value"].to_numpy(dtype=float)
@@ -1115,19 +1158,32 @@ def _frame_center(value: str, record: DatasetRecord) -> FrameCenter:
     return center
 
 
-def _to_tdb(epochs: pd.Series, scale: str, record: DatasetRecord) -> pd.Series:
+def _to_tdb(
+    epochs: pd.Series,
+    scale: str,
+    record: DatasetRecord,
+    astronomical_day: bool = True,
+) -> pd.Series:
     """Carry epochs from the source's timescale to TDB.
 
     The epochs leaving :func:`_epoch_seconds` are on whatever scale the
     descriptor declared, so this is where UTC, UT1, TAI and the local mean times
     are actually applied.  A scale the ported resolver cannot place is left
     alone rather than guessed at.
+
+    ``astronomical_day`` decides whether a pre-1925 epoch is read as a
+    noon-to-noon astronomical date, which is twelve hours later than the same
+    digits read as a civil date.  That is a property of the *source*, not of the
+    timescale: a catalogue that re-reduced nineteenth-century observations into
+    a modern file writes civil dates, while a file transcribed from the
+    nineteenth-century publications writes astronomical ones.
     """
     try:
         converted = time_scales.to_tdb_seconds_since_j2000(
             epochs.to_numpy(dtype=float),
             scale,
             observatory_code=record.primary_observatory_code,
+            allow_pre_1925_shift=astronomical_day,
         )
     except (ValueError, KeyError):
         return epochs
@@ -1557,11 +1613,28 @@ def _format_by_row_type(
             angle_unit = override.row_angle_units.get(str(code))
             if angle_unit:
                 units["X, arcsec"] = angle_unit
+            # A differential pair may take a different unit in each column: the
+            # Strugnell-Taylor catalogue writes a type-2 right-ascension
+            # difference in seconds of time beside a declination difference in
+            # arcseconds, so the first column is fifteen times the second.
+            first_unit = override.row_first_units.get(str(code))
+            if first_unit:
+                units["X, arcsec"] = first_unit
         kind_override = replace(
             override,
             coordinate_kind=kind,
             row_type_column=None,
             units=units,
+            # The descriptor's label is a code list naming every kind the file
+            # holds, so it cannot say whether this kind's rows are absolute.
+            # sm0034's lists "0 - absolute (alpha, delta), 1 - X, Y, 2 -
+            # differential ...", which reads as differential and would leave
+            # its absolute rows unprecessed to J2000.
+            observation_type=(
+                "absolute"
+                if str(code) in override.row_type_absolute
+                else "relative"
+            ),
         )
         frame = format_frame(record, subset, kind_override)
         frame.data["coordinate_kind"] = kind

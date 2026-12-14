@@ -58,6 +58,19 @@ class DatasetOverride:
         epoch_offset_days: Days to add to the epoch column, when the file counts
             from a reference its label does not name.
         time_scale: Time scale, when the descriptor is wrong.
+        civil_day: Whether the file dates its epochs by the civil day, which
+            begins at midnight, rather than by the astronomical day, which began
+            at noon until 1925.  The default is the astronomical convention,
+            which is what a file transcribed from the nineteenth-century
+            publications carries: ``um0046`` records its Washington Mean Times
+            at a median of 11 h, which is a night observation only if the day
+            starts at noon.  A catalogue that re-reduced the old observations
+            into a modern file writes civil dates instead, and reading those as
+            astronomical displaces every pre-1925 epoch by twelve hours:
+            ``sm0034``'s day fractions peak at 5.8 h, a night observation on a
+            civil clock, and shifting them leaves the position angles 19 degrees
+            out against the ephemeris where they are 1.4 degrees out as they
+            stand.
         units: Per-column angular unit, when the label is ambiguous.
         epoch_of_equinox: Equinox to precess from, when the label is misleading.
         aberration: Whether to remove aberration from an apparent frame.  ``None``
@@ -81,6 +94,12 @@ class DatasetOverride:
             when a row's two columns take different units: the same catalogue
             writes a position angle in degrees beside a separation in
             arcseconds.
+        row_first_units: The unit of the *first* value column for each row-type
+            code, when the two columns of one row take different units and the
+            first is not the position angle.  The Strugnell-Taylor catalogue's
+            type 2 writes a right-ascension difference in seconds of time
+            beside a declination difference in arcseconds, so its first column
+            is fifteen times the second.
         position_angle_offset_column: The column whose code says which offset
             applies, with ``position_angle_offsets`` giving the angle per code.
             The ESOC catalogue changes convention partway through: its modern
@@ -104,6 +123,14 @@ class DatasetOverride:
         row_equinoxes: The equinox each code names, when the column writes a
             number rather than a name: the Strugnell-Taylor catalogue writes
             0 for B1950, 1 for the equinox of date and 2 for J2000.
+        row_equinoxes_by_column: A second per-row key column, consulted before
+            ``row_equinox_column``, for the files whose own equinox code is
+            wrong for some rows.  sm0035 writes 0 (B1950) on every station-136
+            row, but four of the five references it cites are reduced to the
+            equinox of date.
+        row_equinoxes_by: The equinox each code of ``row_equinoxes_by_column``
+            names.  A code absent from this map falls back to
+            ``row_equinoxes``.
         row_center_column: Column whose value is the frame centre of that row,
             and the value-to-centre map.  mm0023 mixes geocentric and
             topocentric rows.
@@ -117,6 +144,10 @@ class DatasetOverride:
             positions rather than offsets from the reference body.  A file
             that mixes both cannot take the descriptor's single answer, and
             the descriptor's own label is a code list that names both.
+        observation_type: Whether the rows are absolute or relative, when the
+            descriptor's own label cannot say.  sm0034's label is a code list
+            naming all four of its row types, so it reads as differential and
+            its absolute rows would never be precessed to J2000.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -130,6 +161,7 @@ class DatasetOverride:
     epoch_column: str | None = None
     epoch_offset_days: float = 0.0
     time_scale: str | None = None
+    civil_day: bool = False
     units: dict[str, str] = field(default_factory=dict)
     epoch_of_equinox: str | None = None
     aberration: bool | None = None
@@ -140,7 +172,7 @@ class DatasetOverride:
     row_unit_column: str | None = None
     row_units: dict[str, str] = field(default_factory=dict)
     row_angle_units: dict[str, str] = field(default_factory=dict)
-    row_angle_units: dict[str, str] = field(default_factory=dict)
+    row_first_units: dict[str, str] = field(default_factory=dict)
     position_angle_offset_column: str | None = None
     position_angle_offsets: dict[str, float] = field(default_factory=dict)
     presence_columns: tuple[str, str] | None = None
@@ -149,12 +181,14 @@ class DatasetOverride:
     row_body_pairs: dict[str, tuple[str, str]] = field(default_factory=dict)
     row_equinox_column: str | None = None
     row_equinoxes: dict[str, str] = field(default_factory=dict)
-    row_equinoxes: dict[str, str] = field(default_factory=dict)
+    row_equinoxes_by_column: str | None = None
+    row_equinoxes_by: dict[str, str] = field(default_factory=dict)
     row_center_column: str | None = None
     row_center_centers: dict[str, str] = field(default_factory=dict)
     row_type_column: str | None = None
     row_type_kinds: dict[str, str] = field(default_factory=dict)
     row_type_absolute: tuple[str, ...] = ()
+    observation_type: str | None = None
     unsupported: str | None = None
 
     @property

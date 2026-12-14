@@ -55,7 +55,10 @@ COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     # "0 - absolute (alpha, delta)," is the Strugnell-Taylor catalogue's label
     # for a type-coded pair whose first code is an absolute position.
     (re.compile(r"^\d+\s*-\s*absolute\b"), CoordinateKind.RA_DEC),
-    # "relatives" is sm0020's label for a differential pair.
+    # "relatives" is sm0020's label for a differential pair.  The word is a
+    # plural noun, not the adjective "differential", so the test below on
+    # "differential"/"difference"/"delta" does not see it and the pair would be
+    # read as an absolute position: 446,000 arcsec out, which is the whole sky.
     (re.compile(r"^relatives?$"), CoordinateKind.RA_DEC),
     (re.compile(r"right ascension.*declination"), CoordinateKind.RA_DEC),
     # "1 - X, Y" is the ESOC catalogue's label for a pair whose meaning the
