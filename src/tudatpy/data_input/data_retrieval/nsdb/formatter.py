@@ -71,6 +71,9 @@ _ARCMINUTES = (
     "arcmin. of declination",
     # mm0019 spells the component out as "Minutes of degree of Declination".
     "minutes of degree of declination",
+    # sm0069 splits a separation into "Minutes of arc of separation" and
+    # "Seconds of separation".
+    "minutes of arc of separation",
 )
 #: The arcsecond is written as two apostrophes or as a double quote.
 _ARCSECONDS = (
@@ -81,6 +84,7 @@ _ARCSECONDS = (
     "arcsec. of declination",
     "secondes of degree of declination",
     "seconds of degree of declination",
+    "seconds of separation",
 )
 
 
@@ -630,7 +634,15 @@ def _component(columns, marker, exclude=()) -> str | None:
     return None
 
 
-def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Series | None:
+def _sexagesimal(
+    data: pd.DataFrame,
+    columns,
+    markers,
+    *,
+    scale: float,
+    record: DatasetRecord | None = None,
+    override: DatasetOverride | None = None,
+) -> pd.Series | None:
     """Compose a sexagesimal pair or triple into a single value in radians.
 
     A source may give only two parts, with the decimals on the second: um0004
@@ -659,15 +671,36 @@ def _sexagesimal(data: pd.DataFrame, columns, markers, *, scale: float) -> pd.Se
         for text in texts:
             sign = sign.where(~(text == "-"), -1.0)
         major = major.fillna(0.0)
+    # A part may carry its own "not given" marker, as sm0069's separation does
+    # with -99 minutes and 99.99 seconds.  A marked part is absent, not a
+    # measurement, so it contributes nothing and the whole value is absent when
+    # the major part is.
+    masks = [
+        _sentinel_mask(
+            data[part],
+            _column_for(record, part) if record is not None else _Undeclared(),
+            override,
+        )
+        for part in parts
+        if part is not None
+    ]
     if parts[2] is None:
-        magnitude = major.abs() + middle.abs() / 60.0
+        magnitude = major.abs() + middle.abs().where(~masks[1], 0.0) / 60.0
     else:
         minor = pd.to_numeric(data[parts[2]], errors="coerce").fillna(0.0)
-        magnitude = major.abs() + middle.abs() / 60.0 + minor.abs() / 3600.0
-    return sign * magnitude * scale
+        magnitude = (
+            major.abs()
+            + middle.abs().where(~masks[1], 0.0) / 60.0
+            + minor.abs().where(~masks[2], 0.0) / 3600.0
+        )
+    composed = sign * magnitude * scale
+    composed[masks[0]] = NOT_GIVEN
+    return composed
 
 
-def _ra_dec(data: pd.DataFrame, columns, override=None) -> tuple[pd.Series, pd.Series] | None:
+def _ra_dec(
+    data: pd.DataFrame, columns, override=None, record: DatasetRecord | None = None
+) -> tuple[pd.Series, pd.Series] | None:
     """Right ascension and declination, from either a triple or a single column."""
     # One hour of right ascension is 15 degrees; the triple is in hours.
     hour_scale = np.pi / 12.0
@@ -682,6 +715,8 @@ def _ra_dec(data: pd.DataFrame, columns, override=None) -> tuple[pd.Series, pd.S
             columns,
             (layout["hour"], layout["minute"], layout.get("second")),
             scale=hour_scale,
+            record=record,
+            override=override,
         )
         if ra is not None and ("fixed_hour" in layout or "fixed_minute" in layout):
             # The file's own hour and minute are wrong, so they are replaced
@@ -703,11 +738,19 @@ def _ra_dec(data: pd.DataFrame, columns, override=None) -> tuple[pd.Series, pd.S
             columns,
             (layout["degrees"], layout["arcminutes"], layout.get("arcseconds")),
             scale=np.pi / 180.0,
+            record=record,
+            override=override,
         )
         if ra is not None and dec is not None:
             return ra, dec
-    ra = _sexagesimal(data, columns, (_HOURS, _MINUTES, _SECONDS), scale=hour_scale)
-    dec = _sexagesimal(data, columns, (_DEGREES, _ARCMINUTES, _ARCSECONDS), scale=np.pi / 180.0)
+    ra = _sexagesimal(
+        data, columns, (_HOURS, _MINUTES, _SECONDS), scale=hour_scale,
+        record=record, override=override,
+    )
+    dec = _sexagesimal(
+        data, columns, (_DEGREES, _ARCMINUTES, _ARCSECONDS), scale=np.pi / 180.0,
+        record=record, override=override,
+    )
     if ra is not None and dec is not None:
         return ra, dec
     return None
@@ -777,7 +820,7 @@ def format_frame(
         frame["epoch_tdb"] = frame["epoch_tdb"] + override.epoch_offset_days * 86400.0
 
     if kind is CoordinateKind.RA_DEC:
-        pair = _ra_dec(data, columns, override)
+        pair = _ra_dec(data, columns, override, record)
         if pair is not None:
             frame["first_value"], frame["second_value"] = pair
         elif override is not None and override.columns:
@@ -866,6 +909,15 @@ def format_frame(
             )
             if first is not None and minutes is not None:
                 first = _compose_position_angle(data, first, minutes, record, override)
+            # A separation may be split the same way, as sm0069's "Minutes of
+            # arc of separation" and "Seconds of separation" are.
+            if second is not None:
+                arcminutes = _component(columns, _ARCMINUTES)
+                arcseconds = _component(columns, _ARCSECONDS)
+                if arcminutes is not None and arcseconds is not None:
+                    second = _compose_separation(
+                        data, arcminutes, arcseconds, record, override
+                    )
         else:
             first = _find_xy(columns, "x")
             second = _find_xy(columns, "y")
@@ -1111,12 +1163,41 @@ def _compose_position_angle(data, degrees, minutes, record, override):
     return composed
 
 
+class _Undeclared:
+    """A column the descriptor does not declare, so it carries no sentinel."""
+
+    sentinel = None
+    is_text_marker = False
+
+
+def _compose_separation(data, arcminutes, arcseconds, record, override):
+    """Fold an arcminutes/arcseconds separation into one column, in radians.
+
+    Each part carries its own "not given" marker, so a marked part contributes
+    nothing and a marked major part makes the whole value absent.
+    """
+    minutes = pd.to_numeric(data[arcminutes], errors="coerce")
+    seconds = pd.to_numeric(data[arcseconds], errors="coerce")
+    min_sentinel = _sentinel_mask(
+        minutes, _column_for(record, arcminutes), override
+    )
+    sec_sentinel = _sentinel_mask(
+        seconds, _column_for(record, arcseconds), override
+    )
+    composed = (
+        minutes.abs().where(~min_sentinel, 0.0) * 60.0
+        + seconds.abs().where(~sec_sentinel, 0.0)
+    ) * (np.pi / 180.0 / 3600.0)
+    composed[min_sentinel & sec_sentinel] = NOT_GIVEN
+    return composed
+
+
 def _column_for(record: DatasetRecord, name: str):
     """The declared column whose description matches ``name``."""
     for column in record.format_columns:
         if column.description == name:
             return column
-    return type("_Undeclared", (), {"sentinel": None})()
+    return _Undeclared()
 
 
 def _satellite_column(
@@ -1452,6 +1533,11 @@ def _format_by_row_type(
             if unit:
                 units["X, arcsec"] = unit
                 units["Y, arcsec"] = unit
+            # A position angle is in degrees beside a separation in arcseconds,
+            # so the two columns of one row take different units.
+            angle_unit = override.row_angle_units.get(str(code))
+            if angle_unit:
+                units["X, arcsec"] = angle_unit
         kind_override = replace(
             override,
             coordinate_kind=kind,
@@ -1460,6 +1546,14 @@ def _format_by_row_type(
         )
         frame = format_frame(record, subset, kind_override)
         frame.data["coordinate_kind"] = kind
+        # A file may mix absolute positions with offsets from the reference
+        # body, and the descriptor's own label is a code list that names both,
+        # so the type is recorded per row rather than taken from the first.
+        if override.row_type_absolute:
+            absolute = str(code) in override.row_type_absolute
+            frame.data["observation_type"] = (
+                ObservationType.ABSOLUTE if absolute else ObservationType.RELATIVE
+            )
         frames.append(frame)
     if not frames:
         raise NSDBFormatError(

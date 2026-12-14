@@ -5,7 +5,7 @@ One entry per dataset whose data contradicts its own descriptor.
 
 from __future__ import annotations
 
-from ...overrides.overrides import DatasetOverride
+from ...overrides.overrides import DatasetOverride, SentinelFix
 
 #: The Strugnell-Taylor catalogue's per-row type code, and the pair of
 #: quantities each value means.  The same two columns hold an absolute
@@ -109,6 +109,9 @@ _STRUGNELL_OVERRIDES = tuple(
         "Ns*10+Nr.",
         row_type_column="observation type",
         row_type_kinds=_STRUGNELL_TYPES,
+        # Type 0 is an absolute position; the other three are offsets from the
+        # reference body.
+        row_type_absolute=("0",),
         row_body_column="subject satellite",
         row_body_pairs=_STRUGNELL_PAIRS,
         presence_columns=(
@@ -122,10 +125,12 @@ _STRUGNELL_OVERRIDES = tuple(
         row_equinoxes={"0": "b1950", "1": "date", "2": "j2000"},
         row_center_column="centre of frame",
         row_center_centers={"0": "topocentric", "1": "geocentric"},
-        # An absolute position is in degrees and every other type in
-        # arcseconds, in the same two columns.
+        # An absolute position is in degrees, a differential pair in
+        # arcseconds, and a position angle in degrees beside a separation in
+        # arcseconds, all in the same two columns.
         row_unit_column="observation type",
-        row_units={"0": "degree", "1": "arcsec", "2": "arcsec", "3": "arcsec"},
+        row_units={"0": "degree", "1": "arcsec", "2": "arcsec"},
+        row_angle_units={"3": "degree"},
         # The two value columns are named by position, not by quantity, because
         # the quantity depends on the row's type code.
         columns={
@@ -163,6 +168,23 @@ _SM0019_COLUMNS = {
 
 OVERRIDES: tuple[DatasetOverride, ...] = (
     *_STRUGNELL_OVERRIDES,
+    DatasetOverride(
+        "sm0010",
+        note="The equinox is recorded per row: the epoch column writes 0 for "
+        "J2000 and 5 for B1950.  The 1973-1975 rows are B1950 and the rest "
+        "J2000, so a single equinox for the file leaves the earlier rows "
+        "0.7 degrees out in right ascension.",
+        row_equinox_column="number of epoch of equinox",
+        row_equinoxes={"0": "j2000", "5": "b1950"},
+    ),
+    DatasetOverride(
+        "sm0033",
+        note="The descriptor says a missing right ascension or magnitude is "
+        "left blank, but the file writes -99.0 instead.  Read as a "
+        "measurement, that is a right ascension of -99 hours, which lands "
+        "75 degrees from Saturn.",
+        sentinel=SentinelFix(declared=-99.0, observed=-99.0),
+    ),
     DatasetOverride(
         "sm0058",
         note="The equinox and the frame centre are recorded per row: the "
@@ -228,6 +250,9 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
         columns=_SM0039_COLUMNS,
         row_type_column="observation type",
         row_type_kinds=_STRUGNELL_TYPES,
+        # Type 0 is an absolute position; the other three are offsets from the
+        # reference body.
+        row_type_absolute=("0",),
         row_body_column="subject satellite",
         row_body_pairs=_STRUGNELL_PAIRS,
         presence_columns=(

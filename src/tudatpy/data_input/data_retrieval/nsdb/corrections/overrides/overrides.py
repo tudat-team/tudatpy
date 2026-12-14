@@ -77,6 +77,10 @@ class DatasetOverride:
             columns are in, with ``row_units`` giving the unit per code.  The
             Strugnell-Taylor catalogue writes an absolute position in degrees
             and every other type in arcseconds, in the same two columns.
+        row_angle_units: The unit of the position angle for each row-type code,
+            when a row's two columns take different units: the same catalogue
+            writes a position angle in degrees beside a separation in
+            arcseconds.
         position_angle_offset_column: The column whose code says which offset
             applies, with ``position_angle_offsets`` giving the angle per code.
             The ESOC catalogue changes convention partway through: its modern
@@ -109,6 +113,10 @@ class DatasetOverride:
             RA/Dec in the same two value columns, with a type code saying which
             each row is.  Reading the whole file as one kind misreads the rows
             of the other two.
+        row_type_absolute: The row-type codes whose values are absolute
+            positions rather than offsets from the reference body.  A file
+            that mixes both cannot take the descriptor's single answer, and
+            the descriptor's own label is a code list that names both.
         unsupported: Why the dataset cannot be read.  Set means "do not try".
     """
 
@@ -131,6 +139,8 @@ class DatasetOverride:
     position_angle_offset: float = 0.0
     row_unit_column: str | None = None
     row_units: dict[str, str] = field(default_factory=dict)
+    row_angle_units: dict[str, str] = field(default_factory=dict)
+    row_angle_units: dict[str, str] = field(default_factory=dict)
     position_angle_offset_column: str | None = None
     position_angle_offsets: dict[str, float] = field(default_factory=dict)
     presence_columns: tuple[str, str] | None = None
@@ -144,6 +154,7 @@ class DatasetOverride:
     row_center_centers: dict[str, str] = field(default_factory=dict)
     row_type_column: str | None = None
     row_type_kinds: dict[str, str] = field(default_factory=dict)
+    row_type_absolute: tuple[str, ...] = ()
     unsupported: str | None = None
 
     @property
