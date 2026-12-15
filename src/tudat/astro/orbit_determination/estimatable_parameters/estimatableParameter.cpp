@@ -243,6 +243,12 @@ std::string getParameterTypeString( const EstimatebleParametersEnum parameterTyp
         case arc_wise_exponential_atmosphere_scale_height:
             parameterDescription = "arc-wise scale height of exponential atmosphere model ";
             break;
+        case ellipsoidal_harmonics_cosine_coefficient_block:
+            parameterDescription = "cosine ellipsoidal harmonic coefficient block ";
+            break;
+        case ellipsoidal_harmonics_sine_coefficient_block:
+            parameterDescription = "sine ellipsoidal harmonic coefficient block ";
+            break;
         default:
             std::string errorMessage =
                     "Error when getting parameter string, did not recognize parameter " + std::to_string( parameterType );
@@ -485,6 +491,10 @@ bool isDoubleParameter( const EstimatebleParametersEnum parameterType )
             isDoubleParameter = false;
             break;
         case arc_wise_exponential_atmosphere_scale_height:
+            isDoubleParameter = false;
+            break;
+        case ellipsoidal_harmonics_cosine_coefficient_block:
+        case ellipsoidal_harmonics_sine_coefficient_block:
             isDoubleParameter = false;
             break;
         default:

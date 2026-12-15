@@ -245,6 +245,36 @@ public:
         return fixedReferenceFrame_;
     }
 
+    //! Coefficient of one term, divided by the degree zero coefficient as read from file.
+    /*!
+     * This makes the value independent of the gravitational parameter, like a spherical harmonic coefficient.
+     *
+     * \param degree Degree of the term.
+     * \param fileOrderIndex Position of the term within its degree, from 1 to 2*degree+1, as in the Lame coefficient file.
+     * \return Coefficient relative to the degree zero coefficient.
+     */
+    double getScaledCoefficient( const int degree, const int fileOrderIndex );
+
+    //! Resets the coefficient of one term, given relative to the degree zero coefficient as read from file.
+    /*!
+     * \param degree Degree of the term.
+     * \param fileOrderIndex Position of the term within its degree, from 1 to 2*degree+1, as in the Lame coefficient file.
+     * \param scaledCoefficient New coefficient relative to the degree zero coefficient.
+     */
+    void setScaledCoefficient( const int degree, const int fileOrderIndex, const double scaledCoefficient );
+
+    //! Gradient of the potential due to one term, per unit of its scaled coefficient.
+    /*!
+     * The acceleration depends linearly on each coefficient, so this is the derivative of the acceleration with
+     * respect to the scaled coefficient of getScaledCoefficient.
+     *
+     * \param bodyFixedPosition Position in the body-fixed frame.
+     * \param degree Degree of the term.
+     * \param fileOrderIndex Position of the term within its degree, from 1 to 2*degree+1, as in the Lame coefficient file.
+     * \return Gradient in the body-fixed frame.
+     */
+    Eigen::Vector3d getGradientOfScaledCoefficient( const Eigen::Vector3d& bodyFixedPosition, const int degree, const int fileOrderIndex );
+
 private:
     //! Factor that brings the coefficients to the current gravitational parameter.
     /*!
@@ -255,8 +285,29 @@ private:
         return gravitationalParameter_ / gravitationalParameterOfCoefficients_;
     }
 
+    //! Stored coefficient of one term that corresponds to a scaled coefficient of one.
+    /*!
+     * \param degree Degree of the term.
+     * \param fileOrderIndex Position of the term within its degree, from 1 to 2*degree+1.
+     * \param group Returned term group.
+     * \param indexInGroup Returned position within the group.
+     */
+    double getCoefficientPerScaledUnit( const int degree,
+                                        const int fileOrderIndex,
+                                        basic_mathematics::EllipsoidalHarmonicTermGroup& group,
+                                        int& indexInGroup ) const;
+
+    //! Potential of the expansion with the given coefficients.
+    double computePotential( const Eigen::Vector3d& bodyFixedPosition,
+                             const basic_mathematics::EllipsoidalHarmonicCoefficients& coefficients );
+
+    //! Gradient of the expansion with the given coefficients.
+    Eigen::Vector3d computeGradient( const Eigen::Vector3d& bodyFixedPosition,
+                                     const basic_mathematics::EllipsoidalHarmonicCoefficients& coefficients );
+
     //! Gradient obtained by differencing the potential, used close to the long axis.
-    Eigen::Vector3d computeGradientByDifferencingPotential( const Eigen::Vector3d& bodyFixedPosition );
+    Eigen::Vector3d computeGradientByDifferencingPotential( const Eigen::Vector3d& bodyFixedPosition,
+                                                            const basic_mathematics::EllipsoidalHarmonicCoefficients& coefficients );
 
     //! Hessian obtained by differencing the gradient, used close to the long axis.
     Eigen::Matrix3d computeHessianByDifferencingGradient( const Eigen::Vector3d& bodyFixedPosition );
@@ -279,6 +330,9 @@ private:
 
     //! Gravitational parameter contained in the coefficients, as read from file.
     double gravitationalParameterOfCoefficients_;
+
+    //! Radial part of every term at the surface of the reference ellipsoid.
+    basic_mathematics::EllipsoidalHarmonicCoefficients radialFunctionsAtSurface_;
 
     basic_mathematics::EllipsoidalHarmonicMatrices lameFunctionCoefficients_;
 

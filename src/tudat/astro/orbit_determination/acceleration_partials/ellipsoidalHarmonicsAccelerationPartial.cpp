@@ -16,6 +16,7 @@
 #include "tudat/astro/orbit_determination/acceleration_partials/ellipsoidalHarmonicsAccelerationPartial.h"
 
 #include "tudat/astro/orbit_determination/acceleration_partials/centralGravityAccelerationPartial.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/ellipsoidalHarmonicCoefficientBlock.h"
 
 namespace tudat
 {
@@ -118,8 +119,33 @@ EllipsoidalHarmonicsGravityPartial::getParameterPartialFunctionDerivedAccelerati
                                      parameter->getSecondaryIdentifier( ) );
         numberOfColumns = parameter->getParameterSize( );
     }
+    else if( parameterBody == acceleratingBody_ &&
+             ( parameter->getParameterName( ).first == estimatable_parameters::ellipsoidal_harmonics_cosine_coefficient_block ||
+               parameter->getParameterName( ).first == estimatable_parameters::ellipsoidal_harmonics_sine_coefficient_block ) )
+    {
+        partialFunction = std::bind(
+                &EllipsoidalHarmonicsGravityPartial::wrtCoefficientBlock,
+                this,
+                std::dynamic_pointer_cast< estimatable_parameters::EllipsoidalHarmonicCoefficientBlock >( parameter )->getTermIndices( ),
+                std::placeholders::_1 );
+        numberOfColumns = parameter->getParameterSize( );
+    }
 
     return std::make_pair( partialFunction, numberOfColumns );
+}
+
+void EllipsoidalHarmonicsGravityPartial::wrtCoefficientBlock( const std::vector< std::pair< int, int > >& termIndices,
+                                                              Eigen::MatrixXd& partialMatrix )
+{
+    // Same scaling as in update( ), for when the acceleration uses a different gravitational parameter than the field.
+    const double scaling = gravitationalParameterFunction_( ) / gravityField_->getGravitationalParameter( );
+
+    partialMatrix.setZero( 3, termIndices.size( ) );
+    for( unsigned int i = 0; i < termIndices.size( ); i++ )
+    {
+        partialMatrix.col( i ) = scaling * currentRotationToBodyFixedFrame_.transpose( ) *
+                gravityField_->getGradientOfScaledCoefficient( bodyFixedPosition_, termIndices.at( i ).first, termIndices.at( i ).second );
+    }
 }
 
 void EllipsoidalHarmonicsGravityPartial::wrtGravitationalParameter( Eigen::MatrixXd& partialMatrix )

@@ -163,7 +163,8 @@ BOOST_AUTO_TEST_CASE( testStatePartials )
             1.0E-12 );
 }
 
-//! The partials w.r.t. the comet's gravitational parameter, rotation rate and pole position must match numerical ones.
+//! The partials w.r.t. the comet's gravitational parameter, rotation rate, pole position and field coefficients must
+//! match numerical ones.
 BOOST_AUTO_TEST_CASE( testParameterPartials )
 {
     using namespace tudat::estimatable_parameters;
@@ -177,6 +178,8 @@ BOOST_AUTO_TEST_CASE( testParameterPartials )
     parameterNames.push_back( gravitationalParameter( "Comet" ) );
     parameterNames.push_back( constantRotationRate( "Comet" ) );
     parameterNames.push_back( rotationPolePosition( "Comet" ) );
+    parameterNames.push_back( ellipsoidalHarmonicsCosineBlock( "Comet", { { 2, 0 }, { 2, 2 }, { 3, 1 } } ) );
+    parameterNames.push_back( ellipsoidalHarmonicsSineBlock( "Comet", { { 2, 1 }, { 2, 2 } } ) );
     std::shared_ptr< EstimatableParameterSet< double > > parameterSet = createParametersToEstimate( parameterNames, bodies );
     const auto accelerationAndPartial = createAccelerationAndPartial( bodies, parameterSet );
     const auto acceleration = accelerationAndPartial.first;
@@ -188,6 +191,18 @@ BOOST_AUTO_TEST_CASE( testParameterPartials )
     BOOST_REQUIRE( gravitationalParameterObject->getParameterName( ).first == gravitational_parameter );
     BOOST_REQUIRE( rotationRateObject->getParameterName( ).first == constant_rotation_rate );
     BOOST_REQUIRE( polePositionObject->getParameterName( ).first == rotation_pole_position );
+    const std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > cosineBlockObject = parameterSet->getVectorParameters( ).at( 4 );
+    const std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > sineBlockObject = parameterSet->getVectorParameters( ).at( 7 );
+
+    // The estimated coefficients are the file values divided by the degree zero file value 0.297750446271375.
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
+            cosineBlockObject->getParameterValue( ),
+            Eigen::VectorXd( Eigen::Vector3d( 0.294087913600279E-03, -0.988838784428608E-02, -0.821312404314002E-02 ) / 0.297750446271375 ),
+            1.0E-12 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
+            sineBlockObject->getParameterValue( ),
+            Eigen::VectorXd( Eigen::Vector2d( -0.122799663709728E-02, 0.609451286290743E-03 ) / 0.297750446271375 ),
+            1.0E-12 );
 
     const std::function< void( const double ) > rotationUpdate =
             std::bind( &Body::setCurrentRotationToLocalFrameFromEphemeris, bodies.at( "Comet" ), std::placeholders::_1 );
@@ -213,6 +228,17 @@ BOOST_AUTO_TEST_CASE( testParameterPartials )
                                                                                                testTime,
                                                                                                rotationUpdate ) ),
             1.0E-5 );
+
+    // The acceleration is linear in the coefficients, so a large step is exact.
+    for( const auto& coefficientBlockObject : { cosineBlockObject, sineBlockObject } )
+    {
+        TUDAT_CHECK_MATRIX_CLOSE_FRACTION( Eigen::MatrixXd( partial->wrtParameter( coefficientBlockObject ) ),
+                                           Eigen::MatrixXd( acceleration_partials::calculateAccelerationWrtParameterPartials(
+                                                   coefficientBlockObject,
+                                                   acceleration,
+                                                   Eigen::VectorXd::Constant( coefficientBlockObject->getParameterSize( ), 1.0E-2 ) ) ),
+                                           1.0E-8 );
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END( )

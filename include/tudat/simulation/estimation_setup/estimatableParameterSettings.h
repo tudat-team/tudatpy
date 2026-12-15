@@ -11,6 +11,9 @@
 #ifndef TUDAT_ESTIMATABLEPARAMETERSETTINGS_H
 #define TUDAT_ESTIMATABLEPARAMETERSETTINGS_H
 
+#include <algorithm>
+#include <set>
+
 #include "tudat/astro/basic_astro/empiricalAcceleration.h"
 #include "tudat/astro/observation_models/observableTypes.h"
 #include "tudat/astro/observation_models/linkTypeDefs.h"
@@ -218,6 +221,44 @@ public:
 
     //! Maximum order of field that is to be estimated.
     int maximumOrder_;
+};
+
+//! Class to define settings for estimating a block of cosine or sine ellipsoidal harmonic gravity field coefficients.
+class EllipsoidalHarmonicEstimatableParameterSettings : public EstimatableParameterSettings
+{
+public:
+    //! Constructor
+    /*!
+     * \param blockIndices Degree and order of each coefficient to estimate, as in the coefficient file. Degree zero
+     *      is the gravitational parameter and cannot be included.
+     * \param associatedBody Body for which the coefficients are to be estimated.
+     * \param parameterType Either ellipsoidal_harmonics_cosine_coefficient_block or
+     *      ellipsoidal_harmonics_sine_coefficient_block.
+     */
+    EllipsoidalHarmonicEstimatableParameterSettings( const std::vector< std::pair< int, int > >& blockIndices,
+                                                     const std::string& associatedBody,
+                                                     const EstimatebleParametersEnum parameterType ):
+        EstimatableParameterSettings( associatedBody, parameterType ), blockIndices_( blockIndices )
+    {
+        const int minimumOrder = ( parameterType == ellipsoidal_harmonics_sine_coefficient_block ) ? 1 : 0;
+        const bool hasInvalidIndex =
+                std::any_of( blockIndices.begin( ), blockIndices.end( ), [ minimumOrder ]( const std::pair< int, int >& index ) {
+                    return index.first < 1 || index.second < minimumOrder || index.second > index.first;
+                } );
+        if( blockIndices.empty( ) || hasInvalidIndex ||
+            std::set< std::pair< int, int > >( blockIndices.begin( ), blockIndices.end( ) ).size( ) != blockIndices.size( ) ||
+            ( parameterType != ellipsoidal_harmonics_cosine_coefficient_block &&
+              parameterType != ellipsoidal_harmonics_sine_coefficient_block ) )
+        {
+            throw std::runtime_error(
+                    "Error when making ellipsoidal harmonic parameter settings, the block must be non-empty and free of duplicates, "
+                    "every degree must be at least 1, every order must lie between 0 (1 for sine coefficients) and the degree, and "
+                    "the parameter type must be a cosine or sine ellipsoidal harmonic coefficient block." );
+        }
+    }
+
+    //! Degree and order of each coefficient to estimate.
+    std::vector< std::pair< int, int > > blockIndices_;
 };
 
 //! Class to define settings for estimation of constant observation biases (absolute or relative)
@@ -1308,6 +1349,22 @@ inline std::shared_ptr< EstimatableParameterSettings > sphericalHarmonicsCosineB
 {
     return std::make_shared< SphericalHarmonicEstimatableParameterSettings >(
             blockIndices, bodyName, spherical_harmonics_cosine_coefficient_block );
+}
+
+inline std::shared_ptr< EstimatableParameterSettings > ellipsoidalHarmonicsCosineBlock(
+        const std::string& bodyName,
+        const std::vector< std::pair< int, int > >& blockIndices )
+{
+    return std::make_shared< EllipsoidalHarmonicEstimatableParameterSettings >(
+            blockIndices, bodyName, ellipsoidal_harmonics_cosine_coefficient_block );
+}
+
+inline std::shared_ptr< EstimatableParameterSettings > ellipsoidalHarmonicsSineBlock(
+        const std::string& bodyName,
+        const std::vector< std::pair< int, int > >& blockIndices )
+{
+    return std::make_shared< EllipsoidalHarmonicEstimatableParameterSettings >(
+            blockIndices, bodyName, ellipsoidal_harmonics_sine_coefficient_block );
 }
 
 inline std::shared_ptr< EstimatableParameterSettings > sphericalHarmonicsSineBlock( const std::string bodyName,

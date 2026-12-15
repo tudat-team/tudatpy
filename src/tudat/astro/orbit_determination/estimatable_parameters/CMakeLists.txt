@@ -51,6 +51,7 @@ set(estimatable_parameters_HEADERS
   "panelMaterialProperty.h"
   "polynomialClockCorrections.h"
   "iauRotationModelParameters.h"
+  "ellipsoidalHarmonicCoefficientBlock.h"
 )
 
 

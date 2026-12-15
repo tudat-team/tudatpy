@@ -75,7 +75,7 @@ public:
 
     //! Function returning the partial w.r.t. a vector parameter.
     /*!
-     * Covers the rotation model of the body exerting the acceleration.
+     * Covers the rotation model and the ellipsoidal harmonic coefficients of the body exerting the acceleration.
      *
      * \param parameter Parameter w.r.t. which partial is to be taken.
      * \return Pair of partial function and number of columns (0 for no dependency).
@@ -92,6 +92,17 @@ public:
      * \param partialMatrix Output partial.
      */
     void wrtGravitationalParameter( Eigen::MatrixXd& partialMatrix );
+
+    //! Partial w.r.t. a block of ellipsoidal harmonic coefficients of the body exerting the acceleration.
+    /*!
+     * The acceleration is linear in each coefficient, so each column is the acceleration due to that term alone,
+     * per unit of its scaled coefficient.
+     *
+     * \param termIndices Degree and position within the degree of each coefficient, as from
+     *      EllipsoidalHarmonicCoefficientBlock::getTermIndices.
+     * \param partialMatrix Output partial, one column per coefficient.
+     */
+    void wrtCoefficientBlock( const std::vector< std::pair< int, int > >& termIndices, Eigen::MatrixXd& partialMatrix );
 
     //! Partial w.r.t. a parameter of the rotation model of the body exerting the acceleration.
     /*!

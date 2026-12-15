@@ -79,6 +79,10 @@ Functions
 
    spherical_harmonics_s_coefficients_block
 
+   ellipsoidal_harmonics_c_coefficients_block
+
+   ellipsoidal_harmonics_s_coefficients_block
+
    yarkovsky_parameter
 
    constant_rotation_rate
@@ -237,6 +241,10 @@ Functions
 .. autofunction:: tudatpy.dynamics.parameters_setup.spherical_harmonics_c_coefficients_block
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.spherical_harmonics_s_coefficients_block
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.ellipsoidal_harmonics_c_coefficients_block
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.ellipsoidal_harmonics_s_coefficients_block
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.yarkovsky_parameter
 

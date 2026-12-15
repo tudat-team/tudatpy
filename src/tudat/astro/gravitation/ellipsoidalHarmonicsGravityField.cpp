@@ -225,16 +225,16 @@ EllipsoidalHarmonicsGravityField::EllipsoidalHarmonicsGravityField( const Eigen:
     Eigen::VectorXd quadratureWeights;
     computeGaussLegendreNodesAndWeights( quadratureOrder_, quadratureNodes, quadratureWeights );
 
-    EllipsoidalHarmonicCoefficients radialFunctionsAtSurface = createEllipsoidalHarmonicCoefficients( maximumDegree_ );
+    radialFunctionsAtSurface_ = createEllipsoidalHarmonicCoefficients( maximumDegree_ );
     computeRadialFunctions( lameFunctionCoefficients_,
                             referenceEllipsoidSemiAxes_( 0 ),
                             firstFocalParameter_,
                             secondFocalParameter_,
                             quadratureNodes,
                             quadratureWeights,
-                            radialFunctionsAtSurface );
+                            radialFunctionsAtSurface_ );
 
-    coefficients_ = normaliseCoefficientsToReferenceSurface( coefficients, radialFunctionsAtSurface );
+    coefficients_ = normaliseCoefficientsToReferenceSurface( coefficients, radialFunctionsAtSurface_ );
 
     // Far from the body only the degree zero term survives, and its radial part tends to one over
     // the ellipsoidal radius. The normalised degree zero coefficient is therefore exactly the
@@ -276,18 +276,26 @@ void EllipsoidalHarmonicsGravityField::checkPositionIsOutsideReferenceEllipsoid(
 
 double EllipsoidalHarmonicsGravityField::getGravitationalPotential( const Eigen::Vector3d& bodyFixedPosition )
 {
+    return computePotential( bodyFixedPosition, coefficients_ );
+}
+
+double EllipsoidalHarmonicsGravityField::computePotential( const Eigen::Vector3d& bodyFixedPosition,
+                                                           const EllipsoidalHarmonicCoefficients& coefficients )
+{
     gravityCache_->update( bodyFixedPosition );
     checkPositionIsOutsideReferenceEllipsoid( bodyFixedPosition, gravityCache_->getEllipsoidalRadius( ) );
 
     return getCoefficientScaling( ) *
-            sumEllipsoidalHarmonicTerms( coefficients_,
+            sumEllipsoidalHarmonicTerms( coefficients,
                                          gravityCache_->getRadialFunctions( ),
                                          transformFactors_,
                                          gravityCache_->getLegendreCache( ),
                                          gravityCache_->getAngleAboutLongAxis( ) );
 }
 
-Eigen::Vector3d EllipsoidalHarmonicsGravityField::computeGradientByDifferencingPotential( const Eigen::Vector3d& bodyFixedPosition )
+Eigen::Vector3d EllipsoidalHarmonicsGravityField::computeGradientByDifferencingPotential(
+        const Eigen::Vector3d& bodyFixedPosition,
+        const EllipsoidalHarmonicCoefficients& coefficients )
 {
     // Central differences, with a step chosen to balance the truncation error against the
     // rounding error of the potential.
@@ -301,13 +309,20 @@ Eigen::Vector3d EllipsoidalHarmonicsGravityField::computeGradientByDifferencingP
         forwardPosition( i ) += step;
         backwardPosition( i ) -= step;
 
-        gradient( i ) = ( getGravitationalPotential( forwardPosition ) - getGravitationalPotential( backwardPosition ) ) / ( 2.0 * step );
+        gradient( i ) =
+                ( computePotential( forwardPosition, coefficients ) - computePotential( backwardPosition, coefficients ) ) / ( 2.0 * step );
     }
 
     return gradient;
 }
 
 Eigen::Vector3d EllipsoidalHarmonicsGravityField::getGradientOfPotential( const Eigen::Vector3d& bodyFixedPosition )
+{
+    return computeGradient( bodyFixedPosition, coefficients_ );
+}
+
+Eigen::Vector3d EllipsoidalHarmonicsGravityField::computeGradient( const Eigen::Vector3d& bodyFixedPosition,
+                                                                   const EllipsoidalHarmonicCoefficients& coefficients )
 {
     // The potential cache works everywhere outside the reference ellipsoid, so it is safe to
     // consult before deciding which route to take.
@@ -318,14 +333,14 @@ Eigen::Vector3d EllipsoidalHarmonicsGravityField::getGradientOfPotential( const 
     // gradient loses accuracy, so the potential is differenced instead.
     if( std::fabs( std::cos( gravityCache_->getEllipsoidalCoordinates( )( 1 ) ) ) < longAxisToleranceForGradient_ )
     {
-        return computeGradientByDifferencingPotential( bodyFixedPosition );
+        return computeGradientByDifferencingPotential( bodyFixedPosition, coefficients );
     }
 
     gravityCache_->updateIncludingDerivatives( bodyFixedPosition );
     checkPositionIsOutsideReferenceEllipsoid( bodyFixedPosition, gravityCache_->getEllipsoidalRadius( ) );
 
     return getCoefficientScaling( ) *
-            computeEllipsoidalHarmonicPotentialGradient( coefficients_,
+            computeEllipsoidalHarmonicPotentialGradient( coefficients,
                                                          gravityCache_->getRadialFunctions( ),
                                                          gravityCache_->getRadialFunctionDerivatives( ),
                                                          transformFactors_,
@@ -379,6 +394,51 @@ Eigen::Matrix3d EllipsoidalHarmonicsGravityField::getHessianOfPotential( const E
                                                         gravityCache_->getEllipsoidalCoordinates( ),
                                                         firstFocalParameter_,
                                                         secondFocalParameter_ );
+}
+
+double EllipsoidalHarmonicsGravityField::getCoefficientPerScaledUnit( const int degree,
+                                                                      const int fileOrderIndex,
+                                                                      EllipsoidalHarmonicTermGroup& group,
+                                                                      int& indexInGroup ) const
+{
+    getTermGroupAndIndex( degree, fileOrderIndex, group, indexInGroup );
+
+    // The file coefficient is the stored one times its radial part at the surface. The file degree zero
+    // coefficient is the gravitational parameter times the degree zero radial part at the surface.
+    return gravitationalParameterOfCoefficients_ * radialFunctionsAtSurface_.kTerms.at( 0 )( 0 ) /
+            radialFunctionsAtSurface_.getGroup( degree, group )( indexInGroup );
+}
+
+double EllipsoidalHarmonicsGravityField::getScaledCoefficient( const int degree, const int fileOrderIndex )
+{
+    EllipsoidalHarmonicTermGroup group;
+    int indexInGroup;
+    const double coefficientPerScaledUnit = getCoefficientPerScaledUnit( degree, fileOrderIndex, group, indexInGroup );
+    return coefficients_.getGroup( degree, group )( indexInGroup ) / coefficientPerScaledUnit;
+}
+
+void EllipsoidalHarmonicsGravityField::setScaledCoefficient( const int degree, const int fileOrderIndex, const double scaledCoefficient )
+{
+    EllipsoidalHarmonicTermGroup group;
+    int indexInGroup;
+    const double coefficientPerScaledUnit = getCoefficientPerScaledUnit( degree, fileOrderIndex, group, indexInGroup );
+    coefficients_.getGroup( degree, group )( indexInGroup ) = scaledCoefficient * coefficientPerScaledUnit;
+}
+
+Eigen::Vector3d EllipsoidalHarmonicsGravityField::getGradientOfScaledCoefficient( const Eigen::Vector3d& bodyFixedPosition,
+                                                                                  const int degree,
+                                                                                  const int fileOrderIndex )
+{
+    // The gradient is linear in the coefficients, so a field holding only this term, at a scaled value of
+    // one, gives the derivative.
+    EllipsoidalHarmonicTermGroup group;
+    int indexInGroup;
+    const double coefficientPerScaledUnit = getCoefficientPerScaledUnit( degree, fileOrderIndex, group, indexInGroup );
+
+    EllipsoidalHarmonicCoefficients singleTerm = createEllipsoidalHarmonicCoefficients( maximumDegree_ );
+    singleTerm.getGroup( degree, group )( indexInGroup ) = coefficientPerScaledUnit;
+
+    return computeGradient( bodyFixedPosition, singleTerm );
 }
 
 double EllipsoidalHarmonicsGravityField::getLaplacianOfPotential( const Eigen::Vector3d& bodyFixedPosition )

@@ -134,6 +134,10 @@ void expose_parameters_setup_types( py::module& m )
             .value( "normal_accommodation_coefficient_type", tep::EstimatebleParametersEnum::normal_accommodation_coefficient )
             .value( "tangential_accommodation_coefficient_type", tep::EstimatebleParametersEnum::tangential_accommodation_coefficient )
             .value( "normal_velocity_at_wall_ratio_type", tep::EstimatebleParametersEnum::normal_velocity_at_wall_ratio )
+            .value( "ellipsoidal_harmonics_cosine_coefficient_block_type",
+                    tep::EstimatebleParametersEnum::ellipsoidal_harmonics_cosine_coefficient_block )
+            .value( "ellipsoidal_harmonics_sine_coefficient_block_type",
+                    tep::EstimatebleParametersEnum::ellipsoidal_harmonics_sine_coefficient_block )
 
             .export_values( );
 
@@ -1148,6 +1152,64 @@ EstimatableParameterSettings
 
 
 
+
+     )doc" );
+
+    m.def( "ellipsoidal_harmonics_c_coefficients_block",
+           &tep::ellipsoidalHarmonicsCosineBlock,
+           py::arg( "body" ),
+           py::arg( "block_indices" ),
+           R"doc(
+
+ Function for creating parameter settings for the cosine coefficients of a body's ellipsoidal harmonics gravity field.
+
+ As :func:`~tudatpy.dynamics.parameters_setup.spherical_harmonics_c_coefficients_block`, but for an ellipsoidal
+ harmonics gravity field. Each estimated value is the coefficient divided by the degree zero coefficient of the file,
+ so it does not change with the gravitational parameter.
+
+
+ Parameters
+ ----------
+ body : str
+     Name of the body whose gravity field holds the coefficients.
+
+ block_indices : List[ tuple[int, int] ]
+     Degree and order of each coefficient, as in the coefficient file, without duplicates. Degree zero is the
+     gravitational parameter and cannot be included.
+
+ Returns
+ -------
+ :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings`
+     Settings for the selected ellipsoidal harmonic cosine coefficients.
+
+     )doc" );
+
+    m.def( "ellipsoidal_harmonics_s_coefficients_block",
+           &tep::ellipsoidalHarmonicsSineBlock,
+           py::arg( "body" ),
+           py::arg( "block_indices" ),
+           R"doc(
+
+ Function for creating parameter settings for the sine coefficients of a body's ellipsoidal harmonics gravity field.
+
+ As :func:`~tudatpy.dynamics.parameters_setup.spherical_harmonics_s_coefficients_block`, but for an ellipsoidal
+ harmonics gravity field. Each estimated value is the coefficient divided by the degree zero coefficient of the file,
+ so it does not change with the gravitational parameter.
+
+
+ Parameters
+ ----------
+ body : str
+     Name of the body whose gravity field holds the coefficients.
+
+ block_indices : List[ tuple[int, int] ]
+     Degree and order of each coefficient, as in the coefficient file, without duplicates. Degree zero is the
+     gravitational parameter and cannot be included.
+
+ Returns
+ -------
+ :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings`
+     Settings for the selected ellipsoidal harmonic sine coefficients.
 
      )doc" );
 
