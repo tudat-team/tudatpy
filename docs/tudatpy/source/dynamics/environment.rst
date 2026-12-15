@@ -33,6 +33,10 @@ Functions
 
    fit_tle_to_cartesian_state_history
 
+   dsn_default_turnaround_ratios
+
+   cassini_turnaround_ratios
+
 
 
 .. autofunction:: tudatpy.dynamics.environment.save_vehicle_mesh_to_file
@@ -40,6 +44,10 @@ Functions
 .. autofunction:: tudatpy.dynamics.environment.transform_to_inertial_orientation
 
 .. autofunction:: tudatpy.dynamics.environment.fit_tle_to_cartesian_state_history
+
+.. autofunction:: tudatpy.dynamics.environment.dsn_default_turnaround_ratios
+
+.. autofunction:: tudatpy.dynamics.environment.cassini_turnaround_ratios
 
 
 Enums
@@ -51,8 +59,13 @@ Enums
 
    FrequencyGapHandling
 
+   FrequencyBands
+
 
 .. autoclass:: tudatpy.dynamics.environment.FrequencyGapHandling
+   :members:
+
+.. autoclass:: tudatpy.dynamics.environment.FrequencyBands
    :members:
 
 
@@ -66,8 +79,6 @@ Classes
    Ephemeris
 
    TimeEphemeris
-
-   Tle
 
    TleFitResult
 
@@ -90,6 +101,8 @@ Classes
    RigidBodyProperties
       
    AtmosphereModel
+
+   NRLMSISE00Atmosphere
    
    RadiationSourceModel
 
@@ -102,6 +115,8 @@ Classes
    ConstantTransmittingFrequencyCalculator
 
    PiecewiseLinearFrequencyInterpolator
+
+   MultiBandFrequencyInterpolator
 
    PointingAnglesCalculator
    
@@ -117,6 +132,8 @@ Classes
    
    VehicleSystems
 
+   Camera
+
    EngineModel
 
    Body
@@ -129,10 +146,6 @@ Classes
 
 .. autoclass:: tudatpy.dynamics.environment.TimeEphemeris
    :members:
-
-.. autoclass:: tudatpy.dynamics.environment.Tle
-   :members:
-   :special-members: __init__
 
 .. autoclass:: tudatpy.dynamics.environment.TleFitResult
    :members:
@@ -167,6 +180,11 @@ Classes
 .. autoclass:: tudatpy.dynamics.environment.AtmosphereModel
    :members:     
 
+.. autoclass:: tudatpy.dynamics.environment.NRLMSISE00Atmosphere
+   :members:
+   :special-members: __init__
+   :show-inheritance:
+
 .. autoclass:: tudatpy.dynamics.environment.RadiationSourceModel
    :members:   
 
@@ -184,6 +202,9 @@ Classes
    :members:
 
 .. autoclass:: tudatpy.dynamics.environment.PiecewiseLinearFrequencyInterpolator
+   :members:
+
+.. autoclass:: tudatpy.dynamics.environment.MultiBandFrequencyInterpolator
    :members:
 
 .. autoclass:: tudatpy.dynamics.environment.PointingAnglesCalculator
@@ -206,6 +227,10 @@ Classes
    
 .. autoclass:: tudatpy.dynamics.environment.VehicleSystems
    :members:
+
+.. autoclass:: tudatpy.dynamics.environment.Camera
+   :members:
+   :exclude-members: optical_center, focal_lengths, calculateObservableBodyFixedPosition, calculateObservableInertialPosition
    
 .. autoclass:: tudatpy.dynamics.environment.EngineModel
    :members:

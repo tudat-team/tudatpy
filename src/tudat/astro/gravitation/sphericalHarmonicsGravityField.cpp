@@ -26,16 +26,49 @@ namespace tudat
 namespace gravitation
 {
 
-Eigen::Matrix3d SphericalHarmonicsGravityField::getInertiaTensor( )
+//! Compute the potential gradient (in spherical coordinates) of a single geodesy-normalized spherical harmonic term.
+Eigen::Vector3d computeGeodesyNormalizedPotentialGradientTerm( const Eigen::Vector3d& sphericalPosition,
+                                                               const double preMultiplier,
+                                                               const int degree,
+                                                               const int order,
+                                                               const double cosineHarmonicCoefficient,
+                                                               const double sineHarmonicCoefficient,
+                                                               const basic_mathematics::SphericalHarmonicsCache& sphericalHarmonicsCache,
+                                                               const bool checkSphericalHarmonicsConsistency,
+                                                               const bool isCloseToPole )
 {
-    if( cosineCoefficients_.size( ) > 2 && sineCoefficients_.size( ) > 2 )
+    if( isCloseToPole )
     {
-        return gravitation::getInertiaTensorFromGravityField( shared_from_this( ), scaledMeanMomentOfInertia_ );
+        return basic_mathematics::computePotentialGradientNearPole( sphericalPosition,
+                                                                    preMultiplier,
+                                                                    degree,
+                                                                    order,
+                                                                    cosineHarmonicCoefficient,
+                                                                    sineHarmonicCoefficient,
+                                                                    sphericalHarmonicsCache );
+    }
+
+    const basic_mathematics::LegendreCache& legendreCache = sphericalHarmonicsCache.getLegendreCacheConst( );
+    double legendrePolynomial = TUDAT_NAN, legendrePolynomialDerivative = TUDAT_NAN;
+    if( checkSphericalHarmonicsConsistency )
+    {
+        legendrePolynomial = legendreCache.getLegendrePolynomial( degree, order );
+        legendrePolynomialDerivative = legendreCache.getLegendrePolynomialDerivative( degree, order );
     }
     else
     {
-        return Eigen::Matrix3d::Zero( );
+        legendrePolynomial = legendreCache.getLegendrePolynomialWithoutCheck( degree, order );
+        legendrePolynomialDerivative = legendreCache.getLegendrePolynomialDerivativeWithoutCheck( degree, order );
     }
+    return basic_mathematics::computePotentialGradient( sphericalPosition,
+                                                        preMultiplier,
+                                                        degree,
+                                                        order,
+                                                        cosineHarmonicCoefficient,
+                                                        sineHarmonicCoefficient,
+                                                        legendrePolynomial,
+                                                        legendrePolynomialDerivative,
+                                                        sphericalHarmonicsCache );
 }
 
 //! Compute gravitational acceleration due to single spherical harmonics term.
@@ -145,8 +178,8 @@ Eigen::Matrix3d getInertiaTensorFromGravityField( const std::shared_ptr< Spheric
         Eigen::MatrixXd normalizedCosineCoefficients = Eigen::Matrix3d::Zero( );
         Eigen::MatrixXd normalizedSineCoefficient = Eigen::Matrix3d::Zero( );
         basic_mathematics::convertGeodesyNormalizedToUnnormalizedCoefficients(
-                sphericalHarmonicGravityField->getCosineCoefficients( ).block( 0, 0, 3, 3 ),
-                sphericalHarmonicGravityField->getSineCoefficients( ).block( 0, 0, 3, 3 ),
+                sphericalHarmonicGravityField->getCosineCoefficientsReference( ).block( 0, 0, 3, 3 ),
+                sphericalHarmonicGravityField->getSineCoefficientsReference( ).block( 0, 0, 3, 3 ),
                 normalizedCosineCoefficients,
                 normalizedSineCoefficient );
 

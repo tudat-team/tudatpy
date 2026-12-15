@@ -31,10 +31,14 @@ set(basic_astrodynamics_SOURCES
         "torqueModelTypes.cpp"
         "torqueModel.cpp"
         "neQuick2Model.cpp"
+        "ionosphereModel.cpp"
+        "frequencyBands.cpp"
+        "marsdenAcceleration.cpp"
         )
 
 # Set the header files.
 set(basic_astrodynamics_HEADERS
+        "frequencyBands.h"
         "accelerationModelTypes.h"
         "accelerationModel.h"
         "dateTime.h"
@@ -64,6 +68,7 @@ set(basic_astrodynamics_HEADERS
         "sphericalBodyShapeModel.h"
         "polyhedronBodyShapeModel.h"
         "hybridBodyShapeModel.h"
+        "triAxialEllipsoidBodyShapeModel.h"
         "massRateModel.h"
         "sphericalStateConversions.h"
         "unifiedStateModelQuaternionElementConversions.h"
@@ -71,6 +76,7 @@ set(basic_astrodynamics_HEADERS
         "unifiedStateModelExponentialMapElementConversions.h"
         "stateRepresentationConversions.h"
         "empiricalAcceleration.h"
+        "marsdenAcceleration.h"
         "torqueModel.h"
         "torqueModelTypes.h"
         "dissipativeTorqueModel.h"

@@ -169,6 +169,24 @@ public:
     template< typename StateScalarType >
     void setTemplatedState( const Eigen::Matrix< StateScalarType, 6, 1 >& state );
 
+    //! Function to set the current state of the body, as obtained from a numerical propagation at a given time
+    /*!
+     * Function to set the current state of the body, as obtained from a numerical propagation at a given time. Both the
+     * currentState_ and currentLongState_ are set, and the state is associated with the input time. Subsequent requests for
+     * the state of this body at this time from its ephemeris (for instance by a body with an ephemeris defined w.r.t. this
+     * body) then return this propagated state, instead of recomputing (and overwriting) it from the ephemeris.
+     * \param state Current state of the body that is set, in the global frame
+     * \param time Time at which the state is set
+     */
+    template< typename StateScalarType, typename TimeType >
+    void setPropagatedState( const Eigen::Matrix< StateScalarType, 6, 1 >& state, const TimeType time )
+    {
+        currentState_ = state.template cast< double >( );
+        currentLongState_ = state.template cast< long double >( );
+        timeOfCurrentState_ = static_cast< Time >( time );
+        isStateSet_ = true;
+    }
+
     //! Templated function to set the current state of the body from its ephemeris and
     //! global-to-ephemeris-frame function.
     /*!
@@ -252,11 +270,32 @@ public:
      * global-to-ephemeris-frame function.  It calls the setStateFromEphemeris state, resetting the currentState_ /
      * currentLongState_ variables, and returning the state with the requested precision
      * \param time Time at which to evaluate states.
+     * \tparam setStateInBody Boolean denoting whether the computed state is set as the current state of the body. If false, the
+     * current state of this body is not changed (that of the body w.r.t. which its ephemeris is defined may be)
      * \return State at requested time
      */
-    template< typename StateScalarType = double, typename TimeType = double >
+    template< typename StateScalarType = double, typename TimeType = double, bool setStateInBody = true >
     Eigen::Matrix< StateScalarType, 6, 1 > getStateInBaseFrameFromEphemeris( const TimeType time )
     {
+        if constexpr( !setStateInBody )
+        {
+            if( bodyEphemeris_ == nullptr )
+            {
+                throw std::runtime_error( "Error when requesting state from ephemeris of body " + bodyName_ + ", body has no ephemeris" );
+            }
+            else if( bodyIsGlobalFrameOrigin_ == 1 )
+            {
+                return Eigen::Matrix< StateScalarType, 6, 1 >::Zero( );
+            }
+            else if( bodyIsGlobalFrameOrigin_ == 0 )
+            {
+                return bodyEphemeris_->getTemplatedStateFromEphemeris< StateScalarType, TimeType >( time ) +
+                        ephemerisFrameToBaseFrame_->getBaseFrameState< TimeType, StateScalarType >( time );
+            }
+            throw std::runtime_error( "Error when requesting state from ephemeris of body " + bodyName_ +
+                                      ", global origin not yet defined." );
+        }
+
         setStateFromEphemeris< StateScalarType, TimeType >( time );
         if( sizeof( StateScalarType ) == 8 )
         {
@@ -268,10 +307,10 @@ public:
         }
     }
 
-    template< typename StateScalarType = double, typename TimeType = double >
+    template< typename StateScalarType = double, typename TimeType = double, bool setStateInBody = true >
     Eigen::Matrix< StateScalarType, 3, 1 > getPositionInBaseFrameFromEphemeris( const TimeType time )
     {
-        return getStateInBaseFrameFromEphemeris< StateScalarType, TimeType >( time ).segment( 0, 3 );
+        return getStateInBaseFrameFromEphemeris< StateScalarType, TimeType, setStateInBody >( time ).template segment< 3 >( 0 );
     }
 
     //! Templated function to get the current berycentric state of the body from its ephemeris andcglobal-to-ephemeris-frame
@@ -318,7 +357,10 @@ public:
      */
     Eigen::Vector3d getPosition( );
 
-    void getPositionByReference( Eigen::Vector3d& position );
+    void getPositionByReference( Eigen::Vector3d& position )
+    {
+        position = currentState_.segment< 3 >( 0 );
+    }
 
     //! Get current velocity.
     /*!
@@ -376,11 +418,25 @@ public:
     {
         if( rotationalEphemeris_ != nullptr )
         {
-            rotationalEphemeris_->getFullRotationalQuantitiesToTargetFrameTemplated< TimeType >( currentRotationToLocalFrame_,
-                                                                                                 currentRotationToLocalFrameDerivative_,
-                                                                                                 currentAngularVelocityVectorInGlobalFrame_,
-                                                                                                 time );
-            currentAngularVelocityVectorInLocalFrame_ = currentRotationToLocalFrame_ * currentAngularVelocityVectorInGlobalFrame_;
+            if( rotationalEphemeris_->computesFullRotationalQuantitiesJointly( ) )
+            {
+                rotationalEphemeris_->getFullRotationalQuantitiesToTargetFrameTemplated< TimeType >(
+                        currentRotationToLocalFrame_,
+                        currentRotationToLocalFrameDerivative_,
+                        currentAngularVelocityVectorInGlobalFrame_,
+                        time );
+                currentAngularVelocityVectorInLocalFrame_ = currentRotationToLocalFrame_ * currentAngularVelocityVectorInGlobalFrame_;
+                isRotationDerivativePending_ = false;
+            }
+            else
+            {
+                // The derivative of the rotation (and the angular velocity) is computed when first needed (often not at all), see
+                // computePendingRotationDerivative. This gives the same results as getFullRotationalQuantitiesToTargetFrame.
+                currentRotationToLocalFrame_ = rotationalEphemeris_->getRotationToTargetFrameTemplated< TimeType >( time );
+                pendingRotationDerivativeTime_ = static_cast< Time >( time );
+                isPendingRotationDerivativeTimeDouble_ = std::is_same_v< TimeType, double >;
+                isRotationDerivativePending_ = true;
+            }
         }
         //        else if( dependentOrientationCalculator_ != nullptr )
         //        {
@@ -432,14 +488,6 @@ public:
     Eigen::Matrix3d getCurrentRotationMatrixToGlobalFrame( );
 
     Eigen::Matrix3d getCurrentRotationMatrixToLocalFrame( );
-
-    //! Get current rotational state.
-    /*!
-     *  Get current rotational state, expressed as a quaternion from global to body-fixed frame
-     *  (in vector form) and the body's angular velocity vector in inertial frame.
-     *  \return Current rotational state in quaternions and rotational velocity.
-     */
-    Eigen::Vector7d getCurrentRotationalState( );
 
     //! Get current rotation matrix derivative from body-fixed to global frame.
     /*!
@@ -926,6 +974,18 @@ private:
 
     bool isRotationSet_;
 
+    //! Function to compute the rotation derivative and angular velocity, if this was postponed when setting the rotation
+    void computePendingRotationDerivative( );
+
+    //! Boolean denoting whether the rotation derivative and angular velocity are to be computed (when first needed)
+    bool isRotationDerivativePending_ = false;
+
+    //! Time at which the rotation derivative and angular velocity are to be computed (if isRotationDerivativePending_)
+    Time pendingRotationDerivativeTime_;
+
+    //! Boolean denoting whether the rotation derivative is to be computed with double (true) or Time (false) time input
+    bool isPendingRotationDerivativeTimeDouble_ = false;
+
     std::shared_ptr< environment::IonosphereModel > ionosphereModel_;
 
     std::shared_ptr< environment::ClimateModel > climateModel_;
@@ -1050,11 +1110,11 @@ void setGlobalFrameBodyEphemerides( const std::unordered_map< std::string, std::
                     if( globalFrameOrigin == bodyIterator.first )
                     {
                         std::shared_ptr< ephemerides::ReferenceFrameManager > frameManager = createFrameManager( bodies );
-                        frameManager->getEphemeris( globalFrameOrigin, "SSB" );
+                        frameManager->getEphemeris< StateScalarType, TimeType >( globalFrameOrigin, "SSB" );
 
                         std::function< Eigen::Matrix< StateScalarType, 6, 1 >( const TimeType ) > stateFunction =
                                 std::bind( &ephemerides::Ephemeris::getTemplatedStateFromEphemeris< StateScalarType, TimeType >,
-                                           frameManager->getEphemeris( globalFrameOrigin, "SSB" ),
+                                           frameManager->getEphemeris< StateScalarType, TimeType >( globalFrameOrigin, "SSB" ),
                                            std::placeholders::_1 );
 
                         std::shared_ptr< BaseStateInterface > baseStateInterface =
@@ -1384,6 +1444,14 @@ std::string getGlobalFrameOrigin( const SystemOfBodies& bodies );
  * \param areBodiesInPropagation Boolean defining whether the bodies are currently being propagated, or not
  */
 void setAreBodiesInPropagation( const SystemOfBodies& bodies, const bool areBodiesInPropagation );
+
+//! Function to retrieve the ephemeris origins of all bodies that have an ephemeris
+/*!
+ * Function to retrieve the ephemeris origins of all bodies that have an ephemeris
+ * \param bodies List of body objects.
+ * \return Map with the ephemeris origin (value) of each body with an ephemeris (key)
+ */
+std::map< std::string, std::string > getEphemerisOrigins( const SystemOfBodies& bodies );
 
 std::shared_ptr< system_models::TimingSystem > getTimingSystem( const std::pair< std::string, std::string > linkEndName,
                                                                 const SystemOfBodies& bodyMap );

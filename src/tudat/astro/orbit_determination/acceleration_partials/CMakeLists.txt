@@ -30,6 +30,7 @@ set(acceleration_partials_SOURCES
   "rtgAccelerationPartial.cpp"
   "einsteinInfeldHoffmannPartials.cpp"
   "yarkovskyAccelerationPartial.cpp"
+  "marsdenAccelerationPartial.cpp"
   "fullRadiationPressureAccelerationPartial.cpp"
 )
 
@@ -57,6 +58,8 @@ set(acceleration_partials_HEADERS
         "ellipsoidalHarmonicsAccelerationPartial.h"
   "einsteinInfeldHoffmannPartials.h"
   "yarkovskyAccelerationPartial.h"
+  "marsdenAccelerationPartial.h"
+  "gravitationalParameterRateAccelerationPartial.h"
   "fullRadiationPressureAccelerationPartial.h"
 )
 

@@ -218,6 +218,15 @@ public:
                 observationPartials = createDifferencedObservablePartials< ObservationScalarType, TimeType, 1 >(
                         observationModel, bodies, parametersToEstimate, isPartialForDifferencedObservable );
                 break;
+            case observation_models::position_angle:
+            case observation_models::separation_distance:
+                observationPartials =
+                        createSingleLinkObservationPartials< ObservationScalarType, 1, TimeType >( observationModel,
+                                                                                                   bodies,
+                                                                                                   parametersToEstimate,
+                                                                                                   isPartialForDifferencedObservable,
+                                                                                                   isPartialForConcatenatedObservable );
+                break;
             case observation_models::n_way_differenced_range:
             case observation_models::dsn_n_way_averaged_doppler:
                 if( isPartialForDifferencedObservable )
@@ -313,6 +322,14 @@ public:
             case observation_models::relative_angular_position:
                 observationPartials =
                         createDifferencedObservablePartials< ObservationScalarType, TimeType, 2 >( observationModel,
+                                                                                                   bodies,
+                                                                                                   parametersToEstimate,
+                                                                                                   isPartialForDifferencedObservable,
+                                                                                                   isPartialForConcatenatedObservable );
+                break;
+            case observation_models::position_angle_and_separation:
+                observationPartials =
+                        createSingleLinkObservationPartials< ObservationScalarType, 2, TimeType >( observationModel,
                                                                                                    bodies,
                                                                                                    parametersToEstimate,
                                                                                                    isPartialForDifferencedObservable,
@@ -686,23 +703,31 @@ public:
                 {
                     subtractDopplerSignature = dsnObservationModel->getSubtractDopplerSignature( );
                 }
-                const std::function< double( std::vector< FrequencyBands >, double ) > receivedFrequencyFunction =
+                const std::function< double( std::vector< basic_astrodynamics::FrequencyBands >, double ) > receivedFrequencyFunction =
                         createLinkFrequencyFunction( bodies, linkEnds, observation_models::retransmitter, observation_models::receiver );
-
+                const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter =
+                        dsnObservationModel->getTimeScaleConverter( );
                 const std::function< double( const observation_models::LinkEndType,
                                              const std::vector< Eigen::Vector6d >&,
                                              const std::vector< double >&,
                                              const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings >,
                                              const bool ) >
-                        scalingFactorFunction = std::bind( observation_models::getDsnNWayAveragedDopplerScalingFactor< ScalarType >,
-                                                           receivedFrequencyFunction,
-                                                           subtractDopplerSignature,
-                                                           std::placeholders::_1,
-                                                           std::placeholders::_2,
-                                                           std::placeholders::_3,
-                                                           std::placeholders::_4,
-                                                           std::placeholders::_5 );
-
+                        scalingFactorFunction = [ receivedFrequencyFunction, subtractDopplerSignature, timeScaleConverter ](
+                                                        const observation_models::LinkEndType linkEnd,
+                                                        const std::vector< Eigen::Vector6d >& states,
+                                                        const std::vector< double >& times,
+                                                        const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings >
+                                                                ancillarySettings,
+                                                        const bool isFirstPartial ) -> double {
+                    return observation_models::getDsnNWayAveragedDopplerScalingFactor< ScalarType >( receivedFrequencyFunction,
+                                                                                                     subtractDopplerSignature,
+                                                                                                     timeScaleConverter,
+                                                                                                     linkEnd,
+                                                                                                     states,
+                                                                                                     times,
+                                                                                                     ancillarySettings,
+                                                                                                     isFirstPartial );
+                };
                 differencedPartial = std::make_shared< DifferencedObservablePartial< 1 > >(
                         firstPartial,
                         secondPartial,

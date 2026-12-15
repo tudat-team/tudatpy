@@ -21,20 +21,6 @@
 #include <pybind11/stl.h>
 
 #include "tudat/simulation/propagation_setup/accelerationSettings.h"
-#include "tudat/simulation/propagation_setup/createAccelerationModels.h"
-#include "tudat/simulation/propagation_setup/createEnvironmentUpdater.h"
-#include "tudat/simulation/propagation_setup/createMassRateModels.h"
-#include "tudat/simulation/propagation_setup/createStateDerivativeModel.h"
-#include "tudat/simulation/propagation_setup/createTorqueModel.h"
-#include "tudat/simulation/propagation_setup/dynamicsSimulator.h"
-#include "tudat/simulation/propagation_setup/environmentUpdater.h"
-#include "tudat/simulation/propagation_setup/propagationOutput.h"
-#include "tudat/simulation/propagation_setup/propagationOutputSettings.h"
-#include "tudat/simulation/propagation_setup/propagationSettings.h"
-#include "tudat/simulation/propagation_setup/propagationTermination.h"
-#include "tudat/simulation/propagation_setup/propagationTerminationSettings.h"
-#include "tudat/simulation/propagation_setup/setNumericallyIntegratedStates.h"
-#include "tudat/simulation/propagation_setup/torqueSettings.h"
 
 #include "tudat/io/serialization/pybind_helpers.h"
 #include "tudat/io/serialization/registrations_acceleration.h"
@@ -42,13 +28,6 @@
 namespace py = pybind11;
 namespace tba = tudat::basic_astrodynamics;
 namespace tss = tudat::simulation_setup;
-namespace tp = tudat::propagators;
-namespace tinterp = tudat::interpolators;
-namespace te = tudat::ephemerides;
-namespace tni = tudat::numerical_integrators;
-namespace trf = tudat::reference_frames;
-namespace tmrf = tudat::root_finders;
-namespace tse = tudat::serialization;
 
 namespace tudat
 {
@@ -180,6 +159,12 @@ ellipsoid enclosing the body rather than outside the smallest enclosing sphere.
                     tba::AvailableAcceleration::yarkovsky_acceleration,
                     R"doc(
       )doc" )
+            .value( "gravitational_parameter_rate_acceleration_type",
+                    tba::AvailableAcceleration::gravitational_parameter_rate_acceleration,
+                    R"doc(Point-mass acceleration due to a linear variation of the gravitational parameter of the exerting body.)doc" )
+            .value( "marsden_acceleration_type",
+                    tba::AvailableAcceleration::marsden_acceleration,
+                    R"doc(Marsden non-gravitational acceleration.)doc" )
             .value( "relativistic_acceleration_from_metric_type",
                     tba::AvailableAcceleration::relativistic_acceleration_from_metric,
                     R"doc(
@@ -236,8 +221,13 @@ ellipsoid enclosing the body rather than outside the smallest enclosing sphere.
          Class for providing settings for spherical harmonics acceleration model,
          including the maximum degree and order up to which the field is to be expanded. Note that
          the minimum degree and order are currently always set to zero.
-      )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::SphericalHarmonicAccelerationSettings )
-            TUDATPY_DEF_EQ_NE( tss::SphericalHarmonicAccelerationSettings );
+      )doc" )
+            .def_property_readonly(
+                    "number_of_threads",
+                    []( const tss::SphericalHarmonicAccelerationSettings& settings ) { return settings.numberOfThreads_; },
+                    R"doc(Number of parallel threads used to evaluate this acceleration.
+)doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::SphericalHarmonicAccelerationSettings )
+                    TUDATPY_DEF_EQ_NE( tss::SphericalHarmonicAccelerationSettings );
 
     //            .def(py::init<const int, const int>(),
     //            py::arg("maximum_degree"),
@@ -255,8 +245,24 @@ The three entries are the constant effective areas :math:`(A_1,A_2,A_3)` in squa
 source/reference-body UVW frame of :cite:t:`mcmahon2015`.
 
 )doc" )
-            .def_readwrite( "coefficients", &tss::ThreeCoefficientRadiationPressureAccelerationSettings::coefficients_ )
-            .def_readwrite( "reference_body", &tss::ThreeCoefficientRadiationPressureAccelerationSettings::referenceBody_ );
+            .def_readwrite( "coefficients",
+                            &tss::ThreeCoefficientRadiationPressureAccelerationSettings::coefficients_,
+                            R"doc(
+
+         Three coefficients controlling the three-coefficient radiation pressure acceleration model.
+
+         :type: numpy.ndarray[numpy.float64[3, 1]]
+
+      )doc" )
+            .def_readwrite( "reference_body",
+                            &tss::ThreeCoefficientRadiationPressureAccelerationSettings::referenceBody_,
+                            R"doc(
+
+         Name of the reference body used by the three-coefficient radiation pressure model.
+
+         :type: str
+
+      )doc" );
 
     py::class_< tss::MutualSphericalHarmonicAccelerationSettings,
                 std::shared_ptr< tss::MutualSphericalHarmonicAccelerationSettings >,
@@ -340,6 +346,19 @@ source/reference-body UVW frame of :cite:t:`mcmahon2015`.
     )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::YarkovskyAccelerationSettings )
             TUDATPY_DEF_EQ_NE( tss::YarkovskyAccelerationSettings );
 
+    py::class_< tss::GravitationalParameterRateAccelerationSettings,
+                std::shared_ptr< tss::GravitationalParameterRateAccelerationSettings >,
+                tss::AccelerationSettings >( m,
+                                             "GravitationalParameterRateAccelerationSettings",
+                                             R"doc(
+
+       `AccelerationSettings`-derived class to define settings for the point-mass acceleration due to a linear variation of the
+       gravitational parameter of the exerting body. The variation is introduced in this acceleration only: the gravitational
+       parameter of the gravity field of the exerting body, used by all other models, remains constant.
+
+    )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::GravitationalParameterRateAccelerationSettings )
+            TUDATPY_DEF_EQ_NE( tss::GravitationalParameterRateAccelerationSettings );
+
     py::class_< tss::RelativisticAccelerationCorrectionSettings,
                 std::shared_ptr< tss::RelativisticAccelerationCorrectionSettings >,
                 tss::AccelerationSettings >( m,
@@ -352,12 +371,18 @@ source/reference-body UVW frame of :cite:t:`mcmahon2015`.
          Schwarzschild, Lense-Thirring and de Sitter terms (see 'General relativity and Space Geodesy' by L. Combrinck,
          2012).
 
-
-
-
-
       )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::RelativisticAccelerationCorrectionSettings )
             TUDATPY_DEF_EQ_NE( tss::RelativisticAccelerationCorrectionSettings );
+
+    py::class_< tss::MarsdenAccelerationSettings, std::shared_ptr< tss::MarsdenAccelerationSettings >, tss::AccelerationSettings >(
+            m,
+            "MarsdenAccelerationSettings",
+            R"doc(
+
+       `AccelerationSettings`-derived class to define settings for the Marsden acceleration.
+
+    )doc" ) TUDATPY_DEF_PICKLE_POLYMORPHIC_DERIVED( tss::AccelerationSettings, tss::MarsdenAccelerationSettings )
+            TUDATPY_DEF_EQ_NE( tss::MarsdenAccelerationSettings );
 
     py::class_< tss::CustomAccelerationSettings, std::shared_ptr< tss::CustomAccelerationSettings >, tss::AccelerationSettings >(
             m,
@@ -645,11 +670,17 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
 )doc" );
 
-    m.def( "spherical_harmonic_gravity",
-           &tss::sphericalHarmonicAcceleration,
-           py::arg( "maximum_degree" ),
-           py::arg( "maximum_order" ),
-           R"doc(
+    m.def(
+            "spherical_harmonic_gravity",
+            []( const int maximumDegree, const int maximumOrder, const bool removePointMass, const int numberOfThreads ) {
+                return tss::sphericalHarmonicAcceleration( maximumDegree, maximumOrder, removePointMass, numberOfThreads );
+            },
+            py::arg( "maximum_degree" ),
+            py::arg( "maximum_order" ),
+            py::arg( "remove_point_mass" ) = false,
+            py::kw_only( ),
+            py::arg( "number_of_threads" ) = 1,
+            R"doc(
 
  Creates settings for the spherical harmonic gravity acceleration.
 
@@ -674,6 +705,23 @@ ThreeCoefficientRadiationPressureAccelerationSettings
      Maximum degree of the spherical harmonic expansion.
  maximum_order : int
      Maximum order of the spherical harmonic expansion.
+ remove_point_mass : bool, default=False
+     Whether the central (degree zero) term is excluded, e.g. when the point mass of the body is part of another
+     acceleration model (such as the Einstein-Infeld-Hoffmann acceleration).
+ number_of_threads : int, default=1
+     Number of parallel threads used to evaluate this acceleration. More than one requires a build configured with
+     ``TUDAT_BUILD_WITH_OPENMP=ON`` (see :func:`tudatpy.is_openmp_available`).
+
+     The runtime gains of using this feature are limited by the overhead of the parallelization itself. We recommend
+     not parallelizing for maximum degree < 20 and to use at most :math:`\approx l_{\max}/12` parallel threads for
+     higher maximum degrees.
+
+ Raises
+ ------
+ ValueError
+     If ``number_of_threads`` is not positive.
+ RuntimeError
+     If multiple threads are requested without the optional OpenMP backend.
  Returns
  -------
  SphericalHarmonicAccelerationSettings
@@ -682,6 +730,15 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
 
 
+
+ Notes
+ -----
+ Parallel evaluation (if ``number_of_threads`` > 1) fills the Legendre cache by
+ order after computing its diagonal sequentially, then computes the first
+ derivatives by degree. Each degree's potential-gradient terms are summed in
+ order, and the degree sums are added sequentially before transforming the
+ result. When evaluated inside an active OpenMP parallel region, the acceleration
+ is computed on a single thread.
 
  Examples
  --------
@@ -711,6 +768,7 @@ ThreeCoefficientRadiationPressureAccelerationSettings
            py::arg( "maximum_order_body_undergoing" ),
            py::arg( "maximum_degree_central_body" ) = 0,
            py::arg( "maximum_order_central_body" ) = 0,
+           py::arg( "remove_point_mass_body_exerting" ) = false,
            R"doc(
 
  Creates settings for the mutual spherical harmonic gravity acceleration.
@@ -724,7 +782,12 @@ ThreeCoefficientRadiationPressureAccelerationSettings
 
  where :math:`U_{\hat{B}}` and :math:`U_{\hat{A}}` denote the spherical harmonic gravity fields a degree :math:`>=1` of bodies :math:`B` and :math:`A`, respectively.
  Both the body exerting the acceleration and the body undergoing it need to
- have spherical harmonic gravity field and rotation models defined.
+ have spherical harmonic gravity field and rotation models defined. The exception is a body undergoing the
+ acceleration without spherical harmonic gravity field (e.g. a spacecraft), which is treated as a point mass
+ (:math:`U_{\hat{A}}=0`), and for which ``maximum_degree_body_undergoing`` and ``maximum_order_body_undergoing``
+ must be 0. This permits a third-body mutual spherical harmonic acceleration on a spacecraft, which includes the
+ coupling between the mass of the third body and the spherical harmonic gravity field of the central body (indirect
+ oblateness, using ``maximum_degree_central_body`` and ``maximum_order_central_body``).
 
  Depending on the body undergoing the acceleration :math:`A`, the body exerting the acceleration :math:`B`, and the central body of propagation :math:`C`, choosing this option may create a direct spherical harmonic attraction (as above), a central spherical harmonic attraction (:math:`\mu_{B}\rightarrow\mu_{B}+\mu_{A}`, in the above equation and in :math:`U_{\hat{B}}`) or a third-body spherical harmonic attraction (see `dedicated user guide page  <https://docs.tudat.space/en/latest/_src_user_guide/state_propagation/propagation_setup/translational/third_body_acceleration.html>`_ for more details).
 
@@ -746,6 +809,9 @@ ThreeCoefficientRadiationPressureAccelerationSettings
      Maximum degree of the spherical harmonic expansion for the central body, if needed.
  maximum_order_central_body : int, default=0
      Maximum order of the spherical harmonic expansion for the central body, if needed.
+ remove_point_mass_body_exerting : bool, default=False
+     Whether the central (degree zero) term of the field of the body exerting the acceleration is excluded, e.g. when its
+     point mass is part of another acceleration model (such as the Einstein-Infeld-Hoffmann acceleration).
  Returns
  -------
  MutualSphericalHarmonicAccelerationSettings
@@ -1104,7 +1170,7 @@ It implements the model of 2010 Conventions (chapter 10, section 3).
 For the Schwarzschild correction, we have:
 
 .. math::
-   
+
    \mathbf{a}=\frac{\mu_{B}}{c^{2}r^{3}}\left(\left(2(\beta+\gamma)\frac{\mu_{B}}{r}-\gamma(\mathbf{v}\cdot\mathbf{v}) \right)\mathbf{r} +2(1+\gamma)(\mathbf{r}\cdot\mathbf{v})\mathbf{v}\right)
 
 For the Lense-Thirring correction, we have:
@@ -1124,7 +1190,6 @@ of the body undergoing the acceleration w.r.t. the body exerting the acceleratio
 acceleration, :math:`h`_{B}` is the angular momentum vector per unit mass of the body exerting the acceleration (in the global frame orientation), and :math:`\mu_{S}` and
 :math:`\mathbf{R}_{S}` are the gravitational parameter of the 'de Sitter central body' and the position of the body exerting the acceleration w.r.t. the 'de Sitter central body'.
 For normal applications, the 'de Sitter central body' should be set as the Sun, if the body exerting the acceleration is a natural solar system body (except the Sun itself)
-
 
 Parameters
 ----------
@@ -1167,7 +1232,6 @@ In this example, we define the relativistic correction acceleration for a Mars o
        use_de_sitter,
        de_sitter_central_body,
        lense_thirring_angular_momentum)]
-
 
      )doc" );
 
@@ -1319,6 +1383,115 @@ AccelerationSettings
 
      )doc" );
 
+    m.def( "gravitational_parameter_rate",
+           &tss::gravitationalParameterRateAcceleration,
+           py::arg( "relative_gravitational_parameter_rate" ),
+           py::arg( "reference_epoch" ) = 0.0,
+           R"doc(
+
+ Creates settings for the acceleration due to a linear variation of the gravitational parameter of the exerting body.
+
+ Creates settings for the point-mass acceleration due to the change since a reference epoch :math:`t_{0}` of the gravitational
+ parameter :math:`\mu` of the exerting body (e.g. the solar mass loss), with a constant relative rate
+ :math:`\rho=\dot{\mu}/\mu` :cite:p:`Genova2018`:
+
+ .. math::
+
+    \mathbf{a}=-\mu\rho\left(t-t_{0}\right)\frac{\mathbf{r}}{r^{3}}
+
+ where :math:`\mathbf{r}` is the position of the accelerated body w.r.t. the exerting body, and :math:`\mu` is the gravitational
+ parameter of the gravity field of the exerting body, which is its value at :math:`t_{0}`. The acceleration is to be used next to
+ a point-mass (or Einstein-Infeld-Hoffmann) acceleration. Only the direct acceleration is implemented: the central body of the
+ propagation must be the exerting body or an inertial origin.
+
+ .. note::
+
+    The time variation of :math:`\mu` is introduced in this acceleration **only**. The gravitational parameter of the gravity field
+    of the exerting body remains constant at its value at :math:`t_{0}`, and that constant value is used by all other models, such
+    as other accelerations (including the point-mass or Einstein-Infeld-Hoffmann acceleration next to this one), light-time
+    corrections and the mass of the body.
+
+ Parameters
+ ----------
+ relative_gravitational_parameter_rate : float
+     Relative rate :math:`\rho=\dot{\mu}/\mu` of the gravitational parameter of the exerting body [1/s].
+ reference_epoch : float, default = 0.0
+     Epoch :math:`t_{0}` at which the gravitational parameter is that of the gravity field of the exerting body [s].
+ Returns
+ -------
+ GravitationalParameterRateAccelerationSettings
+     Acceleration settings object.
+
+     )doc" );
+
+    m.def( "marsden",
+           &tss::marsdenAcceleration,
+           py::arg( "a1" ),
+           py::arg( "a2" ),
+           py::arg( "a3" ),
+           py::arg( "normalization_constant" ) = 0.1112620426,
+           py::arg( "scale_distance" ) = 2.808,
+           py::arg( "exponent_m" ) = 2.15,
+           py::arg( "exponent_n" ) = 5.093,
+           py::arg( "exponent_k" ) = 4.6142,
+           py::arg( "time_offset" ) = 0.0,
+           R"doc(
+Create settings for the Marsden non-gravitational acceleration.
+
+Creates settings for the non-gravitational acceleration model of :cite:t:`marsden1973`, extended with the time offset
+:math:`\tau` between perihelion and peak activity of :cite:t:`yeomans1989`. The acceleration is defined in the RSW frame
+of the body w.r.t. the central body (Sun) as
+
+.. math::
+   \mathbf{a}_{RSW}(t) = \begin{pmatrix} A_1 \\ A_2 \\ A_3 \end{pmatrix} g\left(r(t-\tau)\right), \qquad
+   g(r) = \alpha \left(\frac{r}{r_0}\right)^{-m} \left(1 + \left(\frac{r}{r_0}\right)^{n}\right)^{-k}
+
+with :math:`r` the heliocentric distance in au. The distance at :math:`t-\tau` is computed from the current
+heliocentric position :math:`\mathbf{r}(t)` and velocity :math:`\mathbf{v}(t)` using a linear motion approximation:
+
+.. math::
+   r(t-\tau) = \left\| \mathbf{r}(t) - \tau\,\mathbf{v}(t) \right\|
+
+The acceleration is rotated to the inertial frame using the RSW frame at time :math:`t`.
+
+.. note::
+   The linear motion approximation of :math:`r(t-\tau)` is only accurate for :math:`|\tau| \ll r/v`.
+   :cite:t:`yeomans1989` evaluate :math:`g` at the true heliocentric distance at :math:`t-\tau`, so for larger
+   time offsets (in particular close to perihelion) this model is not equivalent to theirs, and published time offsets
+   (e.g. the DT values of JPL) will not reproduce the published accelerations.
+
+.. note::
+   The coefficients :math:`A_1, A_2, A_3` are given in m/s^2, whereas published values (e.g. by JPL) are typically
+   given in au/d^2.
+
+Parameters
+----------
+a1 : float
+    Radial acceleration coefficient :math:`A_1` [m/s^2].
+a2 : float
+    Transverse acceleration coefficient :math:`A_2` [m/s^2].
+a3 : float
+    Normal acceleration coefficient :math:`A_3` [m/s^2].
+normalization_constant : float, default=0.1112620426
+    Normalization constant :math:`\alpha` of g(r).
+scale_distance : float, default=2.808
+    Scale distance :math:`r_0` of g(r) [au].
+exponent_m : float, default=2.15
+    Exponent :math:`m` of g(r).
+exponent_n : float, default=5.093
+    Exponent :math:`n` of g(r).
+exponent_k : float, default=4.6142
+    Exponent :math:`k` of g(r).
+time_offset : float, default=0.0
+    Time offset :math:`\tau` between perihelion and peak activity [s].
+
+Returns
+-------
+MarsdenAccelerationSettings
+    Settings object for the Marsden acceleration.
+
+    )doc" );
+
     m.def( "yarkovsky",
            &tss::yarkovskyAcceleration,
            py::arg( "yarkovsky_parameter" ),
@@ -1422,23 +1595,52 @@ AccelerationSettings
 
 Creates settings for tidal acceleration.
 
-Creates settings for tidal accelerations. The direct of tidal effects in a satellite system is applied directly as
+Creates settings for tidal accelerations. The effect of tides in a satellite system is applied directly as
 an acceleration (as opposed to a modification of spherical harmonic coefficients).
 The model is based on Lainey et al. (2007, 2012). It can compute the acceleration due to tides, and in
 particular tidal dissipation, on a planetary satellite. The acceleration computed can account for either the
 effect of tide raised on the satellite by the planet or on the planet by the satellite. The satellite is assumed
 to be tidally locked to the planet.
 
+The acceleration acts on the satellite :math:`S` (body undergoing the acceleration) and is exerted by the planet
+:math:`P` (body exerting the acceleration). The explicit expressions for both tides are given by :cite:t:`lari2018`.
+With :math:`\mathbf{r}=\mathbf{r}_{S}-\mathbf{r}_{P}` and :math:`\mathbf{v}=\mathbf{v}_{S}-\mathbf{v}_{P}` the position
+and velocity of the satellite w.r.t. the planet, and :math:`r=||\mathbf{r}||`, the acceleration due to the tide raised
+on the planet (``use_tide_raised_on_planet`` true) is:
+
+.. math::
+    \mathbf{a}=-3k_{2,P}\frac{\mu_{S}R_{P}^{5}}{r^{8}}\left(\mathbf{r}+\Delta t_{P}\left(2\frac{\mathbf{r}\cdot\mathbf{v}}{r^{2}}\mathbf{r}+\mathbf{r}\times\boldsymbol{\omega}_{P}+\mathbf{v}\right)\right)
+
+The acceleration due to the tide raised on the satellite (``use_tide_raised_on_planet`` false) is:
+
+.. math::
+    \mathbf{a}=-3k_{2,S}\frac{\mu_{P}^{2}R_{S}^{5}}{\mu_{S}r^{8}}\left(\mathbf{r}+7\Delta t_{S}\frac{\mathbf{r}\cdot\mathbf{v}}{r^{2}}\mathbf{r}\right)
+
+where the factor 7 accounts for both the radial and the librational tide of a satellite in synchronous rotation, with the
+dissipation due to the librational tide being 4/3 times that of the radial tide (:cite:t:`lari2018`). If
+``explicit_libraional_tide_on_satellite`` is true, this averaging is not used. Instead, the expression for the tide on the
+planet is used, scaled to the tide raised on the satellite:
+
+.. math::
+    \mathbf{a}=-3k_{2,S}\frac{\mu_{P}^{2}R_{S}^{5}}{\mu_{S}r^{8}}\left(\mathbf{r}+\Delta t_{S}\left(2\frac{\mathbf{r}\cdot\mathbf{v}}{r^{2}}\mathbf{r}+\mathbf{r}\times\boldsymbol{\omega}_{P}+\mathbf{v}\right)\right)
+
+Here, :math:`\mu` denotes a gravitational parameter, :math:`k_{2}`, :math:`R` and :math:`\Delta t` the Love number,
+reference radius of the spherical harmonic gravity field and tidal time lag of the deformed body, and
+:math:`\boldsymbol{\omega}_{P}` the angular velocity vector of the planet. The first term in brackets, :math:`\mathbf{r}`,
+is independent of the time lag, and is omitted if ``include_direct_radial_component`` is false.
+
 Parameters
 ----------
 k2_love_number : float
     Value of the k2 Love number.
 time_lag : float
-    Value of the tidal time lag.
+    Value of the tidal time lag (in seconds).
 include_direct_radial_component : bool, default=True
     It denotes whether the term independent of the time lag is to be computed.
 use_tide_raised_on_planet : bool, default=True
     It denotes whether the tide raised on the planet is to be modelled (if true) or the tide raised on the satellite (if false).
+explicit_libraional_tide_on_satellite : bool, default=False
+    It denotes whether the tide raised on the satellite is computed with the expression for the tide on the planet, scaled to the tide on the satellite (if true), instead of the averaged expression with the factor 7 (if false). Cannot be set to true if ``use_tide_raised_on_planet`` is true.
 Returns
 -------
 DirectTidalDissipationAccelerationSettings
@@ -1455,11 +1657,11 @@ through the spherical harmonic gravity:
     love_number = 0.1
     time_lag = 100.0
     # Add entry to acceleration settings dict
-    acceleration_settings_on_io["Jupiter"] = [propagation_setup.acceleration.direct_tidal_dissipation(
-    love_number,
-    time_lag,
-    False,
-    False)]
+    acceleration_settings_on_io["Jupiter"] = [propagation_setup.acceleration.direct_tidal_dissipation_acceleration(
+        love_number,
+        time_lag,
+        False,
+        False)]
 
 
      )doc" );
@@ -1476,23 +1678,32 @@ through the spherical harmonic gravity:
 
 Creates settings for tidal acceleration.
 
-Creates settings for tidal accelerations. The direct of tidal effects in a satellite system is applied directly as
+Creates settings for tidal accelerations. The effect of tides in a satellite system is applied directly as
 an acceleration (as opposed to a modification of spherical harmonic coefficients).
 The model is based on Lainey et al. (2007, 2012). It can compute the acceleration due to tides, and in
 particular tidal dissipation, on a planetary satellite. The acceleration computed can account for either the
 effect of tide raised on the satellite by the planet or on the planet by the satellite. The satellite is assumed
 to be tidally locked to the planet.
 
+In this overload, the tidal time lag is not provided directly, but is computed from the inverse tidal quality factor
+:math:`Q^{-1}` and the tidal period :math:`T` as :math:`\Delta t = T\arctan(Q^{-1})/(2\pi)` (:cite:t:`lari2018`).
+The equations of the acceleration model are given in the documentation of the overload of this function that
+takes ``time_lag`` as input.
+
 Parameters
 ----------
 k2_love_number : float
     Value of the k2 Love number.
-time_lag : float
-    Value of the tidal time lag.
+inverse_tidal_quality_factor : float
+    Value of the inverse of the tidal quality factor :math:`Q`.
+tidal_period : float
+    Tidal period (in seconds) used to compute the tidal time lag from the tidal quality factor.
 include_direct_radial_component : bool, default=True
     It denotes whether the term independent of the time lag is to be computed.
 use_tide_raised_on_planet : bool, default=True
     It denotes whether the tide raised on the planet is to be modelled (if true) or the tide raised on the satellite (if false).
+explicit_libraional_tide_on_satellite : bool, default=False
+    It denotes whether the tide raised on the satellite is computed with the expression for the tide on the planet, scaled to the tide on the satellite (if true), instead of the averaged expression with the factor 7 (if false). Only used if ``use_tide_raised_on_planet`` is false.
 Returns
 -------
 DirectTidalDissipationAccelerationSettings
@@ -1507,11 +1718,13 @@ through the spherical harmonic gravity:
 
     # Define parameters
     love_number = 0.1
-    time_lag = 100.0
+    inverse_tidal_quality_factor = 0.01
+    tidal_period = 1.77 * 86400.0
     # Add entry to acceleration settings dict
-    acceleration_settings_on_io["Jupiter"] = [propagation_setup.acceleration.direct_tidal_dissipation(
+    acceleration_settings_on_io["Jupiter"] = [propagation_setup.acceleration.direct_tidal_dissipation_acceleration(
         love_number,
-        time_lag,
+        inverse_tidal_quality_factor,
+        tidal_period,
         False,
         False)]
 

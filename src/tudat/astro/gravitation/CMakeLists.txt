@@ -51,9 +51,6 @@ set(gravitation_HEADERS
         "basicSolidBodyTideGravityFieldVariations.h"
         "gravityFieldVariations.h"
         "centralGravityModel.h"
-#        "centralJ2GravityModel.h"
-#        "centralJ2J3GravityModel.h"
-#        "centralJ2J3J4GravityModel.h"
         "gravityFieldModel.h"
         "jacobiEnergy.h"
         "librationPoint.h"
@@ -72,6 +69,7 @@ set(gravitation_HEADERS
         "fourthDegreeFullTwoBodyGravitationalTorque.h"
         "secondDegreeGravitationalTorque.h"
         "directTidalDissipationAcceleration.h"
+        "gravitationalParameterRateAcceleration.h"
         "sphericalHarmonicGravitationalTorque.h"
         "periodicGravityFieldVariations.h"
         "polynomialGravityFieldVariations.h"
@@ -85,4 +83,5 @@ set(gravitation_HEADERS
 
 TUDAT_ADD_LIBRARY("gravitation"
         "${gravitation_SOURCES}"
-        "${gravitation_HEADERS}")
+        "${gravitation_HEADERS}"
+        PUBLIC_SERIALIZATION)

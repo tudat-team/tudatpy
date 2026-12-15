@@ -80,6 +80,19 @@ private:
 
     //! Offset of reference julian day (from J2000) w.r.t. which ephemeris is evaluated.
     double referenceDayOffSet_;
+
+    //! Boolean denoting whether the NAIF ids of the target and observer were found (at construction)
+    /*!
+     * Boolean denoting whether the NAIF ids of the target and observer were found (at construction). If so, the state is
+     * retrieved with these ids, which avoids the (costly) name-to-id conversion in each call of the name-based Spice function.
+     */
+    bool useNaifIds_;
+
+    //! NAIF id of targetBodyName_ (only used if useNaifIds_ is true)
+    int targetBodyNaifId_;
+
+    //! NAIF id of the frame origin (only used if useNaifIds_ is true)
+    int observerBodyNaifId_;
 };
 
 }  // namespace ephemerides

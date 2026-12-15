@@ -11,6 +11,9 @@
 #ifndef TUDAT_VARIATIONALEQUATIONSSOLVER_BASE_H
 #define TUDAT_VARIATIONALEQUATIONSSOLVER_BASE_H
 
+#include <algorithm>
+#include <cmath>
+
 #include "tudat/basics/utilities.h"
 
 #include "tudat/astro/basic_astro/accelerationModel.h"
@@ -21,8 +24,7 @@
 #include "tudat/astro/propagators/stateTransitionMatrixInterface.h"
 #include "tudat/simulation/propagation_setup/dynamicsSimulatorBase.h"
 #include "tudat/astro/ephemerides/tabulatedEphemeris.h"
-#include "tudat/simulation/estimation_setup/createStateDerivativePartials.h"
-#include "tudat/simulation/estimation_setup/createEstimatableParametersFactory.h"
+#include "tudat/simulation/estimation_setup/createStateTransitionAndSensitivityMatrixInterpolator.h"
 
 namespace tudat
 {
@@ -61,7 +63,8 @@ public:
             const bool clearNumericalSolution = 1 ):
         parametersToEstimate_( parametersToEstimate ), bodies_( bodies ),
         stateTransitionMatrixSize_( parametersToEstimate_->getInitialDynamicalStateParameterSize( ) ),
-        parameterVectorSize_( parametersToEstimate_->getParameterSetSize( ) ), clearNumericalSolution_( clearNumericalSolution )
+        parameterVectorSize_( parametersToEstimate_->getParameterSetSize( ) ),
+        propagatedParameterVectorSize_( parametersToEstimate_->getParameterSetSize( ) ), clearNumericalSolution_( clearNumericalSolution )
     {}
 
     //! Destructor
@@ -137,26 +140,7 @@ protected:
      *  order determined by order of bodiesToIntegrate_.
      *  \return Initial matrix of numerical soluation to variation + state equations.
      */
-    MatrixType createInitialConditions( const VectorType initialStateEstimate )
-    {
-        if( stateTransitionMatrixSize_ != initialStateEstimate.rows( ) )
-        {
-            throw std::runtime_error( "Error when getting initial condition for variational equations, sizes are incompatible: " +
-                                      std::to_string( stateTransitionMatrixSize_ ) + ", " +
-                                      std::to_string( initialStateEstimate.rows( ) ) );
-        }
-
-        // Initialize initial conditions to zeros.
-        MatrixType varSystemInitialState = MatrixType( stateTransitionMatrixSize_, parameterVectorSize_ + 1 ).setZero( );
-
-        // Set initial state transition matrix to identity
-        varSystemInitialState.block( 0, 0, stateTransitionMatrixSize_, stateTransitionMatrixSize_ ).setIdentity( );
-
-        // Set initial body states to current estimate of initial body states.
-        varSystemInitialState.block( 0, parameterVectorSize_, stateTransitionMatrixSize_, 1 ) = initialStateEstimate;
-
-        return varSystemInitialState;
-    }
+    MatrixType createInitialConditions( const VectorType initialStateEstimate );
 
     //! Create initial matrix of numerical soluation to variational equations
     /*!
@@ -164,16 +148,7 @@ protected:
      *  transition matrix Phi is identity matrix. Initial sensitivity matrix S is all zeros.
      *  \return Initial matrix solution to variational equations.
      */
-    Eigen::MatrixXd createInitialVariationalEquationsSolution( )
-    {
-        // Initialize initial conditions to zeros.
-        Eigen::MatrixXd varSystemInitialState = Eigen::MatrixXd::Zero( stateTransitionMatrixSize_, parameterVectorSize_ );
-
-        // Set initial state transition matrix to identity
-        varSystemInitialState.block( 0, 0, stateTransitionMatrixSize_, stateTransitionMatrixSize_ ).setIdentity( );
-
-        return varSystemInitialState;
-    }
+    Eigen::MatrixXd createInitialVariationalEquationsSolution( );
 
     //! Object containing all parameters that are to be estimated and their current  settings and values.
     std::shared_ptr< estimatable_parameters::EstimatableParameterSet< StateScalarType > > parametersToEstimate_;
@@ -186,6 +161,10 @@ protected:
 
     //! Number of rows in sensitivity matrix
     int parameterVectorSize_;
+
+    //! Number of columns of state transition and sensitivity matrix that are propagated (smaller than parameterVectorSize_ if
+    //! sensitivity matrix columns that are zero are omitted, see EstimatableParameterSet::setReduceSensitivityMatrixColumns)
+    int propagatedParameterVectorSize_;
 
     //! Boolean to determine whether to clear the raw numerical solution member variables after propagation
     /*!
@@ -249,22 +228,54 @@ void setVariationalEquationsSolution(
     }
 }
 
-//! Function to create interpolators for state transition and sensitivity matrices from numerical results.
+//! Function to retrieve the time at which a propagation terminates, if this is known before the propagation starts
 /*!
- * Function to create interpolators for state transition and sensitivity matrices from numerical results.
- * \param stateTransitionMatrixInterpolator Interpolator object for state transition matrix (returned by reference).
- * \param sensitivityMatrixInterpolator Interpolator object for sensitivity matrix (returned by reference).
- * \param variationalEquationsSolution Vector of two matrix histories. First vector entry
- *  is state transition matrix history, second entry is sensitivity matrix history.
- * \param clearRawSolution Boolean denoting whether to clear entries of variationalEquationsSolution after creation
- * of interpolators.
+ *  Function to retrieve the time at which a propagation terminates, if this is known before the propagation starts, which is
+ *  the case for a time termination condition.
+ *  \param terminationSettings Settings for the termination of the propagation
+ *  \return Time at which the propagation terminates, NaN if this is not known before the propagation starts
  */
-void createStateTransitionAndSensitivityMatrixInterpolator(
-        std::shared_ptr< interpolators::OneDimensionalInterpolator< double, Eigen::MatrixXd > >& stateTransitionMatrixInterpolator,
-        std::shared_ptr< interpolators::OneDimensionalInterpolator< double, Eigen::MatrixXd > >& sensitivityMatrixInterpolator,
-        std::map< double, Eigen::MatrixXd >& stateTransitionSolution,
-        std::map< double, Eigen::MatrixXd >& sensitivitySolution,
-        const bool clearRawSolution = 1 );
+inline double getPropagationTerminationTime( const std::shared_ptr< PropagationTerminationSettings > terminationSettings )
+{
+    std::shared_ptr< PropagationTimeTerminationSettings > timeTerminationSettings =
+            std::dynamic_pointer_cast< PropagationTimeTerminationSettings >( terminationSettings );
+    return ( timeTerminationSettings != nullptr ) ? timeTerminationSettings->terminationTime_ : TUDAT_NAN;
+}
+
+//! Function to retrieve the time interval covered by a single-arc propagation, if this is known before the propagation starts
+/*!
+ *  Function to retrieve the time interval covered by a single-arc propagation, if this is known before the propagation starts
+ *  (see getPropagationTerminationTime). For a non-sequential propagation, both the forward and backward termination times
+ *  must be known.
+ *  \param propagatorSettings Settings for the single-arc propagation
+ *  \return Minimum and maximum time of the propagation, NaN if this is not known before the propagation starts
+ */
+template< typename StateScalarType, typename TimeType >
+std::pair< double, double > getPropagationTimeInterval(
+        const std::shared_ptr< SingleArcPropagatorSettings< StateScalarType, TimeType > > propagatorSettings )
+{
+    double initialTime = static_cast< double >( propagatorSettings->getInitialTime( ) );
+    std::vector< double > boundaryTimes = { initialTime };
+
+    std::shared_ptr< NonSequentialPropagationTerminationSettings > nonSequentialTerminationSettings =
+            std::dynamic_pointer_cast< NonSequentialPropagationTerminationSettings >( propagatorSettings->getTerminationSettings( ) );
+    if( nonSequentialTerminationSettings != nullptr )
+    {
+        boundaryTimes.push_back( getPropagationTerminationTime( nonSequentialTerminationSettings->forwardTerminationSettings_ ) );
+        boundaryTimes.push_back( getPropagationTerminationTime( nonSequentialTerminationSettings->backwardTerminationSettings_ ) );
+    }
+    else
+    {
+        boundaryTimes.push_back( getPropagationTerminationTime( propagatorSettings->getTerminationSettings( ) ) );
+    }
+
+    if( std::any_of( boundaryTimes.begin( ), boundaryTimes.end( ), []( const double time ) { return std::isnan( time ); } ) )
+    {
+        return std::make_pair( TUDAT_NAN, TUDAT_NAN );
+    }
+    return std::make_pair( *std::min_element( boundaryTimes.begin( ), boundaryTimes.end( ) ),
+                           *std::max_element( boundaryTimes.begin( ), boundaryTimes.end( ) ) );
+}
 
 //! Function to check the consistency between propagation settings of equations of motion, and estimated parameters.
 /*!
@@ -662,18 +673,24 @@ void getParametersToEstimatePerArc(
 
         std::shared_ptr< estimatable_parameters::EstimatableParameterSet< StateScalarType > > arcWiseEstimatableParamatersSet =
                 std::make_shared< estimatable_parameters::EstimatableParameterSet< StateScalarType > >(
-                        doubleParameters, vectorParameters, arcWiseStatesParameters );
+                        doubleParameters,
+                        vectorParameters,
+                        arcWiseStatesParameters,
+                        nullptr,
+                        parametersToEstimate->getReduceSensitivityMatrixColumns( ) );
 
         arcWiseParametersToEstimate.push_back( arcWiseEstimatableParamatersSet );
     }
 }
 
-#if TUDAT_BUILD_EXPLICIT_INSTANTIATIONS
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
 extern template class VariationalEquationsSolver< double, double >;
 #endif
 
 }  // namespace propagators
 
 }  // namespace tudat
+
+#include "tudat/simulation/estimation_setup/variationalEquationsSolverBaseImplementation.h"
 
 #endif  // TUDAT_VARIATIONALEQUATIONSSOLVER_BASE_H

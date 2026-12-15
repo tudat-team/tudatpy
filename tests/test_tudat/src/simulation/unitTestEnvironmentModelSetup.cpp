@@ -10,12 +10,15 @@
 
 #define BOOST_TEST_MAIN
 
+#include <filesystem>
+#include <fstream>
 #include <limits>
 
 #include <boost/test/included/unit_test.hpp>
 
 #include <Eigen/Core>
 
+#include "tudat/astro/aerodynamics/flightConditions.h"
 #include "tudat/astro/aerodynamics/exponentialAtmosphere.h"
 
 #if TUDAT_BUILD_WITH_NRLMSISE
@@ -649,6 +652,13 @@ BOOST_AUTO_TEST_CASE( test_polyhedronInertiaTensorSetup )
 
         bodies.getBody( "Phobos" )->getMassProperties( )->update( 0.0 );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( expectedInertiaTensor, bodies.getBody( "Phobos" )->getBodyInertiaTensor( ), 1e-15 );
+
+        const std::shared_ptr< gravitation::GravityFieldModel > runtimeGravityField = bodies.getBody( "Phobos" )->getGravityFieldModel( );
+        // Check that inertia tensor is updated when changing gravitational parameter
+        runtimeGravityField->resetGravitationalParameter( 2.0 * gravitationalParameter );
+        const Eigen::Matrix3d expectedUpdatedInertiaTensor = 2.0 * expectedInertiaTensor;
+        bodies.getBody( "Phobos" )->getMassProperties( )->update( 10.0 );
+        TUDAT_CHECK_MATRIX_CLOSE_FRACTION( expectedUpdatedInertiaTensor, bodies.getBody( "Phobos" )->getBodyInertiaTensor( ), 1e-15 );
     }
 }
 
@@ -1390,7 +1400,6 @@ BOOST_AUTO_TEST_CASE( test_synchronousRotationModelSetup )
             std::numeric_limits< double >::epsilon( ) );
 }
 
-// #if TUDAT_BUILD_WITH_SOFA_INTERFACE
 //! Test set up of GCRS<->ITRS rotation model
 BOOST_AUTO_TEST_CASE( test_earthRotationModelSetup )
 {
@@ -1555,7 +1564,7 @@ BOOST_AUTO_TEST_CASE( test_surfacePropertyDistributionSetup_SphericalHarmonics_D
     auto surfacePropertyDistributionSettings =
             sphericalHarmonicsSurfacePropertyDistributionSettings( SphericalHarmonicsSurfacePropertyDistributionModel::albedo_dlam1 );
     auto surfacePropertyDistribution = std::dynamic_pointer_cast< SphericalHarmonicsSurfacePropertyDistribution >(
-            createSurfacePropertyDistribution( surfacePropertyDistributionSettings, "" ) );
+            createSurfacePropertyDistribution( surfacePropertyDistributionSettings, "", SystemOfBodies( ) ) );
 
     BOOST_CHECK( surfacePropertyDistribution->getMaximumDegree( ) == 15 );
     BOOST_CHECK( surfacePropertyDistribution->getMaximumOrder( ) == 15 );
@@ -1577,6 +1586,64 @@ BOOST_AUTO_TEST_CASE( test_surfacePropertyDistributionSetup_SphericalHarmonics_D
     BOOST_CHECK_CLOSE( actualValue2, expectedValue2, 2e-13 );
 }
 
+// Mars albedo and thermal emission of Lemoine (1992), read from the resources and selected by solar longitude. Expected values
+// verbatim from resource files planetary_radiation_models/Mars/lemoine1992/albedo_ls050_070.txt (Table 9.10, Ls 50-70 deg),
+// emission_ls050_070.txt (Table D.15), albedo_ls168_185.txt (Table 9.8) and albedo_ls350_010.txt (Table 9.9), line 1
+BOOST_AUTO_TEST_CASE( test_surfacePropertyDistributionSetup_SphericalHarmonics_MarsLemoine1992 )
+{
+    using namespace tudat::electromagnetism;
+
+    SystemOfBodies bodies;
+    bodies.createEmptyBody( "Mars" );
+    bodies.createEmptyBody( "Sun" );
+
+    // Ls = 69 deg: window 50-70 deg
+    const double solarLongitude = unit_conversions::convertDegreesToRadians( 69.0 );
+    auto albedoDistribution = std::dynamic_pointer_cast< SphericalHarmonicsSurfacePropertyDistribution >( createSurfacePropertyDistribution(
+            sphericalHarmonicsSurfacePropertyDistributionSettings(
+                    SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992, solarLongitude ),
+            "Mars",
+            bodies ) );
+    BOOST_CHECK_EQUAL( albedoDistribution->getMaximumDegree( ), 9 );
+    BOOST_CHECK_EQUAL( albedoDistribution->getMaximumOrder( ), 0 );
+    BOOST_CHECK_EQUAL( albedoDistribution->getCosineCoefficients( )( 0, 0 ), 0.234468 );
+    BOOST_CHECK_EQUAL( albedoDistribution->getCosineCoefficients( )( 7, 0 ), 0.059922 );
+    BOOST_CHECK_EQUAL( albedoDistribution->getCosineCoefficients( )( 8, 0 ), 0.0 );
+    BOOST_CHECK( albedoDistribution->isTimeInvariant( ) );
+
+    auto emissionDistribution =
+            std::dynamic_pointer_cast< SphericalHarmonicsSurfacePropertyDistribution >( createSurfacePropertyDistribution(
+                    sphericalHarmonicsSurfacePropertyDistributionSettings(
+                            SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992, solarLongitude ),
+                    "Mars",
+                    bodies ) );
+    BOOST_CHECK_EQUAL( emissionDistribution->getMaximumDegree( ), 3 );
+    BOOST_CHECK_EQUAL( emissionDistribution->getMaximumOrder( ), 3 );
+    BOOST_CHECK_EQUAL( emissionDistribution->getCosineCoefficients( )( 0, 0 ), 0.73217611 );
+    BOOST_CHECK_EQUAL( emissionDistribution->getCosineCoefficients( )( 1, 1 ), -0.67207430 );
+    BOOST_CHECK_EQUAL( emissionDistribution->getSineCoefficients( )( 1, 1 ), -0.05916609 );
+    BOOST_CHECK( !emissionDistribution->isTimeInvariant( ) );
+
+    // Ls = 175 deg uses the 168-185 deg model, Ls = 5 deg the 350-10 deg model
+    std::vector< double > testSolarLongitudes = { 175.0, 5.0 };
+    std::vector< double > expectedZeroDegreeCoefficients = { 0.239637, 0.237010 };
+    for( unsigned int i = 0; i < testSolarLongitudes.size( ); i++ )
+    {
+        auto distribution = std::dynamic_pointer_cast< SphericalHarmonicsSurfacePropertyDistribution >(
+                createSurfacePropertyDistribution( sphericalHarmonicsSurfacePropertyDistributionSettings(
+                                                           SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992,
+                                                           unit_conversions::convertDegreesToRadians( testSolarLongitudes.at( i ) ) ),
+                                                   "Mars",
+                                                   bodies ) );
+        BOOST_CHECK_EQUAL( distribution->getCosineCoefficients( )( 0, 0 ), expectedZeroDegreeCoefficients.at( i ) );
+    }
+
+    // Without solar longitude
+    BOOST_CHECK_THROW( sphericalHarmonicsSurfacePropertyDistributionSettings(
+                               SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992 ),
+                       std::runtime_error );
+}
+
 BOOST_AUTO_TEST_CASE( test_surfacePropertyDistributionSetup_SecondDegreeZonalPeriodic_KnockeAlbedo )
 {
     using namespace tudat::electromagnetism;
@@ -1586,7 +1653,7 @@ BOOST_AUTO_TEST_CASE( test_surfacePropertyDistributionSetup_SecondDegreeZonalPer
     auto surfacePropertyDistributionSettings =
             secondDegreeZonalPeriodicSurfacePropertyDistributionSettings( KnockeTypeSurfacePropertyDistributionModel::albedo_knocke );
     auto surfacePropertyDistribution = std::dynamic_pointer_cast< SecondDegreeZonalPeriodicSurfacePropertyDistribution >(
-            createSurfacePropertyDistribution( surfacePropertyDistributionSettings, "" ) );
+            createSurfacePropertyDistribution( surfacePropertyDistributionSettings, "", SystemOfBodies( ) ) );
 
     // Identical values to testSecondDegreeZonalPeriodicSurfacePropertyDistribution_Albedo in unitTestSurfacePropertyDistribution
     surfacePropertyDistribution->updateMembers( spice_interface::convertDateStringToEphemerisTime( "2005 AUG 19 13:46:17" ) );
@@ -1607,7 +1674,7 @@ BOOST_AUTO_TEST_CASE( test_surfacePropertyDistributionSetup_SecondDegreeZonalPer
     auto surfacePropertyDistributionSettings =
             secondDegreeZonalPeriodicSurfacePropertyDistributionSettings( KnockeTypeSurfacePropertyDistributionModel::emissivity_knocke );
     auto surfacePropertyDistribution = std::dynamic_pointer_cast< SecondDegreeZonalPeriodicSurfacePropertyDistribution >(
-            createSurfacePropertyDistribution( surfacePropertyDistributionSettings, "" ) );
+            createSurfacePropertyDistribution( surfacePropertyDistributionSettings, "", SystemOfBodies( ) ) );
 
     // Identical values to testSecondDegreeZonalPeriodicSurfacePropertyDistribution_Emissivity in unitTestSurfacePropertyDistribution
     surfacePropertyDistribution->updateMembers( spice_interface::convertDateStringToEphemerisTime( "2005 AUG 19 13:46:17" ) );
@@ -2073,6 +2140,9 @@ BOOST_AUTO_TEST_CASE( test_DefaultSettingsDifferentBody )
     BodyListSettings bodySettings;
     bodySettings.addSettings( getDefaultSingleBodySettings( "Mars", "ECLIPJ2000" ), "Mars" );
     bodySettings.addSettings( getDefaultSingleAlternateNameBodySettings( "Earth", "Mars", "ECLIPJ2000" ), "Earth" );
+    // Saturn has a point-mass gravity field from Spice by default
+    bodySettings.addSettings( getDefaultSingleBodySettings( "Saturn", "ECLIPJ2000" ), "Saturn" );
+    bodySettings.addSettings( getDefaultSingleAlternateNameBodySettings( "SaturnCopy", "Saturn", "ECLIPJ2000" ), "SaturnCopy" );
 
     // Create bodies
     SystemOfBodies bodies = createSystemOfBodies( bodySettings );
@@ -2095,9 +2165,73 @@ BOOST_AUTO_TEST_CASE( test_DefaultSettingsDifferentBody )
     double earthPotential = bodies.at( "Earth" )->getGravityFieldModel( )->getGravitationalPotential( testPosition );
     double marsPotential = bodies.at( "Mars" )->getGravityFieldModel( )->getGravitationalPotential( testPosition );
     BOOST_CHECK_CLOSE_FRACTION( earthPotential, marsPotential, std::numeric_limits< double >::epsilon( ) );
+    BOOST_CHECK_EQUAL( bodies.at( "SaturnCopy" )->getGravityFieldModel( )->getGravitationalParameter( ),
+                       bodies.at( "Saturn" )->getGravityFieldModel( )->getGravitationalParameter( ) );
+
+    // The Sun has a default radiation source, also when its settings are created under another name
+    BOOST_CHECK( getDefaultSingleAlternateNameBodySettings( "SunCopy", "Sun", "ECLIPJ2000" )->radiationSourceModelSettings != nullptr );
 
     BOOST_CHECK_EQUAL( bodies.at( "Earth" )->getRotationalEphemeris( )->getTargetFrameOrientation( ), "IAU_Earth" );
     BOOST_CHECK_EQUAL( bodies.at( "Mars" )->getRotationalEphemeris( )->getTargetFrameOrientation( ), "IAU_Mars" );
+}
+
+//! Test reading of gravity field from a SHADR file (header and coefficients of example in PDS SHADR specification)
+BOOST_AUTO_TEST_CASE( test_shadrGravityFieldFileReading )
+{
+    const std::string fileName = ( std::filesystem::temp_directory_path( ) / "tudat_test_shadr_gravity_field.tab" ).string( );
+    {
+        std::ofstream file( fileName );
+        file << "3.3970000000000000E+03, 4.2828370245291269E+04, 6.1699999999999995E-05,   90,   90,    1, "
+                "0.0000000000000000E+00, 0.0000000000000000E+00\n";
+        file << "    2,    0,-8.7450461309664714E-04, 0.0000000000000000E+00, 8.6998585172904000E-11, 0.0000000000000000E+00,\n";
+        file << "    3,    1, 3.0000000000000000E-06, 2.0000000000000000E-06, 1.0000000000000000E-10, 1.0000000000000000E-10,\n";
+        file << "    2,    2, 8.4612335136206705E-05,-4.8939418702301600E-05, 1.0000000000000000E-10, 1.0000000000000000E-10,\n";
+        file << "    2,    0,    2,    0, 7.5687236278213800E-21, 0.0000000000000000E+00, 0.0000000000000000E+00, "
+                "0.0000000000000000E+00\n";
+    }
+
+    std::shared_ptr< SphericalHarmonicsGravityFieldSettings > gravityFieldSettings =
+            shadrSphericalHarmonicsGravityFieldSettings( fileName, 2, 2, "IAU_Mars" );
+
+    // Check that all degrees are read if the maximum order is lower than the maximum degree
+    std::shared_ptr< SphericalHarmonicsGravityFieldSettings > lowOrderGravityFieldSettings =
+            shadrSphericalHarmonicsGravityFieldSettings( fileName, 3, 1 );
+    std::filesystem::remove( fileName );
+    BOOST_CHECK_EQUAL( lowOrderGravityFieldSettings->getCosineCoefficients( )( 2, 0 ), -8.7450461309664714E-04 );
+    BOOST_CHECK_EQUAL( lowOrderGravityFieldSettings->getCosineCoefficients( )( 3, 1 ), 3.0E-6 );
+    BOOST_CHECK_EQUAL( lowOrderGravityFieldSettings->getSineCoefficients( )( 3, 1 ), 2.0E-6 );
+
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getGravitationalParameter( ), 4.2828370245291269E13, 1.0E-15 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getReferenceRadius( ), 3.397E6, 1.0E-15 );
+    BOOST_CHECK_EQUAL( gravityFieldSettings->getAssociatedReferenceFrame( ), "IAU_Mars" );
+
+    Eigen::MatrixXd expectedCosineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
+    Eigen::MatrixXd expectedSineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
+    expectedCosineCoefficients( 0, 0 ) = 1.0;
+    expectedCosineCoefficients( 2, 0 ) = -8.7450461309664714E-04;
+    expectedCosineCoefficients( 2, 2 ) = 8.4612335136206705E-05;
+    expectedSineCoefficients( 2, 2 ) = -4.8939418702301600E-05;
+    BOOST_CHECK( gravityFieldSettings->getCosineCoefficients( ) == expectedCosineCoefficients );
+    BOOST_CHECK( gravityFieldSettings->getSineCoefficients( ) == expectedSineCoefficients );
+
+    // Check that unnormalized coefficients (normalization state 0) are normalized
+    {
+        std::ofstream file( fileName );
+        file << "7.1492000000000000E+04, 1.2668653500000000E+08, 0.0000000000000000E+00,    2,    2,    0, "
+                "0.0000000000000000E+00, 0.0000000000000000E+00\n";
+        file << "    2,    0,-1.0000000000000000E-03, 0.0000000000000000E+00, 0.0000000000000000E+00, 0.0000000000000000E+00\n";
+        file << "    2,    2, 2.0000000000000000E-04,-1.0000000000000000E-04, 0.0000000000000000E+00, 0.0000000000000000E+00\n";
+    }
+    gravityFieldSettings = shadrSphericalHarmonicsGravityFieldSettings( fileName, 2, 2 );
+    std::filesystem::remove( fileName );
+
+    // Normalization factors sqrt( ( 2 - delta_0m ) * ( 2n + 1 ) * ( n - m )! / ( n + m )! )
+    const double normalizationFactor20 = std::sqrt( 5.0 );
+    const double normalizationFactor22 = std::sqrt( 10.0 / 24.0 );
+    BOOST_CHECK_EQUAL( gravityFieldSettings->getCosineCoefficients( )( 0, 0 ), 1.0 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getCosineCoefficients( )( 2, 0 ), -1.0E-3 / normalizationFactor20, 1.0E-14 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getCosineCoefficients( )( 2, 2 ), 2.0E-4 / normalizationFactor22, 1.0E-14 );
+    BOOST_CHECK_CLOSE_FRACTION( gravityFieldSettings->getSineCoefficients( )( 2, 2 ), -1.0E-4 / normalizationFactor22, 1.0E-14 );
 }
 
 BOOST_AUTO_TEST_SUITE_END( )

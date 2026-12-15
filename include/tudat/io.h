@@ -12,7 +12,6 @@
 #define TUDAT_IO_H
 
 #include "io/aerodynamicCoefficientReader.h"
-#include "io/applicationOutput.h"
 #include "io/basicInputOutput.h"
 #include "io/dictionaryComparer.h"
 #include "io/dictionaryEntry.h"
@@ -37,6 +36,8 @@
 #include "io/readCrdFile.h"
 #include "io/readOdfFile.h"
 #include "io/readPsfFile.h"
+#include "io/readSp3File.h"
+#include "io/readSumLmkFiles.h"
 #include "io/readSinexFile.h"
 #include "io/readTabulatedMediaCorrections.h"
 #include "io/separatedParser.h"

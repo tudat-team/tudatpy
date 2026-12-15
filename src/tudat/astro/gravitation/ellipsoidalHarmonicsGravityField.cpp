@@ -192,9 +192,8 @@ EllipsoidalHarmonicsGravityField::EllipsoidalHarmonicsGravityField( const Eigen:
                                                                     const int quadratureOrder,
                                                                     const int radialTableGridPoints,
                                                                     const double radialTableLargestRadius,
-                                                                    const std::string& fixedReferenceFrame,
-                                                                    const std::function< void( ) > updateInertiaTensor ):
-    GravityFieldModel( TUDAT_NAN, updateInertiaTensor ), referenceEllipsoidSemiAxes_( referenceEllipsoidSemiAxes ),
+                                                                    const std::string& fixedReferenceFrame ):
+    GravityFieldModel( TUDAT_NAN ), referenceEllipsoidSemiAxes_( referenceEllipsoidSemiAxes ),
     firstFocalParameter_( std::sqrt( referenceEllipsoidSemiAxes( 0 ) * referenceEllipsoidSemiAxes( 0 ) -
                                      referenceEllipsoidSemiAxes( 1 ) * referenceEllipsoidSemiAxes( 1 ) ) ),
     secondFocalParameter_( std::sqrt( referenceEllipsoidSemiAxes( 0 ) * referenceEllipsoidSemiAxes( 0 ) -

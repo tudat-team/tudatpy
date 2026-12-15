@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -245,8 +246,6 @@ private:
     double rotationRate_;
 };
 
-// #ifdef TUDAT_BUILD_WITH_SOFA_INTERFACE
-
 // Struct that holds settings for EOP short-period variation
 struct EopCorrectionSettings {
     // Constructor
@@ -417,6 +416,19 @@ public:
         shortTermInterpolatorSettings_ = shortTermInterpolatorSettings;
     }
 
+    // Function to retrieve the precession-nutation theory used for the rates in the rotation derivative (nutationTheory_ if not
+    // overridden)
+    basic_astrodynamics::IAUConventions getNutationTheoryForRotationDerivative( )
+    {
+        return nutationTheoryOverrideForRotationDerivative_.value_or( nutationTheory_ );
+    }
+
+    void setNutationTheoryOverrideForRotationDerivative(
+            const std::optional< basic_astrodynamics::IAUConventions > nutationTheoryOverrideForRotationDerivative )
+    {
+        nutationTheoryOverrideForRotationDerivative_ = nutationTheoryOverrideForRotationDerivative;
+    }
+
 private:
     // Time scale in which input to the rotation model class is provided
     basic_astrodynamics::TimeScales inputTimeScale_;
@@ -441,8 +453,10 @@ private:
     std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > tdbToTtInterpolatorSettings_;
 
     std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings_;
+
+    // Precession-nutation theory for the precession-nutation rates in the rotation derivative, if different from nutationTheory_
+    std::optional< basic_astrodynamics::IAUConventions > nutationTheoryOverrideForRotationDerivative_;
 };
-// #endif
 
 // RotationModelSettings derived class for defining settings of a synchronous rotational ephemeris (body-fixed x-axis always
 // pointing to central body; z-axis along r x v (with r and v the position and velocity w.r.t. central body)
@@ -1062,6 +1076,22 @@ inline std::shared_ptr< RotationModelSettings > constantRotationModelSettings( c
             originalFrame, targetFrame, Eigen::Quaterniond( initialOrientation ), 0.0, 0.0 );
 }
 
+//! Function to create settings for a rotation model interpolated from a rotational state history (quaternion of the rotation
+//! from the body-fixed to the base frame, and angular velocity in the body-fixed frame), e.g. as initial model of a body of which
+//! the rotation is propagated (and that is reset with the propagated history)
+inline std::shared_ptr< RotationModelSettings > tabulatedRotationModelSettings(
+        const std::map< double, Eigen::Vector7d >& rotationalStateHistory,
+        const std::string& baseFrame,
+        const std::string& targetFrame,
+        const std::shared_ptr< interpolators::InterpolatorSettings > interpolatorSettings = nullptr )
+{
+    return std::make_shared< TabulatedRotationSettings >(
+            rotationalStateHistory,
+            baseFrame,
+            targetFrame,
+            interpolatorSettings != nullptr ? interpolatorSettings : std::make_shared< interpolators::LagrangeInterpolatorSettings >( 8 ) );
+}
+
 //! @get_docstring(constantRotationModelSettings, 1)
 inline std::shared_ptr< RotationModelSettings > customRotationModelSettings(
         const std::string& originalFrame,
@@ -1087,13 +1117,15 @@ inline std::shared_ptr< RotationModelSettings > gcrsToItrsRotationModelSettings(
         const std::string baseFrameName = "GCRS",
         const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > cioInterpolatorSettings = nullptr,
         const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > tdbToTtInterpolatorSettings = nullptr,
-        const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings = nullptr )
+        const std::shared_ptr< interpolators::InterpolatorGenerationSettings< double > > shortTermInterpolatorSettings = nullptr,
+        const std::optional< basic_astrodynamics::IAUConventions > nutationTheoryOverrideForRotationDerivative = std::nullopt )
 {
     std::shared_ptr< GcrsToItrsRotationModelSettings > rotationSettings =
             std::make_shared< GcrsToItrsRotationModelSettings >( nutationTheory, baseFrameName );
     rotationSettings->setCioInterpolatorSettings( cioInterpolatorSettings );
     rotationSettings->setTdbToTtInterpolatorSettings( tdbToTtInterpolatorSettings );
     rotationSettings->setShortTermInterpolatorSettings( shortTermInterpolatorSettings );
+    rotationSettings->setNutationTheoryOverrideForRotationDerivative( nutationTheoryOverrideForRotationDerivative );
 
     return rotationSettings;
 }
@@ -1186,6 +1218,32 @@ inline std::shared_ptr< IauRotationModelSettings > iauRotationModelSettings(
                                                          referenceEpochJ2000,
                                                          anglesBaseFrame );
 }
+
+// Original function - uses default values for all parameters
+std::shared_ptr< RotationModelSettings > getHighAccuracyMarsRotationModel( const std::string& baseFrameOrientation = "J2000",
+                                                                           const std::string& targetFrameOrientation = "Mars_Fixed" );
+
+// New overload - allows customizing the basic angles
+std::shared_ptr< RotationModelSettings > getHighAccuracyMarsRotationModel( const std::string& baseFrameOrientation,
+                                                                           const std::string& targetFrameOrientation,
+                                                                           const double angleN,
+                                                                           const double angleJ,
+                                                                           const double anglePsiAtEpoch,
+                                                                           const double anglePsiRateAtEpoch );
+
+// New fully customizable overload - allows customizing all parameters
+std::shared_ptr< RotationModelSettings > getHighAccuracyMarsRotationModel(
+        const std::string& baseFrameOrientation,
+        const std::string& targetFrameOrientation,
+        const double angleN,
+        const double angleJ,
+        const double anglePsiAtEpoch,
+        const double anglePsiRateAtEpoch,
+        const std::map< double, std::pair< double, double > >& nutationCorrectionSettings,
+        const std::vector< std::map< double, std::pair< double, double > > >& meanMotionTimeDependentPhaseNutationCorrections,
+        const std::map< double, std::pair< double, double > >& rotationRateCorrections,
+        const std::map< double, std::pair< double, double > >& xPolarMotionCoefficients,
+        const std::map< double, std::pair< double, double > >& yPolarMotionCoefficients );
 
 }  // namespace simulation_setup
 

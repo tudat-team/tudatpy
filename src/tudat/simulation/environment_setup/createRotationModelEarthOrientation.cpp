@@ -29,21 +29,18 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createGcrsToItrsRotationMode
                                                               gcrsToItrsRotationSettings->getEopFileFormat( ),
                                                               gcrsToItrsRotationSettings->getNutationTheory( ) );
 
-    // Load polar motion corrections
+    // Load polar motion corrections (held at the first and last values outside the data, e.g. before 1846 for C04 files, which are
+    // extended with C01 data, and before 1973 for finals2000A files)
     std::shared_ptr< interpolators::LinearInterpolator< double, Eigen::Vector2d > > cipInItrsInterpolator =
             std::make_shared< interpolators::LinearInterpolator< double, Eigen::Vector2d > >(
-                    eopReader->getCipInItrsMapInSecondsSinceJ2000( ),
-                    interpolators::huntingAlgorithm,
-                    interpolators::use_default_value,
-                    std::make_pair( Eigen::Vector2d::Zero( ), Eigen::Vector2d::Zero( ) ) );
+                    eopReader->getCipInItrsMapInSecondsSinceJ2000( ), interpolators::huntingAlgorithm, interpolators::use_boundary_value );
 
-    // Load nutation corrections
+    // Load nutation corrections (held at the first and last values outside the data)
     std::shared_ptr< interpolators::LinearInterpolator< double, Eigen::Vector2d > > cipInGcrsCorrectionInterpolator =
             std::make_shared< interpolators::LinearInterpolator< double, Eigen::Vector2d > >(
                     eopReader->getCipInGcrsCorrectionMapInSecondsSinceJ2000( ),
                     interpolators::huntingAlgorithm,
-                    interpolators::use_default_value,
-                    std::make_pair( Eigen::Vector2d::Zero( ), Eigen::Vector2d::Zero( ) ) );
+                    interpolators::use_boundary_value );
 
     // Create polar motion correction (sub-diural frequencies) object
     std::shared_ptr< earth_orientation::ShortPeriodEarthOrientationCorrectionCalculator< Eigen::Vector2d > >
@@ -83,8 +80,7 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createGcrsToItrsRotationMode
                     0.5,
                     1.0,
                     interpolators::huntingAlgorithm,
-                    interpolators::use_default_value,
-                    0.0 );
+                    interpolators::use_boundary_value );
 
     // Create default time scale converter
     std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > terrestrialTimeScaleConverter =
@@ -97,8 +93,24 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createGcrsToItrsRotationMode
     std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > earthOrientationCalculator =
             std::make_shared< earth_orientation::EarthOrientationAnglesCalculator >(
                     polarMotionCalculator, precessionNutationCalculator, terrestrialTimeScaleConverter );
-    return std::make_shared< ephemerides::GcrsToItrsRotationModel >(
-            earthOrientationCalculator, gcrsToItrsRotationSettings->getInputTimeScale( ), gcrsToItrsRotationSettings->getOriginalFrame( ) );
+
+    // If the precession-nutation rates in the rotation derivative use a different theory, create a separate angles calculator for
+    // these (with the same polar motion and time scale conversions)
+    std::shared_ptr< earth_orientation::EarthOrientationAnglesCalculator > derivativeEarthOrientationCalculator = nullptr;
+    if( gcrsToItrsRotationSettings->getNutationTheoryForRotationDerivative( ) != gcrsToItrsRotationSettings->getNutationTheory( ) )
+    {
+        derivativeEarthOrientationCalculator = std::make_shared< earth_orientation::EarthOrientationAnglesCalculator >(
+                polarMotionCalculator,
+                std::make_shared< earth_orientation::PrecessionNutationCalculator >(
+                        gcrsToItrsRotationSettings->getNutationTheoryForRotationDerivative( ),
+                        cipInGcrsCorrectionInterpolator,
+                        gcrsToItrsRotationSettings->getCioInterpolatorSettings( ) ),
+                terrestrialTimeScaleConverter );
+    }
+    return std::make_shared< ephemerides::GcrsToItrsRotationModel >( earthOrientationCalculator,
+                                                                     gcrsToItrsRotationSettings->getInputTimeScale( ),
+                                                                     gcrsToItrsRotationSettings->getOriginalFrame( ),
+                                                                     derivativeEarthOrientationCalculator );
 }
 
 }  // namespace simulation_setup

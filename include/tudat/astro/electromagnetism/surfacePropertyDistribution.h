@@ -10,10 +10,14 @@
  *    References
  *      Knocke, Philip et al. "Earth radiation pressure effects on satellites."
  *          Astrodynamics Conference. American Institute of Aeronautics and Astronautics, 1988.
+ *      Lemoine, F. G. "Mars: The dynamics of orbiting satellites and gravity model development."
+ *          PhD dissertation, University of Colorado, 1992.
  */
 
 #ifndef TUDAT_SURFACEPROPERTYDISTRIBUTION_H
 #define TUDAT_SURFACEPROPERTYDISTRIBUTION_H
+
+#include <functional>
 
 #include <Eigen/Core>
 
@@ -50,7 +54,7 @@ public:
     virtual bool isTimeInvariant( ) = 0;
 
 protected:
-    virtual void updateMembers_( const double currentTime ) {};
+    virtual void updateTimeDependentMembers( const double currentTime ) {};
 
     double currentTime_{ TUDAT_NAN };
 };
@@ -90,12 +94,18 @@ public:
      *
      * @param cosineCoefficients Cosine spherical harmonic coefficients (not normalized)
      * @param sineCoefficients Sine spherical harmonic coefficients (not normalized)
+     * @param referenceBodyDirectionFunction Function returning the direction from the center of the body with the surface to a
+     * reference body (typically the Sun), in the body-fixed frame. If provided, the longitude argument of the expansion is the
+     * local time w.r.t. the reference body: the angle from the local midnight meridian, longitude - longitude of reference
+     * body + pi (Lemoine, 1992, Eq. D.1). If empty, the longitude argument is the body-fixed longitude.
      */
-    explicit SphericalHarmonicsSurfacePropertyDistribution( const Eigen::MatrixXd& cosineCoefficients,
-                                                            const Eigen::MatrixXd& sineCoefficients ):
+    explicit SphericalHarmonicsSurfacePropertyDistribution(
+            const Eigen::MatrixXd& cosineCoefficients,
+            const Eigen::MatrixXd& sineCoefficients,
+            const std::function< Eigen::Vector3d( ) >& referenceBodyDirectionFunction = nullptr ):
         cosineCoefficients_( cosineCoefficients ), sineCoefficients_( sineCoefficients ), maximumDegree_( cosineCoefficients.rows( ) - 1 ),
         maximumOrder_( cosineCoefficients.cols( ) - 1 ), sphericalHarmonicsCache_( maximumDegree_, maximumOrder_, false ),
-        legendreCache_( sphericalHarmonicsCache_.getLegendreCache( ) )
+        legendreCache_( sphericalHarmonicsCache_.getLegendreCache( ) ), referenceBodyDirectionFunction_( referenceBodyDirectionFunction )
     {
         if( ( cosineCoefficients.rows( ) != sineCoefficients.rows( ) ) || ( cosineCoefficients.cols( ) != sineCoefficients.cols( ) ) )
         {
@@ -110,7 +120,7 @@ public:
 
     bool isTimeInvariant( ) override
     {
-        return true;
+        return referenceBodyDirectionFunction_ == nullptr;
     }
 
     const Eigen::MatrixXd& getCosineCoefficients( ) const
@@ -133,6 +143,16 @@ public:
         return maximumOrder_;
     }
 
+protected:
+    void updateTimeDependentMembers( const double currentTime ) override
+    {
+        if( referenceBodyDirectionFunction_ != nullptr )
+        {
+            const Eigen::Vector3d referenceBodyDirection = referenceBodyDirectionFunction_( );
+            currentReferenceBodyLongitude_ = std::atan2( referenceBodyDirection.y( ), referenceBodyDirection.x( ) );
+        }
+    }
+
 private:
     // Cosine spherical harmonic coefficients (not normalized)
     Eigen::MatrixXd cosineCoefficients_;
@@ -147,6 +167,12 @@ private:
     basic_mathematics::SphericalHarmonicsCache sphericalHarmonicsCache_;
 
     const basic_mathematics::LegendreCache& legendreCache_;
+
+    // Direction to the reference body in the body-fixed frame (empty: body-fixed longitude is used)
+    std::function< Eigen::Vector3d( ) > referenceBodyDirectionFunction_;
+
+    // Body-fixed longitude of the reference body at the current time
+    double currentReferenceBodyLongitude_{ TUDAT_NAN };
 };
 
 /*!
@@ -194,7 +220,7 @@ public:
     };
 
 private:
-    void updateMembers_( double currentTime ) override;
+    void updateTimeDependentMembers( double currentTime ) override;
 
     const double a0;
     double a1{ TUDAT_NAN };

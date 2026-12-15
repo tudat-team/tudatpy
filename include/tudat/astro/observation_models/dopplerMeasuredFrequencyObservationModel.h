@@ -18,7 +18,7 @@
 
 #include "tudat/astro/observation_models/nWayRangeObservationModel.h"
 #include "tudat/astro/observation_models/observableTypes.h"
-#include "tudat/astro/observation_models/observationFrequencies.h"
+#include "tudat/astro/basic_astro/frequencyBands.h"
 #include "tudat/astro/observation_models/oneWayDopplerObservationModel.h"  // Include this header
 #include "tudat/astro/observation_models/twoWayDopplerObservationModel.h"  // Include this header
 #include "tudat/astro/ground_stations/groundStationState.h"
@@ -31,17 +31,20 @@ namespace observation_models
 {
 
 inline double getMeasuredFrequencyDopplerScalingFactor(
-        const std::function< double( std::vector< FrequencyBands > frequencyBands, double time ) > receivedFrequencyFunction,
+        const std::function< double( std::vector< basic_astrodynamics::FrequencyBands > frequencyBands, double time ) >
+                receivedFrequencyFunction,
+        const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter,
         const observation_models::LinkEndType referenceLinkEnd,
         const std::vector< Eigen::Vector6d >& linkEndStates,
         const std::vector< double >& linkEndTimes,
         const std::shared_ptr< ObservationAncillarySimulationSettings > ancillarySettings )
 {
     double integrationTime;
-    std::vector< FrequencyBands > frequencyBands;
+    std::vector< basic_astrodynamics::FrequencyBands > frequencyBands;
     try
     {
-        frequencyBands = convertDoubleVectorToFrequencyBands( ancillarySettings->getAncillaryDoubleVectorData( frequency_bands ) );
+        frequencyBands = basic_astrodynamics::convertDoubleVectorToFrequencyBands(
+                ancillarySettings->getAncillaryDoubleVectorData( frequency_bands ) );
     }
     catch( std::runtime_error& caughtException )
     {
@@ -50,7 +53,9 @@ inline double getMeasuredFrequencyDopplerScalingFactor(
     }
 
     double transmissionTime = linkEndTimes.at( 0 );
-    double frequency = receivedFrequencyFunction( frequencyBands, transmissionTime );
+    const double utcTransmissionTime = timeScaleConverter->getCurrentTime< double >(
+            basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, transmissionTime, Eigen::Vector3d::Zero( ) );
+    double frequency = receivedFrequencyFunction( frequencyBands, utcTransmissionTime );
 
     // Moyer (2000), eq. 13-59
     return frequency / physical_constants::getSpeedOfLight< double >( );
@@ -79,8 +84,8 @@ public:
             const LinkEnds& linkEnds,
             const std::shared_ptr< TwoWayDopplerObservationModel< ObservationScalarType, TimeType > > twoWayDopplerModel,
             const std::shared_ptr< ground_stations::StationFrequencyInterpolator > transmittingFrequencyCalculator,
-            const std::function< double( observation_models::FrequencyBands uplinkBand, observation_models::FrequencyBands downlinkBand ) >&
-                    turnaroundRatio,
+            const std::function< double( basic_astrodynamics::FrequencyBands uplinkBand,
+                                         basic_astrodynamics::FrequencyBands downlinkBand ) >& turnaroundRatio,
             const std::shared_ptr< ObservationBias< 1 > > observationBiasCalculator = nullptr,
             const std::map< LinkEndType, std::shared_ptr< ground_stations::GroundStationState > > groundStationStates =
                     std::map< LinkEndType, std::shared_ptr< ground_stations::GroundStationState > >( ) ):
@@ -149,11 +154,12 @@ public:
                     "settings found. " );
         }
 
-        std::vector< FrequencyBands > frequencyBands;
+        std::vector< basic_astrodynamics::FrequencyBands > frequencyBands;
 
         try
         {
-            frequencyBands = convertDoubleVectorToFrequencyBands( ancillarySettings->getAncillaryDoubleVectorData( frequency_bands ) );
+            frequencyBands = basic_astrodynamics::convertDoubleVectorToFrequencyBands(
+                    ancillarySettings->getAncillaryDoubleVectorData( frequency_bands ) );
         }
         catch( std::runtime_error& caughtException )
         {
@@ -172,8 +178,8 @@ public:
                     std::to_string( numberOfLinkEnds_ - 1 ) + ")." );
         }
 
-        FrequencyBands uplinkBand = frequencyBands.at( 0 );
-        FrequencyBands downlinkBand = frequencyBands.at( 1 );
+        basic_astrodynamics::FrequencyBands uplinkBand = frequencyBands.at( 0 );
+        basic_astrodynamics::FrequencyBands downlinkBand = frequencyBands.at( 1 );
 
         double currentTurnAroundRatio = turnaroundRatio_( uplinkBand, downlinkBand );
         std::shared_ptr< observation_models::FullLinkLightTimeCalculator< ObservationScalarType, TimeType > > lightTimeCalculator =
@@ -203,7 +209,8 @@ public:
 
         // Get the frequency of the transmitter
         ObservationScalarType transmittedFrequency =
-                frequencyInterpolator_->template getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( transmitterUtcTime );
+                frequencyInterpolator_->template getTemplatedCurrentFrequency< ObservationScalarType, TimeType >( transmitterUtcTime,
+                                                                                                                  uplinkBand );
 
         // Calculate the Doppler observable
         ObservationScalarType dopplerMultiplicationTerm = twoWayDopplerModel_->getMultiplicationTerm( );

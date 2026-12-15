@@ -67,6 +67,8 @@ Functions
 
    yarkovsky
 
+   marsden
+
 
 
 
@@ -116,6 +118,8 @@ Functions
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.acceleration.yarkovsky
 
+.. autofunction:: tudatpy.dynamics.propagation_setup.acceleration.marsden
+
 .. autofunction:: tudatpy.dynamics.propagation_setup.acceleration.rtg
 
 Enumerations
@@ -162,6 +166,8 @@ Classes
 
    MomentumWheelDesaturationAccelerationSettings
 
+   MarsdenAccelerationSettings
+
 
 
 .. autoclass:: tudatpy.dynamics.propagation_setup.acceleration.AccelerationSettings
@@ -195,4 +201,7 @@ Classes
    :members:
 
 .. autoclass:: tudatpy.dynamics.propagation_setup.acceleration.MomentumWheelDesaturationAccelerationSettings
+   :members:
+
+.. autoclass:: tudatpy.dynamics.propagation_setup.acceleration.MarsdenAccelerationSettings
    :members:

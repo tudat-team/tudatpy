@@ -370,9 +370,9 @@ BOOST_AUTO_TEST_CASE( test_Iers2012DeformationModel )
             else
             {
                 deformationModel = simulation_setup::createDefaultEarthIers2010DeformationModel(
-                        std::make_shared< ConstantEphemeris >( earthState ),
-                        std::make_shared< ConstantEphemeris >( moonState ),
-                        std::make_shared< ConstantEphemeris >( sunState ),
+                        earthEphemeris,
+                        moonEphemeris,
+                        sunEphemeris,
                         std::make_shared< ConstantRotationalEphemeris >( orientationQuaternion ),
                         []( ) { return 1.0; },
                         lunarMassFunction,

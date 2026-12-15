@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "tudat/astro/ephemerides/ephemeris.h"
+#include "tudat/astro/ephemerides/rotationalEphemeris.h"
 #include "tudat/astro/ground_stations/bodyDeformationModel.h"
 #include "tudat/astro/ground_stations/iers2010SolidTidalBodyDeformation.h"
 #include "tudat/astro/gravitation/gravityFieldVariations.h"
@@ -30,10 +32,11 @@ namespace simulation_setup
 
 class SystemOfBodies;
 
+// The Earth, Moon and Sun state functions must return states w.r.t. the same origin
 std::shared_ptr< basic_astrodynamics::Iers2010EarthDeformation > createDefaultEarthIers2010DeformationModel(
-        const std::shared_ptr< ephemerides::Ephemeris > earthEphemeris,
-        const std::shared_ptr< ephemerides::Ephemeris > lunarEphemeris,
-        const std::shared_ptr< ephemerides::Ephemeris > solarEphemeris,
+        const std::function< Eigen::Vector6d( const double ) > earthStateFunction,
+        const std::function< Eigen::Vector6d( const double ) > lunarStateFunction,
+        const std::function< Eigen::Vector6d( const double ) > solarStateFunction,
         const std::shared_ptr< ephemerides::RotationalEphemeris > earthRotation,
         const std::function< double( ) > gravitionalParametersOfEarth,
         const std::function< double( ) > gravitionalParametersOfMoon,

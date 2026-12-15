@@ -39,6 +39,7 @@
 #include "tudat/astro/orbit_determination/estimatable_parameters/directTidalTimeLag.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/constantThrust.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/rtgForceVector.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/marsdenAccelerationParameters.h"
 #include "tudat/astro/relativity/metric.h"
 #include "tudat/astro/orbit_determination/acceleration_partials/numericalAccelerationPartial.h"
 #include "tudat/astro/relativity/relativisticAccelerationCorrection.h"
@@ -51,6 +52,7 @@
 #include "tudat/simulation/environment_setup/createGravityField.h"
 #include "tudat/simulation/environment_setup/thrustSettings.h"
 #include "tudat/simulation/environment_setup/createSystemModel.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/relativeGravitationalParameterRate.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/aerodynamicScalingCoefficient.h"
 
 namespace tudat
@@ -295,7 +297,7 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
 {
     tudat::spice_interface::loadStandardSpiceKernels( );
 
-    for( int testIndex = 0; testIndex < 7; testIndex++ )
+    for( int testIndex = 0; testIndex < 8; testIndex++ )
     {
         // Create empty bodies, earth and sun.
         std::shared_ptr< Body > vehicle = std::make_shared< Body >( );
@@ -332,6 +334,7 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
         double diffuseReflectivity = 0.1;
         bool useInstantaneousReradiation = false;
         std::vector< std::shared_ptr< BodyPanelSettings > > panelSettingsList;
+        std::map< std::string, std::shared_ptr< RotationModelSettings > > partRotationModelSettings;
 
         if( testIndex < 6 )
         {
@@ -380,6 +383,27 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
                         panelName ) );
             }
         }
+        else if( testIndex == 7 )
+        {
+            // Panels on a separate vehicle part, with a constant (non-identity) rotation w.r.t. the vehicle-fixed frame
+            panelSettingsList.push_back( std::make_shared< BodyPanelSettings >(
+                    std::make_shared< FrameFixedBodyPanelGeometrySettings >( -Eigen::Vector3d::UnitX( ), 1.0 ),
+                    std::make_shared< SpecularDiffuseBodyPanelReflectionLawSettings >(
+                            specularReflectivity, diffuseReflectivity, useInstantaneousReradiation ),
+                    "SolarPanel" ) );
+            panelSettingsList.push_back( std::make_shared< BodyPanelSettings >(
+                    std::make_shared< FrameFixedBodyPanelGeometrySettings >( -Eigen::Vector3d::UnitY( ), 3.254, "Array" ),
+                    std::make_shared< SpecularDiffuseBodyPanelReflectionLawSettings >(
+                            specularReflectivity, diffuseReflectivity, useInstantaneousReradiation ),
+                    "SolarPanel" ) );
+            panelSettingsList.push_back( std::make_shared< BodyPanelSettings >(
+                    std::make_shared< FrameFixedBodyPanelGeometrySettings >( -Eigen::Vector3d::UnitZ( ), 8.654, "Array" ),
+                    std::make_shared< SpecularDiffuseBodyPanelReflectionLawSettings >(
+                            specularReflectivity, diffuseReflectivity, useInstantaneousReradiation ),
+                    "SolarPanel" ) );
+            partRotationModelSettings[ "Array" ] = constantRotationModelSettings(
+                    "", "Vehicle_Array", Eigen::Quaterniond( Eigen::AngleAxisd( 0.7, Eigen::Vector3d( 1.0, 2.0, -0.5 ).normalized( ) ) ) );
+        }
         else
         {
             panelSettingsList.push_back(
@@ -394,7 +418,8 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
                                                            "SolarPanel" ) );
         }
 
-        addBodyExteriorPanelledShape( std::make_shared< FullPanelledBodySettings >( panelSettingsList ), "Vehicle", bodies );
+        addBodyExteriorPanelledShape(
+                std::make_shared< FullPanelledBodySettings >( panelSettingsList, partRotationModelSettings ), "Vehicle", bodies );
 
         auto paneledRadiationPressureTargetSettings = std::make_shared< PaneledRadiationPressureTargetModelSettings >( );
 
@@ -507,7 +532,7 @@ BOOST_AUTO_TEST_CASE( testPanelledRadiationPressureAccelerationPartials )
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtParallelScaling, partialWrtParallelScaling, 1.0E-13 );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtPerpendicularScaling, partialWrtPerpendicularScaling, 1.0E-13 );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSpecularReflectivity, testPartialWrtSpecularReflectivity, 1.0E-8 );
-        if( testIndex % 2 == 0 )
+        if( !useInstantaneousReradiation )
         {
             TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtDiffuseReflectivity, testPartialWrtDiffuseReflectivity, 1.0E-13 );
         }
@@ -1511,6 +1536,152 @@ BOOST_AUTO_TEST_CASE( testRelativisticAccelerationPartial )
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtPpnParameterBeta, partialWrtBeta, 1.0e-8 );
 }
 
+//! Test partials of the relativistic acceleration correction with the Lense-Thirring (constant angular momentum of the central body)
+//! and de Sitter (Sun as primary body) terms, with and without the Schwarzschild term, by comparing with numerical partials
+BOOST_AUTO_TEST_CASE( testRelativisticAccelerationPartialLenseThirringDeSitter )
+{
+    spice_interface::loadStandardSpiceKernels( );
+    for( bool calculateSchwarzschildCorrection : { false, true } )
+    {
+        // Create Sun, Earth and vehicle bodies, with the vehicle in low Earth orbit
+        std::shared_ptr< Body > sun = std::make_shared< Body >( );
+        std::shared_ptr< Body > earth = std::make_shared< Body >( );
+        std::shared_ptr< Body > vehicle = std::make_shared< Body >( );
+        sun->setState( getBodyCartesianStateAtEpoch( "Sun", "SSB", "J2000", "NONE", 1.0E6 ) );
+        earth->setState( getBodyCartesianStateAtEpoch( "Earth", "SSB", "J2000", "NONE", 1.0E6 ) );
+        Eigen::Vector6d vehicleKeplerElements;
+        vehicleKeplerElements << 6378.0E3 + 249E3, 0.0004318, convertDegreesToRadians( 96.5975 ), convertDegreesToRadians( 217.6968 ),
+                convertDegreesToRadians( 268.2663 ), convertDegreesToRadians( 142.3958 );
+        vehicle->setState( earth->getState( ) +
+                           convertKeplerianToCartesianElements( vehicleKeplerElements, getBodyGravitationalParameter( "Earth" ) ) );
+
+        SystemOfBodies bodies;
+        bodies.addBody( vehicle, "Vehicle" );
+        bodies.addBody( earth, "Earth" );
+        bodies.addBody( sun, "Sun" );
+        std::shared_ptr< gravitation::GravityFieldModel > earthGravityField =
+                createGravityFieldModel( centralGravityFromSpiceSettings( ), "Earth", bodies );
+        earth->setGravityFieldModel( earthGravityField );
+        std::shared_ptr< gravitation::GravityFieldModel > sunGravityField =
+                createGravityFieldModel( centralGravityFromSpiceSettings( ), "Sun", bodies );
+        sun->setGravityFieldModel( sunGravityField );
+
+        // Create acceleration model, with a constant angular momentum (per unit mass) of the Earth
+        std::shared_ptr< PPNParameterSet > ppnParameterSet = bodies.getSpaceTimeProperties( )->getPpnParameterSet( );
+        const Eigen::Vector3d earthAngularMomentum( 1.0E7, -2.0E7, 9.8E8 );
+        std::shared_ptr< RelativisticAccelerationCorrection > accelerationModel = std::make_shared< RelativisticAccelerationCorrection >(
+                std::bind( &Body::getState, vehicle ),
+                std::bind( &Body::getState, earth ),
+                std::bind( &Body::getState, sun ),
+                std::bind( &GravityFieldModel::getGravitationalParameter, earthGravityField ),
+                std::bind( &GravityFieldModel::getGravitationalParameter, sunGravityField ),
+                "Sun",
+                [ = ]( ) { return earthAngularMomentum; },
+                std::bind( &PPNParameterSet::getParameterGamma, ppnParameterSet ),
+                std::bind( &PPNParameterSet::getParameterBeta, ppnParameterSet ),
+                calculateSchwarzschildCorrection );
+        std::shared_ptr< RelativisticAccelerationPartial > accelerationPartial =
+                std::make_shared< RelativisticAccelerationPartial >( accelerationModel, "Vehicle", "Earth" );
+        BOOST_CHECK( accelerationPartial->isAccelerationPartialWrtAdditionalBodyNonnullptr( "Sun" ) );
+
+        std::shared_ptr< EstimatableParameter< double > > earthGravitationalParameter =
+                std::make_shared< GravitationalParameter >( earthGravityField, "Earth" );
+        std::shared_ptr< EstimatableParameter< double > > sunGravitationalParameter =
+                std::make_shared< GravitationalParameter >( sunGravityField, "Sun" );
+        std::shared_ptr< EstimatableParameter< double > > ppnParameterGamma = std::make_shared< PPNParameterGamma >( ppnParameterSet );
+        std::shared_ptr< EstimatableParameter< double > > ppnParameterBeta = std::make_shared< PPNParameterBeta >( ppnParameterSet );
+
+        // Calculate analytical partials
+        accelerationModel->updateMembers( );
+        accelerationPartial->update( );
+        std::map< std::string, Eigen::MatrixXd > analyticalPartials;
+        for( std::string name :
+             { "vehicle position", "vehicle velocity", "Earth position", "Earth velocity", "Sun position", "Sun velocity" } )
+        {
+            analyticalPartials[ name ] = Eigen::Matrix3d::Zero( );
+        }
+        accelerationPartial->wrtPositionOfAcceleratedBody( analyticalPartials[ "vehicle position" ].block( 0, 0, 3, 3 ) );
+        accelerationPartial->wrtVelocityOfAcceleratedBody( analyticalPartials[ "vehicle velocity" ].block( 0, 0, 3, 3 ) );
+        accelerationPartial->wrtPositionOfAcceleratingBody( analyticalPartials[ "Earth position" ].block( 0, 0, 3, 3 ) );
+        accelerationPartial->wrtVelocityOfAcceleratingBody( analyticalPartials[ "Earth velocity" ].block( 0, 0, 3, 3 ) );
+        accelerationPartial->wrtPositionOfAdditionalBody( "Sun", analyticalPartials[ "Sun position" ].block( 0, 0, 3, 3 ) );
+        accelerationPartial->wrtVelocityOfAdditionalBody( "Sun", analyticalPartials[ "Sun velocity" ].block( 0, 0, 3, 3 ), true, 0, 0 );
+        Eigen::Vector3d partialWrtEarthGravitationalParameter = accelerationPartial->wrtParameter( earthGravitationalParameter );
+        Eigen::Vector3d partialWrtSunGravitationalParameter = accelerationPartial->wrtParameter( sunGravitationalParameter );
+        Eigen::Vector3d partialWrtGamma = accelerationPartial->wrtParameter( ppnParameterGamma );
+        Eigen::Vector3d partialWrtBeta = accelerationPartial->wrtParameter( ppnParameterBeta );
+
+        // Calculate numerical partials (larger perturbations for the Sun, on which only the small de Sitter term depends)
+        std::map< std::string, Eigen::MatrixXd > numericalPartials;
+        numericalPartials[ "vehicle position" ] =
+                calculateAccelerationWrtStatePartials( std::bind( &Body::setState, vehicle, std::placeholders::_1 ),
+                                                       accelerationModel,
+                                                       vehicle->getState( ),
+                                                       Eigen::Vector3d::Constant( 10.0 ),
+                                                       0 );
+        numericalPartials[ "vehicle velocity" ] =
+                calculateAccelerationWrtStatePartials( std::bind( &Body::setState, vehicle, std::placeholders::_1 ),
+                                                       accelerationModel,
+                                                       vehicle->getState( ),
+                                                       Eigen::Vector3d::Constant( 1.0 ),
+                                                       3 );
+        numericalPartials[ "Earth position" ] =
+                calculateAccelerationWrtStatePartials( std::bind( &Body::setState, earth, std::placeholders::_1 ),
+                                                       accelerationModel,
+                                                       earth->getState( ),
+                                                       Eigen::Vector3d::Constant( 10.0 ),
+                                                       0 );
+        numericalPartials[ "Earth velocity" ] =
+                calculateAccelerationWrtStatePartials( std::bind( &Body::setState, earth, std::placeholders::_1 ),
+                                                       accelerationModel,
+                                                       earth->getState( ),
+                                                       Eigen::Vector3d::Constant( 1.0 ),
+                                                       3 );
+        numericalPartials[ "Sun position" ] =
+                calculateAccelerationWrtStatePartials( std::bind( &Body::setState, sun, std::placeholders::_1 ),
+                                                       accelerationModel,
+                                                       sun->getState( ),
+                                                       Eigen::Vector3d::Constant( 1.0E4 ),
+                                                       0 );
+        numericalPartials[ "Sun velocity" ] =
+                calculateAccelerationWrtStatePartials( std::bind( &Body::setState, sun, std::placeholders::_1 ),
+                                                       accelerationModel,
+                                                       sun->getState( ),
+                                                       Eigen::Vector3d::Constant( 10.0 ),
+                                                       3 );
+        Eigen::Vector3d testPartialWrtEarthGravitationalParameter =
+                calculateAccelerationWrtParameterPartials( earthGravitationalParameter, accelerationModel, 1.0E10 );
+        Eigen::Vector3d testPartialWrtSunGravitationalParameter =
+                calculateAccelerationWrtParameterPartials( sunGravitationalParameter, accelerationModel, 1.0E15 );
+        Eigen::Vector3d testPartialWrtGamma = calculateAccelerationWrtParameterPartials( ppnParameterGamma, accelerationModel, 100.0 );
+        Eigen::Vector3d testPartialWrtBeta = calculateAccelerationWrtParameterPartials( ppnParameterBeta, accelerationModel, 100.0 );
+
+        // Compare numerical and analytical results
+        for( auto it : analyticalPartials )
+        {
+            BOOST_CHECK_GT( it.second.norm( ), 0.0 );
+            BOOST_CHECK_SMALL( ( it.second - numericalPartials.at( it.first ) ).norm( ) / it.second.norm( ),
+                               it.first.substr( 0, 3 ) == "Sun" ? 1.0E-6 : 1.0E-7 );
+        }
+        BOOST_CHECK_SMALL( ( partialWrtEarthGravitationalParameter - testPartialWrtEarthGravitationalParameter ).norm( ) /
+                                   partialWrtEarthGravitationalParameter.norm( ),
+                           1.0E-8 );
+        BOOST_CHECK_SMALL( ( partialWrtSunGravitationalParameter - testPartialWrtSunGravitationalParameter ).norm( ) /
+                                   partialWrtSunGravitationalParameter.norm( ),
+                           1.0E-8 );
+        BOOST_CHECK_SMALL( ( partialWrtGamma - testPartialWrtGamma ).norm( ) / partialWrtGamma.norm( ), 1.0E-8 );
+        if( calculateSchwarzschildCorrection )
+        {
+            BOOST_CHECK_SMALL( ( partialWrtBeta - testPartialWrtBeta ).norm( ) / partialWrtBeta.norm( ), 1.0E-8 );
+        }
+        else
+        {
+            BOOST_CHECK_EQUAL( partialWrtBeta.norm( ), 0.0 );
+            BOOST_CHECK_EQUAL( testPartialWrtBeta.norm( ), 0.0 );
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE( testEmpiricalAccelerationPartial )
 {
     // Create earth and vehicle bodies.
@@ -2047,6 +2218,137 @@ BOOST_AUTO_TEST_CASE( testPanelledSurfaceRadiationPressureAccelerationPartials )
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtAccelerationScaling, testPartialWrtAccelerationScaling, 1.0E-8 );
 }
 
+//! Test partials of the radiation pressure acceleration from Mars, using the albedo and thermal emission models of Lemoine (1992)
+//! (thermal emission in local time w.r.t. the Sun), on a cannonball target
+BOOST_AUTO_TEST_CASE( testMarsLemoineRadiationPressureAccelerationPartials )
+{
+    spice_interface::loadStandardSpiceKernels( );
+    const double testTime = 1.0E7;
+
+    // Create Sun, Mars with the Lemoine (1992) models (for solar longitude 69 deg), and vehicle with cannonball target
+    BodyListSettings bodySettings = getDefaultBodySettings( { "Sun", "Mars" }, "SSB", "J2000" );
+    const double solarLongitude = convertDegreesToRadians( 69.0 );
+    bodySettings.at( "Mars" )->radiationSourceModelSettings = extendedRadiationSourceModelSettings(
+            { albedoPanelRadiosityModelSettingsGeneric(
+                      sphericalHarmonicsSurfacePropertyDistributionSettings(
+                              SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992, solarLongitude ),
+                      "Sun" ),
+              delayedThermalPanelRadiosityModelSettingsGeneric(
+                      sphericalHarmonicsSurfacePropertyDistributionSettings(
+                              SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992, solarLongitude ),
+                      "Sun" ) },
+            { 6, 12 } );
+    bodySettings.addSettings( "Vehicle" );
+    bodySettings.at( "Vehicle" )->rigidBodyPropertiesSettings = constantRigidBodyPropertiesSettings( 1000.0 );
+    bodySettings.at( "Vehicle" )->radiationPressureTargetModelSettings = cannonballRadiationPressureTargetModelSettings( 10.0, 1.2 );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+    std::shared_ptr< Body > vehicle = bodies.at( "Vehicle" );
+    std::shared_ptr< Body > mars = bodies.at( "Mars" );
+    std::shared_ptr< Body > sun = bodies.at( "Sun" );
+
+    // Set current states of Sun and Mars, and rotation of Mars
+    sun->setState( getBodyCartesianStateAtEpoch( "Sun", "SSB", "J2000", "NONE", testTime ) );
+    mars->setState( getBodyCartesianStateAtEpoch( "Mars", "SSB", "J2000", "NONE", testTime ) );
+    mars->setCurrentRotationalStateToLocalFrameFromEphemeris( testTime );
+
+    // Set vehicle state: circular orbit 400 km above the subsolar point (dayside: both albedo and thermal emission)
+    const Eigen::Vector3d sunDirection = ( sun->getPosition( ) - mars->getPosition( ) ).normalized( );
+    const double orbitRadius = mars->getShapeModel( )->getAverageRadius( ) + 400.0E3;
+    Eigen::Vector6d vehicleStateWrtMars;
+    vehicleStateWrtMars << orbitRadius * sunDirection,
+            std::sqrt( mars->getGravitationalParameter( ) / orbitRadius ) * Eigen::Vector3d::UnitZ( ).cross( sunDirection ).normalized( );
+    vehicle->setState( mars->getState( ) + vehicleStateWrtMars );
+
+    // Update radiation source and target models
+    sun->getRadiationSourceModel( )->updateMembers( testTime );
+    mars->getRadiationSourceModel( )->updateMembers( testTime );
+    std::shared_ptr< CannonballRadiationPressureTargetModel > radiationPressureInterface =
+            std::dynamic_pointer_cast< CannonballRadiationPressureTargetModel >( vehicle->getRadiationPressureTargetModel( ) );
+    radiationPressureInterface->updateMembers( testTime );
+
+    // Create links to set state functions of bodies
+    std::function< void( Eigen::Vector6d ) > marsStateSetFunction = std::bind( &Body::setState, mars, std::placeholders::_1 );
+    std::function< void( Eigen::Vector6d ) > vehicleStateSetFunction = std::bind( &Body::setState, vehicle, std::placeholders::_1 );
+
+    std::vector< std::shared_ptr< EstimatableParameterSettings > > parametersNames;
+    parametersNames.push_back( std::make_shared< InitialTranslationalStateEstimatableParameterSettings< double > >(
+            "Vehicle", vehicleStateWrtMars, "Mars", "J2000" ) );
+    parametersNames.push_back( std::make_shared< InitialTranslationalStateEstimatableParameterSettings< double > >(
+            "Mars", mars->getState( ), "SSB", "J2000" ) );
+    std::shared_ptr< EstimatableParameterSet< double > > parametersToEstimate =
+            createParametersToEstimate< double >( parametersNames, bodies, nullptr );
+
+    // Create acceleration model.
+    std::shared_ptr< RadiationPressureAcceleration > accelerationModel =
+            createRadiationPressureAccelerationModel( vehicle, mars, "Vehicle", "Mars", bodies );
+    accelerationModel->updateMembers( testTime );
+
+    // Create partial-calculating object.
+    std::shared_ptr< AccelerationPartial > accelerationPartial = createAnalyticalAccelerationPartial(
+            accelerationModel, std::make_pair( "Vehicle", vehicle ), std::make_pair( "Mars", mars ), bodies, parametersToEstimate );
+
+    std::shared_ptr< EstimatableParameter< double > > radiationPressureCoefficient =
+            std::make_shared< RadiationPressureCoefficient >( radiationPressureInterface, "Vehicle" );
+    std::shared_ptr< EstimatableParameter< double > > parallelScalingFactor = std::make_shared< RadiationPressureScalingFactor >(
+            accelerationModel, source_direction_radiation_pressure_scaling_factor, "Vehicle", "Mars" );
+    std::shared_ptr< EstimatableParameter< double > > perpendicularScalingFactor = std::make_shared< RadiationPressureScalingFactor >(
+            accelerationModel, source_perpendicular_direction_radiation_pressure_scaling_factor, "Vehicle", "Mars" );
+    std::shared_ptr< EstimatableParameter< double > > accelerationScalingParameter =
+            std::make_shared< FullAccelerationScalingFactorParameter >( accelerationModel, "Vehicle", "Mars" );
+
+    // Calculate analytical partials.
+    accelerationPartial->update( testTime );
+    Eigen::MatrixXd partialWrtMarsPosition = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtPositionOfAcceleratingBody( partialWrtMarsPosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtMarsVelocity = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtVelocityOfAcceleratingBody( partialWrtMarsVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
+    Eigen::MatrixXd partialWrtVehiclePosition = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtPositionOfAcceleratedBody( partialWrtVehiclePosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtVehicleVelocity = Eigen::Matrix3d::Zero( );
+    accelerationPartial->wrtVelocityOfAcceleratedBody( partialWrtVehicleVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
+    Eigen::Vector3d partialWrtRadiationPressureCoefficient = accelerationPartial->wrtParameter( radiationPressureCoefficient );
+    Eigen::MatrixXd partialWrtParallelScaling = accelerationPartial->wrtParameter( parallelScalingFactor );
+    Eigen::MatrixXd partialWrtPerpendicularScaling = accelerationPartial->wrtParameter( perpendicularScalingFactor );
+    Eigen::Vector3d partialWrtAccelerationScaling = accelerationPartial->wrtParameter( accelerationScalingParameter );
+
+    // Declare perturbations in position and velocity for numerical partials
+    Eigen::Vector3d positionPerturbation;
+    positionPerturbation << 100.0, 100.0, 100.0;
+    Eigen::Vector3d velocityPerturbation;
+    velocityPerturbation << 1.0, 1.0, 1.0;
+
+    // Calculate numerical partials.
+    std::function< void( ) > updateFunction =
+            std::bind( &RadiationPressureTargetModel::updateMembers, radiationPressureInterface, testTime );
+    Eigen::Matrix3d testPartialWrtMarsPosition = calculateAccelerationWrtStatePartials(
+            marsStateSetFunction, accelerationModel, mars->getState( ), positionPerturbation, 0, updateFunction, testTime );
+    Eigen::Matrix3d testPartialWrtVehiclePosition = calculateAccelerationWrtStatePartials(
+            vehicleStateSetFunction, accelerationModel, vehicle->getState( ), positionPerturbation, 0, updateFunction, testTime );
+    Eigen::Matrix3d testPartialWrtMarsVelocity = calculateAccelerationWrtStatePartials(
+            marsStateSetFunction, accelerationModel, mars->getState( ), velocityPerturbation, 3, updateFunction, testTime );
+    Eigen::Matrix3d testPartialWrtVehicleVelocity = calculateAccelerationWrtStatePartials(
+            vehicleStateSetFunction, accelerationModel, vehicle->getState( ), velocityPerturbation, 3, updateFunction, testTime );
+    Eigen::Vector3d testPartialWrtRadiationPressureCoefficient =
+            calculateAccelerationWrtParameterPartials( radiationPressureCoefficient, accelerationModel, 1.0E-2, updateFunction, testTime );
+    Eigen::MatrixXd testPartialWrtParallelScaling =
+            calculateAccelerationWrtParameterPartials( parallelScalingFactor, accelerationModel, 10.0, updateFunction, testTime );
+    Eigen::MatrixXd testPartialWrtPerpendicularScaling =
+            calculateAccelerationWrtParameterPartials( perpendicularScalingFactor, accelerationModel, 10.0, updateFunction, testTime );
+    Eigen::Vector3d testPartialWrtAccelerationScaling =
+            calculateAccelerationWrtParameterPartials( accelerationScalingParameter, accelerationModel, 10.0, emptyFunction, testTime );
+
+    // Compare numerical and analytical results.
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtMarsPosition, partialWrtMarsPosition, 1.0E-5 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtMarsVelocity, partialWrtMarsVelocity, std::numeric_limits< double >::epsilon( ) );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtVehiclePosition, partialWrtVehiclePosition, 1.0E-5 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
+            testPartialWrtVehicleVelocity, partialWrtVehicleVelocity, std::numeric_limits< double >::epsilon( ) );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtRadiationPressureCoefficient, partialWrtRadiationPressureCoefficient, 1.0E-12 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtParallelScaling, partialWrtParallelScaling, 1.0E-13 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtPerpendicularScaling, partialWrtPerpendicularScaling, 1.0E-13 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtAccelerationScaling, testPartialWrtAccelerationScaling, 1.0E-8 );
+}
+
 BOOST_AUTO_TEST_CASE( testThrustPartials )
 {
     // Load spice kernels.
@@ -2260,6 +2562,182 @@ BOOST_AUTO_TEST_CASE( testYarkovskyPartials )
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunPosition, partialWrtSunPosition, 1.0E-8 );
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunVelocity, partialWrtSunVelocity, 1.0E-4 );
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunYarkovskyParameter, partialWrtSunYarkovskyParameter, 1.0E-8 );
+}
+
+BOOST_AUTO_TEST_CASE( testGravitationalParameterRatePartials )
+{
+    std::shared_ptr< Body > earth = std::make_shared< Body >( );
+    std::shared_ptr< Body > sun = std::make_shared< Body >( );
+
+    SystemOfBodies bodies;
+    bodies.addBody( earth, "Earth" );
+    bodies.addBody( sun, "Sun" );
+
+    spice_interface::loadStandardSpiceKernels( );
+    sun->setState( getBodyCartesianStateAtEpoch( "Sun", "Sun", "J2000", "NONE", 1.0E6 ) );
+    earth->setState( getBodyCartesianStateAtEpoch( "Earth", "Sun", "J2000", "NONE", 1.0E6 ) );
+    std::shared_ptr< GravityFieldModel > sunGravityFieldModel =
+            std::make_shared< GravityFieldModel >( getBodyGravitationalParameter( "Sun" ) );
+    sun->setGravityFieldModel( sunGravityFieldModel );
+
+    // Acceleration of the Earth due to the change of the solar gravitational parameter, 1E9 s after the reference epoch
+    std::shared_ptr< GravitationalParameterRateAcceleration > rateAcceleration =
+            std::dynamic_pointer_cast< GravitationalParameterRateAcceleration >(
+                    createAccelerationModel( earth, sun, gravitationalParameterRateAcceleration( -1.0E-17, -1.0E9 ), "Earth", "Sun" ) );
+    std::shared_ptr< AccelerationPartial > ratePartial =
+            createAnalyticalAccelerationPartial( rateAcceleration, std::make_pair( "Earth", earth ), std::make_pair( "Sun", sun ), bodies );
+    std::shared_ptr< EstimatableParameter< double > > rateParameter = std::make_shared< RelativeGravitationalParameterRate >(
+            std::vector< std::shared_ptr< GravitationalParameterRateAcceleration > >( { rateAcceleration } ), "Sun" );
+    std::shared_ptr< EstimatableParameter< double > > sunGravitationalParameterParameter =
+            std::make_shared< GravitationalParameter >( sunGravityFieldModel, "Sun" );
+
+    // Analytical partials
+    ratePartial->update( 0.0 );
+    Eigen::MatrixXd partialWrtEarthPosition = Eigen::Matrix3d::Zero( );
+    ratePartial->wrtPositionOfAcceleratedBody( partialWrtEarthPosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtSunPosition = Eigen::Matrix3d::Zero( );
+    ratePartial->wrtPositionOfAcceleratingBody( partialWrtSunPosition.block( 0, 0, 3, 3 ) );
+    Eigen::Vector3d partialWrtRate = ratePartial->wrtParameter( rateParameter );
+    Eigen::Vector3d partialWrtSunGravitationalParameter = ratePartial->wrtParameter( sunGravitationalParameterParameter );
+
+    // Numerical partials
+    Eigen::Vector3d positionPerturbation = Eigen::Vector3d::Constant( 10000.0 );
+    Eigen::Matrix3d testPartialWrtEarthPosition =
+            calculateAccelerationWrtStatePartials( std::bind( &Body::setState, earth, std::placeholders::_1 ),
+                                                   rateAcceleration,
+                                                   earth->getState( ),
+                                                   positionPerturbation,
+                                                   0,
+                                                   emptyFunction,
+                                                   0.0 );
+    Eigen::Matrix3d testPartialWrtSunPosition =
+            calculateAccelerationWrtStatePartials( std::bind( &Body::setState, sun, std::placeholders::_1 ),
+                                                   rateAcceleration,
+                                                   sun->getState( ),
+                                                   positionPerturbation,
+                                                   0,
+                                                   emptyFunction,
+                                                   0.0 );
+    Eigen::Vector3d testPartialWrtRate = calculateAccelerationWrtParameterPartials( rateParameter, rateAcceleration, 1.0E-19 );
+    Eigen::Vector3d testPartialWrtSunGravitationalParameter =
+            calculateAccelerationWrtParameterPartials( sunGravitationalParameterParameter, rateAcceleration, 1.0E12 );
+
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtEarthPosition, partialWrtEarthPosition, 1.0E-8 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunPosition, partialWrtSunPosition, 1.0E-8 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtRate, partialWrtRate, 1.0E-10 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunGravitationalParameter, partialWrtSunGravitationalParameter, 1.0E-6 );
+}
+
+BOOST_AUTO_TEST_CASE( testMarsdenPartials )
+{
+    // Create empty bodies, asteroid and sun.
+    std::shared_ptr< Body > asteroid = std::make_shared< Body >( );
+    std::shared_ptr< Body > sun = std::make_shared< Body >( );
+
+    SystemOfBodies bodies;
+    bodies.addBody( asteroid, "Asteroid" );
+    bodies.addBody( sun, "Sun" );
+
+    // Set current state of sun and asteroid (moderately elliptical, inclined orbit).
+    const double sunGravitationalParameter = 1.32712440018E20;
+    sun->setState( ( Eigen::Vector6d( ) << 1.0E9, -2.0E9, 3.0E8, 10.0, -5.0, 1.0 ).finished( ) );
+    Eigen::Vector6d asteroidKeplerElements;
+    asteroidKeplerElements << 2.5 * physical_constants::ASTRONOMICAL_UNIT, 0.3, convertDegreesToRadians( 12.0 ),
+            convertDegreesToRadians( 75.0 ), convertDegreesToRadians( 140.0 ), convertDegreesToRadians( 30.0 );
+    asteroid->setState( sun->getState( ) + convertKeplerianToCartesianElements( asteroidKeplerElements, sunGravitationalParameter ) );
+
+    // Create Marsden acceleration due to sun on asteroid, with non-zero time offset.
+    std::shared_ptr< MarsdenAcceleration > marsdenAccelerationModel =
+            std::dynamic_pointer_cast< MarsdenAcceleration >( createAccelerationModel(
+                    asteroid,
+                    sun,
+                    marsdenAcceleration( 2.0E-7, -5.0E-8, 1.0E-8, 0.1112620426, 2.808, 2.15, 5.093, 4.6142, 20.0 * 86400.0 ),
+                    "Asteroid",
+                    "Sun" ) );
+
+    // Create Marsden acceleration partial.
+    std::shared_ptr< AccelerationPartial > marsdenPartial = createAnalyticalAccelerationPartial(
+            marsdenAccelerationModel, std::make_pair( "Asteroid", asteroid ), std::make_pair( "Sun", sun ), bodies );
+
+    // Create parameter objects: all coefficients, subsets of the coefficients, and the time offset.
+    std::vector< std::shared_ptr< MarsdenAcceleration > > marsdenAccelerationModelsList = { marsdenAccelerationModel };
+    std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > allCoefficientsParameter =
+            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModelsList, "Asteroid", "Sun", true, true, true );
+    std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > subsetCoefficientsParameter =
+            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModelsList, "Asteroid", "Sun", true, false, true );
+    std::shared_ptr< EstimatableParameter< Eigen::VectorXd > > singleCoefficientParameter =
+            std::make_shared< MarsdenAccelerationCoefficients >( marsdenAccelerationModelsList, "Asteroid", "Sun", false, true, false );
+    std::shared_ptr< EstimatableParameter< double > > timeOffsetParameter =
+            std::make_shared< MarsdenTimeOffsetParameter >( marsdenAccelerationModelsList, "Asteroid", "Sun" );
+
+    // Calculate analytical partials.
+    marsdenPartial->update( 0.0 );
+    Eigen::MatrixXd partialWrtAsteroidPosition = Eigen::Matrix3d::Zero( );
+    marsdenPartial->wrtPositionOfAcceleratedBody( partialWrtAsteroidPosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtAsteroidVelocity = Eigen::Matrix3d::Zero( );
+    marsdenPartial->wrtVelocityOfAcceleratedBody( partialWrtAsteroidVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
+    Eigen::MatrixXd partialWrtSunPosition = Eigen::Matrix3d::Zero( );
+    marsdenPartial->wrtPositionOfAcceleratingBody( partialWrtSunPosition.block( 0, 0, 3, 3 ) );
+    Eigen::MatrixXd partialWrtSunVelocity = Eigen::Matrix3d::Zero( );
+    marsdenPartial->wrtVelocityOfAcceleratingBody( partialWrtSunVelocity.block( 0, 0, 3, 3 ), 1, 0, 0 );
+    Eigen::MatrixXd partialWrtAllCoefficients = marsdenPartial->wrtParameter( allCoefficientsParameter );
+    Eigen::MatrixXd partialWrtSubsetCoefficients = marsdenPartial->wrtParameter( subsetCoefficientsParameter );
+    Eigen::MatrixXd partialWrtSingleCoefficient = marsdenPartial->wrtParameter( singleCoefficientParameter );
+    Eigen::Vector3d partialWrtTimeOffset = marsdenPartial->wrtParameter( timeOffsetParameter );
+
+    // Declare perturbations for numerical partials.
+    Eigen::Vector3d positionPerturbation;
+    positionPerturbation << 1.0E6, 1.0E6, 1.0E6;
+    Eigen::Vector3d velocityPerturbation;
+    velocityPerturbation << 0.1, 0.1, 0.1;
+
+    // Create state modification functions for bodies.
+    std::function< void( Eigen::Vector6d ) > asteroidStateSetFunction = std::bind( &Body::setState, asteroid, std::placeholders::_1 );
+    std::function< void( Eigen::Vector6d ) > sunStateSetFunction = std::bind( &Body::setState, sun, std::placeholders::_1 );
+
+    // Calculate numerical partials.
+    Eigen::Matrix3d testPartialWrtAsteroidPosition = calculateAccelerationWrtStatePartials(
+            asteroidStateSetFunction, marsdenAccelerationModel, asteroid->getState( ), positionPerturbation, 0 );
+    Eigen::Matrix3d testPartialWrtAsteroidVelocity = calculateAccelerationWrtStatePartials(
+            asteroidStateSetFunction, marsdenAccelerationModel, asteroid->getState( ), velocityPerturbation, 3 );
+    Eigen::Matrix3d testPartialWrtSunPosition = calculateAccelerationWrtStatePartials(
+            sunStateSetFunction, marsdenAccelerationModel, sun->getState( ), positionPerturbation, 0 );
+    Eigen::Matrix3d testPartialWrtSunVelocity = calculateAccelerationWrtStatePartials(
+            sunStateSetFunction, marsdenAccelerationModel, sun->getState( ), velocityPerturbation, 3 );
+    Eigen::MatrixXd testPartialWrtAllCoefficients = calculateAccelerationWrtParameterPartials(
+            allCoefficientsParameter, marsdenAccelerationModel, Eigen::VectorXd::Constant( 3, 1.0E-7 ) );
+    Eigen::MatrixXd testPartialWrtSubsetCoefficients = calculateAccelerationWrtParameterPartials(
+            subsetCoefficientsParameter, marsdenAccelerationModel, Eigen::VectorXd::Constant( 2, 1.0E-7 ) );
+    Eigen::Vector3d testPartialWrtTimeOffset =
+            calculateAccelerationWrtParameterPartials( timeOffsetParameter, marsdenAccelerationModel, 100.0 );
+
+    // Compare numerical and analytical results.
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAsteroidPosition, partialWrtAsteroidPosition, 1.0E-9 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAsteroidVelocity, partialWrtAsteroidVelocity, 1.0E-8 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunPosition, partialWrtSunPosition, 1.0E-9 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSunVelocity, partialWrtSunVelocity, 1.0E-8 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtAllCoefficients, partialWrtAllCoefficients, 1.0E-14 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtSubsetCoefficients, partialWrtSubsetCoefficients, 1.0E-14 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testPartialWrtTimeOffset, partialWrtTimeOffset, 1.0E-9 );
+
+    // Check that the subset partial consists of the A1 and A3 columns of the full partial.
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSubsetCoefficients.col( 0 ), partialWrtAllCoefficients.col( 0 ), 1.0E-15 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSubsetCoefficients.col( 1 ), partialWrtAllCoefficients.col( 2 ), 1.0E-15 );
+
+    // Check that the single-coefficient partial is the A2 column of the full partial.
+    BOOST_CHECK_EQUAL( partialWrtSingleCoefficient.cols( ), 1 );
+    TUDAT_CHECK_MATRIX_CLOSE_FRACTION( partialWrtSingleCoefficient.col( 0 ), partialWrtAllCoefficients.col( 1 ), 1.0E-15 );
+
+    // Check that setting a subset of the coefficients leaves the other coefficients unchanged.
+    const Eigen::Vector3d coefficientsBeforeReset = marsdenAccelerationModel->getCoefficients( );
+    subsetCoefficientsParameter->setParameterValue( ( Eigen::VectorXd( 2 ) << 3.0E-7, 4.0E-8 ).finished( ) );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 0 ), 3.0E-7 );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 1 ), coefficientsBeforeReset( 1 ) );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 2 ), 4.0E-8 );
+    singleCoefficientParameter->setParameterValue( ( Eigen::VectorXd( 1 ) << -6.0E-8 ).finished( ) );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 0 ), 3.0E-7 );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 1 ), -6.0E-8 );
+    BOOST_CHECK_EQUAL( marsdenAccelerationModel->getCoefficients( )( 2 ), 4.0E-8 );
 }
 
 BOOST_AUTO_TEST_CASE( testRTGPartials )

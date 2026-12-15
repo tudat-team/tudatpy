@@ -65,14 +65,9 @@ CentralGravitationPartial::CentralGravitationPartial(
         const std::shared_ptr< gravitation::CentralGravitationalAccelerationModel3d > gravitationalAcceleration,
         const std::string acceleratedBody,
         const std::string acceleratingBody ):
-    AccelerationPartial( acceleratedBody, acceleratingBody, gravitationalAcceleration, basic_astrodynamics::point_mass_gravity )
+    AccelerationPartial( acceleratedBody, acceleratingBody, gravitationalAcceleration, basic_astrodynamics::point_mass_gravity ),
+    gravitationalAcceleration_( gravitationalAcceleration )
 {
-    accelerationUpdateFunction_ = std::bind(
-            &basic_astrodynamics::AccelerationModel< Eigen::Vector3d >::updateMembers, gravitationalAcceleration, std::placeholders::_1 );
-
-    gravitationalParameterFunction_ = gravitationalAcceleration->getGravitationalParameterFunction( );
-    centralBodyState_ = gravitationalAcceleration->getStateFunctionOfBodyExertingAcceleration( );
-    acceleratedBodyState_ = gravitationalAcceleration->getStateFunctionOfBodyUndergoingAcceleration( );
     accelerationUsesMutualAttraction_ = gravitationalAcceleration->getIsMutualAttractionUsed( );
 }
 

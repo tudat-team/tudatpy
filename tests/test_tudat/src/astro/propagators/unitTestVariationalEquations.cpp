@@ -516,12 +516,10 @@ executeOrbiterSimulation(
             if( interpolateVariationalEquations )
             {
                 BOOST_CHECK_EQUAL( singleArcInterface->getStateTransitionMatrixInterpolator( ) != nullptr, true );
-                BOOST_CHECK_EQUAL( singleArcInterface->getSensitivityMatrixInterpolator( ) != nullptr, true );
             }
             else
             {
                 BOOST_CHECK_EQUAL( singleArcInterface->getStateTransitionMatrixInterpolator( ) == nullptr, true );
-                BOOST_CHECK_EQUAL( singleArcInterface->getSensitivityMatrixInterpolator( ) == nullptr, true );
             }
         }
         else if( propagateVariationalEquations )
@@ -676,13 +674,16 @@ executePhobosRotationSimulation( const Eigen::Matrix< StateScalarType, 13, 1 > i
                                                             phobosSineGravityFieldCoefficients,
                                                             phobosScaledMeanMomentOfInertia );
 
+    const std::shared_ptr< gravitation::SphericalHarmonicsGravityField > phobosGravityField =
+            std::make_shared< gravitation::SphericalHarmonicsGravityField >( phobosGravitationalParameter,
+                                                                             phobosReferenceRadius,
+                                                                             phobosCosineGravityFieldCoefficients,
+                                                                             phobosSineGravityFieldCoefficients,
+                                                                             "Phobos_Fixed" );
+    bodies.at( "Phobos" )->setGravityFieldModel( phobosGravityField );
     bodies.at( "Phobos" )
-            ->setGravityFieldModel( std::make_shared< gravitation::SphericalHarmonicsGravityField >( phobosGravitationalParameter,
-                                                                                                     phobosReferenceRadius,
-                                                                                                     phobosCosineGravityFieldCoefficients,
-                                                                                                     phobosSineGravityFieldCoefficients,
-                                                                                                     "Phobos_Fixed",
-                                                                                                     phobosScaledMeanMomentOfInertia ) );
+            ->setMassProperties( std::make_shared< simulation_setup::FromGravityFieldRigidBodyProperties >(
+                    phobosGravityField, phobosScaledMeanMomentOfInertia ) );
 
     Eigen::Vector6d phobosKeplerElements = Eigen::Vector6d::Zero( );
     double phobosSemiMajorAxis = 9376.0E3;

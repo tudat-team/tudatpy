@@ -53,21 +53,17 @@ public:
      *  coefficients.
      *  \param fixedReferenceFrame Identifier for body-fixed reference frame to which the field is
      *  fixed (optional).
-     *  \param updateInertiaTensor Function that is to be called to update the inertia tensor (typicaly in Body class; default
-     *  empty)
      */
     TimeDependentSphericalHarmonicsGravityField( const double gravitationalParameter,
                                                  const double referenceRadius,
                                                  const Eigen::MatrixXd& nominalCosineCoefficients,
                                                  const Eigen::MatrixXd& nominalSineCoefficients,
-                                                 const std::string& fixedReferenceFrame = "",
-                                                 const double scaledMeanMomentOfInertia = TUDAT_NAN ):
+                                                 const std::string& fixedReferenceFrame = "" ):
         SphericalHarmonicsGravityField( gravitationalParameter,
                                         referenceRadius,
                                         nominalCosineCoefficients,
                                         nominalSineCoefficients,
-                                        fixedReferenceFrame,
-                                        scaledMeanMomentOfInertia ),
+                                        fixedReferenceFrame ),
         nominalSineCoefficients_( nominalSineCoefficients ), nominalCosineCoefficients_( nominalCosineCoefficients )
     {}
 
@@ -90,14 +86,12 @@ public:
                                                  const Eigen::MatrixXd& nominalCosineCoefficients,
                                                  const Eigen::MatrixXd& nominalSineCoefficients,
                                                  const std::shared_ptr< GravityFieldVariationsSet > gravityFieldVariationUpdateSettings,
-                                                 const std::string& fixedReferenceFrame = "",
-                                                 const double scaledMeanMomentOfInertia = TUDAT_NAN ):
+                                                 const std::string& fixedReferenceFrame = "" ):
         SphericalHarmonicsGravityField( gravitationalParameter,
                                         referenceRadius,
                                         nominalCosineCoefficients,
                                         nominalSineCoefficients,
-                                        fixedReferenceFrame,
-                                        scaledMeanMomentOfInertia ),
+                                        fixedReferenceFrame ),
         nominalSineCoefficients_( nominalSineCoefficients ), nominalCosineCoefficients_( nominalCosineCoefficients ),
         gravityFieldVariationsSet_( gravityFieldVariationUpdateSettings )
     {
@@ -109,6 +103,20 @@ public:
      *  Destructor
      */
     ~TimeDependentSphericalHarmonicsGravityField( ) {}
+
+    //! Function to reset the current cosine coefficients (overwritten by the nominal values and corrections at the next update)
+    void setCosineCoefficients( const Eigen::MatrixXd& cosineCoefficients ) override
+    {
+        SphericalHarmonicsGravityField::setCosineCoefficients( cosineCoefficients );
+        resetAllCoefficients_ = true;
+    }
+
+    //! Function to reset the current sine coefficients (overwritten by the nominal values and corrections at the next update)
+    void setSineCoefficients( const Eigen::MatrixXd& sineCoefficients ) override
+    {
+        SphericalHarmonicsGravityField::setSineCoefficients( sineCoefficients );
+        resetAllCoefficients_ = true;
+    }
 
     //! Update gravity field to current time.
     /*!
@@ -134,6 +142,18 @@ public:
         {
             // Reset correction functions.
             correctionFunctions_ = gravityFieldVariationsSet_->getVariationFunctions( );
+
+            // Set block of coefficients that the corrections change (see update)
+            numberOfVariedDegrees_ = 0;
+            numberOfVariedOrders_ = 0;
+            for( const auto& variationObject : gravityFieldVariationsSet_->getVariationObjects( ) )
+            {
+                numberOfVariedDegrees_ =
+                        std::max( numberOfVariedDegrees_, variationObject->getMinimumDegree( ) + variationObject->getNumberOfDegrees( ) );
+                numberOfVariedOrders_ =
+                        std::max( numberOfVariedOrders_, variationObject->getMinimumOrder( ) + variationObject->getNumberOfOrders( ) );
+            }
+            resetAllCoefficients_ = true;
         }
     }
 
@@ -239,6 +259,7 @@ public:
     void setNominalCosineCoefficients( const Eigen::MatrixXd& nominalCosineCoefficients )
     {
         nominalCosineCoefficients_ = nominalCosineCoefficients;
+        resetAllCoefficients_ = true;
     }
 
     //! Set nominal (i.e. with zero variations) cosine coefficient of given degree and order.
@@ -250,9 +271,10 @@ public:
      */
     void setNominalCosineCoefficient( const int degree, const int order, const double coefficient )
     {
-        if( degree <= nominalCosineCoefficients_.rows( ) && order <= nominalCosineCoefficients_.cols( ) )
+        if( degree >= 0 && degree < nominalCosineCoefficients_.rows( ) && order >= 0 && order < nominalCosineCoefficients_.cols( ) )
         {
             nominalCosineCoefficients_( degree, order ) = coefficient;
+            resetAllCoefficients_ = true;
         }
         else
         {
@@ -278,6 +300,7 @@ public:
     void setNominalSineCoefficients( const Eigen::MatrixXd& nominalSineCoefficients )
     {
         nominalSineCoefficients_ = nominalSineCoefficients;
+        resetAllCoefficients_ = true;
     }
 
     //! Set nominal (i.e. with zero variations) sine coefficient of given degree and order.
@@ -289,9 +312,10 @@ public:
      */
     void setNominalSineCoefficient( const int degree, const int order, const double coefficient )
     {
-        if( degree <= nominalSineCoefficients_.rows( ) && order <= nominalSineCoefficients_.cols( ) )
+        if( degree >= 0 && degree < nominalSineCoefficients_.rows( ) && order >= 0 && order < nominalSineCoefficients_.cols( ) )
         {
             nominalSineCoefficients_( degree, order ) = coefficient;
+            resetAllCoefficients_ = true;
         }
         else
         {
@@ -338,6 +362,19 @@ private:
      *  GravityFieldVariations object directly.
      */
     std::vector< std::function< void( const double, Eigen::MatrixXd&, Eigen::MatrixXd& ) > > correctionFunctions_;
+
+    //! Number of degrees (starting at 0) of the block of coefficients that is changed by the correctionFunctions_
+    int numberOfVariedDegrees_ = 0;
+
+    //! Number of orders (starting at 0) of the block of coefficients that is changed by the correctionFunctions_
+    int numberOfVariedOrders_ = 0;
+
+    //! Boolean denoting whether all current coefficients are to be reset to their nominal values at the next update
+    /*!
+     *  Boolean denoting whether all current coefficients are to be reset to their nominal values at the next update. If false,
+     *  only the block that is changed by the correctionFunctions_ is reset (all other coefficients are equal to the nominal ones).
+     */
+    bool resetAllCoefficients_ = true;
 
     //! Object containing all GravityFieldVariations objects and update settings.
     /*!

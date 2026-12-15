@@ -19,6 +19,9 @@ For complete example applications see our [examples page](https://docs.tudat.spa
   - [Prerequisites](#prerequisites)
   - [Compilation Steps](#compilation-steps)
   - [Verify your Build](#verify-your-build)
+  - [Build options](#build-options)
+  - [Optional: OpenMP Support](#optional-openmp-support)
+  - [Optional: Mars Climate Database Interface](#optional-mars-climate-database-interface)
 - [Contributing](#contributing)
 - [Citation](#citation)
 
@@ -92,9 +95,12 @@ python build.py -j <number-of-cores>  # Compile Tudatpy
 python build.py --docs                # Compile Tudatpy and build API docs
 ```
 
-This script compiles `tudatpy`. It will take some time to execute, but you can speed up the process by increasing the number of cores used with the `-j` flag.
-Once the project is built, all the build output is dumped by default in a directory called `build`, which is not tracked by Git.
+This script compiles `tudatpy`. It will take some time to execute, but you can speed up the process by increasing the number of parallel threads used with the `-j` flag.
+For instance, `-j 8` compiles with 8 parallel threads. Assume about 3 GB of RAM per thread: your computer may become unresponsive if the build needs more RAM than is available.
+Once the project is built, all the build output is by default put into a directory called `build`, which is not tracked by Git.
 You can add the `--docs` flag to build the API documentation, which will be saved inside the build directory.
+The default build settings are optimized for a single build of the tudatpy kernel from scratch.
+For settings that are better suited for development and frequent recompilation, see [Build options](#build-options).
 
 7. Install
 
@@ -163,6 +169,104 @@ Total Test time (real) = 490.77 sec
 ````
 
 Note that when running tests in parallel with `-j`, CTest may execute tests in a non-sequential order to minimize total execution time.
+
+### Build options
+
+Running `build.py` without options assumes that you are compiling `tudatpy` from scratch, with the goal of running Python scripts.
+When you change the C++ code of Tudat or `tudatpy` and recompile frequently, other settings reduce the recompilation time.
+By default, `build.py` uses a unity build: CMake merges several source files into one file and compiles them together. This makes a build from scratch faster, but a change to one source file recompiles all source files merged with it.
+`build.py` runs the CMake configuration on every call, so the options of the latest call apply to the build directory.
+`python build.py -h` lists all options; the main ones are:
+
+- `-j <n>`: compile with `n` parallel threads (default: 1). Most source files need less than 2 GB of RAM to compile, the largest ones up to 3.5 GB (4.5 GB for Debug builds).
+  Building the kernel with `-j 8` used up to 17 GB of RAM in our tests.
+- `--no-unity-build`: switch off the unity build for the Tudat libraries (faster recompilation after changing a source file, slower build from scratch).
+- `--reduced-optimization`: compile with `-O1` instead of `-O3` (faster compilation, slightly slower runtime).
+- `--development-compiler-settings`: shorthand for `--no-unity-build --reduced-optimization`. Use this when you change the C++ code and recompile frequently.
+- `--tests`: also build the Tudat C++ unit tests (see [Running `tudat` tests](#running-tudat-tests)).
+- `--targets <target> ...`: build only the given CMake targets, without stubs and API documentation. For instance `--targets kernel` for the `tudatpy` kernel, or `--targets test_<directory>_<name>` for a single unit test (`unitTest<name>.cpp` in `tests/test_tudat/src/.../<directory>`).
+- `--build-dir <dir>`: use `<dir>` instead of `build` as build directory. Changing `--no-unity-build`, `--reduced-optimization`, `--development-compiler-settings` or `--build-type` recompiles everything, so use a separate build directory for each combination you use.
+- `--build-type Debug`: compile with debug symbols, for use with a debugger. Compared to the default `Release` build, this needs about 30 % more RAM per thread, linking the kernel takes about 30 s longer, and the compiled code runs about 2 times slower (with `--reduced-optimization`, Debug builds use `-O1` instead of `-Og`).
+- `--skip-kernel`: do not build the `tudatpy` kernel, its stubs and the API documentation; use it with `--tests` when you only work on Tudat and its unit tests.
+- `--clean`: remove the build directory before building.
+- `--docs`: also build the API documentation, in `<build-dir>/api-docs`.
+- `--skip-stubs`: do not generate the Python stubs (`.pyi` files in `<build-dir>/tudatpy-stubs`), which give code completion and type hints for `tudatpy` in IDEs. This saves time when you rebuild the kernel frequently.
+- `--stubs-only`: only generate the stubs (and the API documentation with `--docs`) for an existing build, without running CMake and without compiling.
+
+For example, when developing:
+
+```
+python build.py --development-compiler-settings --build-dir build-dev --targets kernel -j <n>
+python build.py --development-compiler-settings --build-dir build-dev --tests --targets test_<directory>_<name> -j <n>
+```
+
+### Optional: OpenMP Support
+
+To enable OpenMP, configure and build in a separate directory after activating
+the build environment:
+
+```bash
+cmake -S . -B build-openmp -DCMAKE_PREFIX_PATH="$CONDA_PREFIX" \
+  -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX" -DCMAKE_BUILD_TYPE=Release \
+  -DBoost_NO_BOOST_CMAKE=ON -DTUDAT_BUILD_WITH_OPENMP=ON
+cmake --build build-openmp --parallel 1
+python install.py --build-dir build-openmp
+```
+
+OpenMP defaults to `OFF`. CMake requires an OpenMP-capable C++ compiler and
+runtime when this option is enabled.
+
+To check whether the installed Python package was built with OpenMP:
+
+```python
+import tudatpy
+
+print(tudatpy.is_openmp_available())
+```
+
+With OpenMP enabled, importing TudatPy sets `GOMP_SPINCOUNT=30000` if neither
+`GOMP_SPINCOUNT` nor `OMP_WAIT_POLICY` is already set. This GNU libgomp setting
+reduces wake-up overhead between short parallel loops and applies throughout
+the process. Set either variable before launching Python to choose your own
+wait policy. If another package has already initialized libgomp, the import
+default may have no effect. Gravity models still use one thread by default.
+
+### Optional: Mars Climate Database Interface
+
+Tudat contains an interface to the [Mars Climate Database (MCD)](https://www-mars.lmd.jussieu.fr/MCD_pro/mcd_pro.html), which provides the [`mars_climate_database_climate_model`](https://py.api.tudat.space/en/latest/dynamics/environment_setup/atmosphere.html#tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_climate_model) and [`mars_climate_database_atmosphere_model`](https://py.api.tudat.space/en/latest/dynamics/environment_setup/atmosphere.html#tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_atmosphere_model) functions in `tudatpy.dynamics.environment_setup.atmosphere`.
+This interface is not included in the default build or in the conda packages.
+These two functions only exist in `tudatpy` (and are only listed in the API documentation) when Tudat is built with the MCD interface active, as described below.
+
+> [!IMPORTANT]
+> The MCD code and data are **not** distributed with Tudat, and are not open source.
+> You must obtain the MCD (Fortran code and data files) yourself from the Laboratoire de Météorologie Dynamique, through the [MCD website](https://www-mars.lmd.jussieu.fr/MCD_pro/mcd_pro.html), before you can build Tudat with this interface.
+
+To build Tudat with the MCD interface:
+
+1. Place the MCD files in the `third_parties/mcd` directory of this repository (these paths are ignored by Git, so the MCD files will not be committed):
+
+   ```
+   third_parties/mcd/
+   ├── CMakeLists.txt                      # Provided by Tudat
+   ├── MCD.F90                             # MCD Fortran source (module `mcd`, with subroutine `call_mcd`)
+   ├── interfaces/c_interfaces/mcd.h       # MCD C interface header
+   └── data/                               # MCD data files
+   ```
+
+2. Install a Fortran compiler and the NetCDF libraries required by the MCD in your `tudatpy-dev` environment:
+
+   ```
+   conda install -c conda-forge gfortran netcdf-fortran
+   ```
+
+3. Build with the `--with-mcd` flag (which sets the CMake option `TUDAT_BUILD_WITH_MCD_INTERFACE=ON` and uses the `gfortran` compiler of your conda environment):
+
+   ```
+   python build.py --with-mcd -j <number-of-cores>
+   ```
+
+The absolute path of `third_parties/mcd/data` is stored in the compiled library as the default location of the MCD data files.
+If you move the data files after compiling, provide their location through the `mcd_data_path` argument of [`mars_climate_database_climate_model`](https://py.api.tudat.space/en/latest/dynamics/environment_setup/atmosphere.html#tudatpy.dynamics.environment_setup.atmosphere.mars_climate_database_climate_model).
 
 ## Contributing
 

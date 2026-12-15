@@ -13,6 +13,7 @@ set(environment_HEADERS
         createAerodynamicCoefficientInterface.h
         createBodyShapeModel.h
         createEphemeris.h
+        createSp3Ephemeris.h
         createGravityField.h
         createAerodynamicControlSurfaces.h
         createRotationModel.h
@@ -39,12 +40,16 @@ set(environment_HEADERS
         createClimateModel.h
         createCameras.h
         createRelativisticTimeConverter.h
+        relativisticTimeConverterSettings.h
+        setRelativisticTimeConverters.h
+        spaceTimePropertiesSettings.h
         createMetric.h
         )
 
 # Add header files.
 set(environment_SOURCES
         createEphemeris.cpp
+        createSp3Ephemeris.cpp
         createRotationModel.cpp
         createRotationModelEarthOrientation.cpp
         createGravityFieldVariations.cpp
@@ -71,12 +76,15 @@ set(environment_SOURCES
         createSurfacePropertyDistribution.cpp
         createClimateModel.cpp
         createCameras.cpp
-        createRelativisticTimeConverter.cpp
         createMetric.cpp
         )
 
 if (TUDAT_BUILD_WITH_SERIALIZATION)
     list(APPEND environment_SOURCES gravityFieldVariationSettingsSerialization.cpp)
+endif ()
+
+if (TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS)
+    list(APPEND environment_SOURCES createSystemOfBodiesDoubleDoubleInstantiation.cpp createRelativisticTimeConverter.cpp)
 endif ()
 
 # Add library.
@@ -95,7 +103,7 @@ if(TUDAT_BUILD_WITH_MCD_INTERFACE)
         ${NetCDF_Fortran_LIBRARIES}
         ${NetCDF_C_LIBRARIES}
     )
-    target_include_directories(tudat_environment_setup SYSTEM PRIVATE 
+    target_include_directories(tudat_environment_setup SYSTEM PRIVATE
         "${NetCDF_INCLUDE_DIRS}"
         "${CMAKE_SOURCE_DIR}/third_parties/mcd")
 endif()

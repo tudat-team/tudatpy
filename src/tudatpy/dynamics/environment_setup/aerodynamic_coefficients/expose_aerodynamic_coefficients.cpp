@@ -160,6 +160,12 @@ only needs to provide (for coefficient models that provide this freedom) the phy
 Can be used for a custom coefficient interface with other variables, at the expense of being able to use the FlightConditions class to automatically updates the aerodynamic coefficients during propagation.
 
 )doc" )
+            .value( "specific_gas_constant_dependent",
+                    ta::AerodynamicCoefficientsIndependentVariables::specific_gas_constant_dependent,
+                    R"doc(
+      Specific gas constant of the atmosphere, computed as :math:`R = p / ( \rho T )` from the pressure, density and temperature
+      of the atmosphere model.
+      )doc" )
             .export_values( );
 
     py::enum_< ta::AerodynamicCoefficientFrames >( m,
@@ -204,20 +210,32 @@ The coefficients are defined in aerodynamic frame, with the directions the same 
 )doc" )
             .export_values( );
 
-    py::enum_< ta::AtmosphericCompositionSpecies >( m, "AtmosphericCompositionSpecies", R"doc(No documentation found.)doc" )
-            .value( "o_species", ta::AtmosphericCompositionSpecies::o_species, R"doc(No documentation found.)doc" )
-            .value( "o2_species", ta::AtmosphericCompositionSpecies::o2_species, R"doc(No documentation found.)doc" )
-            .value( "n2_species", ta::AtmosphericCompositionSpecies::n2_species, R"doc(No documentation found.)doc" )
-            .value( "he_species", ta::AtmosphericCompositionSpecies::he_species, R"doc(No documentation found.)doc" )
-            .value( "h_species", ta::AtmosphericCompositionSpecies::h_species, R"doc(No documentation found.)doc" )
-            .value( "ar_species", ta::AtmosphericCompositionSpecies::ar_species, R"doc(No documentation found.)doc" )
-            .value( "n_species", ta::AtmosphericCompositionSpecies::n_species, R"doc(No documentation found.)doc" )
-            .value( "anomalous_o_species", ta::AtmosphericCompositionSpecies::anomalous_o_species, R"doc(No documentation found.)doc" )
+    py::enum_< ta::AtmosphericCompositionSpecies >( m, "AtmosphericCompositionSpecies", R"doc(
+
+         Enumeration of atmospheric chemical species, with anomalous oxygen distinct from atomic oxygen.
+
+      )doc" )
+            .value( "o_species", ta::AtmosphericCompositionSpecies::o_species, R"doc(Atomic oxygen.)doc" )
+            .value( "o2_species", ta::AtmosphericCompositionSpecies::o2_species, R"doc(Molecular oxygen.)doc" )
+            .value( "n2_species", ta::AtmosphericCompositionSpecies::n2_species, R"doc(Molecular nitrogen.)doc" )
+            .value( "he_species", ta::AtmosphericCompositionSpecies::he_species, R"doc(Helium.)doc" )
+            .value( "h_species", ta::AtmosphericCompositionSpecies::h_species, R"doc(Atomic hydrogen.)doc" )
+            .value( "ar_species", ta::AtmosphericCompositionSpecies::ar_species, R"doc(Argon.)doc" )
+            .value( "n_species", ta::AtmosphericCompositionSpecies::n_species, R"doc(Atomic nitrogen.)doc" )
+            .value( "anomalous_o_species",
+                    ta::AtmosphericCompositionSpecies::anomalous_o_species,
+                    R"doc(Anomalous oxygen component of the atmospheric composition.)doc" )
             .export_values( );
 
     py::class_< tss::ControlSurfaceIncrementAerodynamicCoefficientSettings,
                 std::shared_ptr< tss::ControlSurfaceIncrementAerodynamicCoefficientSettings > >(
-            m, "ControlSurfaceIncrementAerodynamicCoefficientSettings", R"doc(No documentation found.)doc" );
+            m, "ControlSurfaceIncrementAerodynamicCoefficientSettings", R"doc(
+
+         Settings returned by
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.custom_control_surface`,
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.tabulated_from_files_control_surface`.
+
+      )doc" );
 
     py::enum_< trf::AerodynamicsReferenceFrameAngles >( m, "AerodynamicsReferenceFrameAngles", R"doc(
 
@@ -427,25 +445,45 @@ void expose_aerodynamic_coefficient_setup( py::module& m )
 
     py::class_< tss::CustomAerodynamicCoefficientSettings,
                 std::shared_ptr< tss::CustomAerodynamicCoefficientSettings >,
-                tss::AerodynamicCoefficientSettings >( m, "CustomAerodynamicCoefficientSettings", R"doc(No documentation found.)doc" );
+                tss::AerodynamicCoefficientSettings >( m, "CustomAerodynamicCoefficientSettings", R"doc(
+
+         Settings returned by
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.custom_aerodynamic_force_coefficients`,
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.custom_aerodynamic_force_and_moment_coefficients`.
+
+      )doc" );
 
     py::class_< tss::ScaledAerodynamicCoefficientInterfaceSettings,
                 std::shared_ptr< tss::ScaledAerodynamicCoefficientInterfaceSettings >,
-                tss::AerodynamicCoefficientSettings >(
-            m, "ScaledAerodynamicCoefficientInterfaceSettings", R"doc(No documentation found.)doc" );
+                tss::AerodynamicCoefficientSettings >( m, "ScaledAerodynamicCoefficientInterfaceSettings", R"doc(
+
+         Settings returned by :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.scaled_by_constant`,
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.scaled_by_vector`,
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.scaled_by_vector_function`.
+
+      )doc" );
 
     py::class_< tss::CustomControlSurfaceIncrementAerodynamicCoefficientSettings,
                 std::shared_ptr< tss::CustomControlSurfaceIncrementAerodynamicCoefficientSettings >,
                 tss::ControlSurfaceIncrementAerodynamicCoefficientSettings >( m,
                                                                               "CustomControlSurfaceIncrementAerodynamicCoefficientSet"
                                                                               "tings",
-                                                                              R"doc(No documentation found.)doc" );
+                                                                              R"doc(
+
+         Settings returned by
+         :func:`~tudatpy.dynamics.environment_setup.aerodynamic_coefficients.custom_control_surface`.
+
+      )doc" );
 
     py::enum_< ta::GasSurfaceInteractionModelType >( m,
                                                      "GasSurfaceInteractionModelType",
                                                      R"doc(
 
         Enum defining Gas-Surface Interaction Model (GSIM) for panelled aerodynamic force
+
+        Each model gives the pressure coefficient :math:`C_{p}` and the shear stress coefficient :math:`C_{\tau}` of a panel,
+        with :math:`\delta` the angle between the panel outward unit normal and the direction the flow comes from.
+        The Storch, Sentman and Cook models are implemented as in ADBSat :cite:p:`sinpetru2022`.
 
 .)doc" )
             .value( "newton",
@@ -467,8 +505,38 @@ void expose_aerodynamic_coefficient_setup( py::module& m )
              C_{\tau} &= 2 \sigma_{T} \sin \delta \cos \delta
 )doc" )
 
-            .value( "sentman", ta::sentman )
-            .value( "cook", ta::cook );
+            .value( "sentman",
+                    ta::sentman,
+                    R"doc(
+        Sentman GSIM, for which
+
+         .. math::
+             C_{p}   &= \left( \cos^{2} \delta + \frac{1}{2 s^{2}} \right) \left( 1 + \mathrm{erf}( s \cos \delta ) \right)
+                        + \frac{\cos \delta}{s \sqrt{\pi}} e^{-s^{2} \cos^{2} \delta}
+                        + \frac{1}{2} \sqrt{ \frac{1}{2} \left( 1 + \alpha_{E} \left( \frac{4 R T_{W}}{V^{2}} - 1 \right) \right) }
+                          \left( \sqrt{\pi} \cos \delta \left( 1 + \mathrm{erf}( s \cos \delta ) \right) + \frac{1}{s} e^{-s^{2} \cos^{2} \delta} \right) \\
+             C_{\tau} &= \sin \delta \cos \delta \left( 1 + \mathrm{erf}( s \cos \delta ) \right) + \frac{\sin \delta}{s \sqrt{\pi}} e^{-s^{2} \cos^{2} \delta}
+
+        with :math:`s = V / \sqrt{2 R T_{\infty}}` the speed ratio, :math:`V` the airspeed, :math:`T_{\infty}` the freestream temperature,
+        :math:`R` the specific gas constant of the atmosphere (from its pressure, density and temperature), :math:`T_{W}` the panel temperature and :math:`\alpha_{E}` the panel energy accommodation coefficient.
+        The square root is the ratio of the reflected to the incoming molecule speed, for re-emitted molecules with an average energy of :math:`2 kT`.
+        Values of :math:`\alpha_{E}` fitted with the :math:`3/2 kT` form of the reflected energy do not carry over directly to this model.
+)doc" )
+            .value( "cook",
+                    ta::cook,
+                    R"doc(
+        Cook GSIM, for which
+
+         .. math::
+             C_{D}   &= 2 \cos \delta \left( 1 + \frac{2}{3} \cos \delta \sqrt{ 1 + \alpha_{E} \left( \frac{T_{W}}{T_{i}} - 1 \right) } \right) \\
+             C_{L}   &= \frac{4}{3} \sin \delta \cos \delta \sqrt{ 1 + \alpha_{E} \left( \frac{T_{W}}{T_{i}} - 1 \right) } \\
+             C_{p}   &= C_{D} \cos \delta + C_{L} \sin \delta \\
+             C_{\tau} &= C_{D} \sin \delta - C_{L} \cos \delta
+
+        with :math:`C_{D}` and :math:`C_{L}` the panel drag and lift coefficients, :math:`T_{i} = V^{2} / ( 3 R )` the kinetic temperature
+        of the incoming flow, :math:`V` the airspeed, :math:`R` the specific gas constant of the atmosphere (from its pressure, density and temperature), :math:`T_{W}` the panel temperature and
+        :math:`\alpha_{E}` the panel energy accommodation coefficient.
+)doc" );
 
     m.def( "panelled",
            py::overload_cast< const ta::GasSurfaceInteractionModelType, const double, const int, const bool >(
@@ -488,10 +556,12 @@ void expose_aerodynamic_coefficient_setup( py::module& m )
  Using the panel geometry and the gas surface interaction model (defined as input to this function), the force coefficient vector is computed as:
 
  .. math::
-    \mathbf{C} = \sum_{k=1}^{N}\frac{A_k f_k}{ A} \left( -C_{p,k} \hat{\mathbf{N}}_k + C_{\tau,k} \left( \left( \hat{\mathbf{v}} \times \hat{\mathbf{N}}_k \right) \times \hat{\mathbf{N}}_k \right) \right)
+    \mathbf{C} = \sum_{k=1}^{N}\frac{A_k f_k}{ A} \left( -C_{p,k} \hat{\mathbf{N}}_k + C_{\tau,k} \hat{\mathbf{t}}_k \right), \qquad
+    \hat{\mathbf{t}}_k = \frac{\hat{\mathbf{v}} - \left( \hat{\mathbf{v}} \cdot \hat{\mathbf{N}}_k \right) \hat{\mathbf{N}}_k}{\sin \delta_k}
 
  with :math:`C_{p,k}` and :math:`C_{\tau,k}` the pressure coefficient and shear stress coefficient on panel :math:`k`,
- :math:`\hat{\mathbf{N}}_k` the panel surface outward unit normal and :math:`\hat{\mathbf{v}}` the freestream velocity normal vector.
+ :math:`\hat{\mathbf{N}}_k` the panel surface outward unit normal, :math:`\hat{\mathbf{v}}` the freestream velocity unit vector,
+ :math:`\delta_k` the angle between :math:`-\hat{\mathbf{v}}` and :math:`\hat{\mathbf{N}}_k`, and :math:`\hat{\mathbf{t}}_k` the unit vector along the panel in the direction of the flow.
  The quantities :math:`A_{k}` and :math:`f_{k}` represent the surface area of panel :math:`k` and its fraction that is shadowed from the freestream velocity by other
  panels of the body, :math:`A` is the reference area.
 
@@ -1197,7 +1267,7 @@ In this example, we create :class:`~tudatpy.dynamics.environment_setup.aerodynam
  .. math::
     {\mathbf{C}} = K \bar{\mathbf{C}}
 
- and (if ``is_scaling_absolute`` is false):
+ and (if ``is_scaling_absolute`` is true):
 
  .. math::
     {\mathbf{C}} = \bar{\mathbf{C}} + K\mathbf{1}_{3\times 1}
@@ -1279,7 +1349,7 @@ In this example, we create :class:`~tudatpy.dynamics.environment_setup.aerodynam
  .. math::
     {\mathbf{C}} = \mathbf{K}\odot\bar{\mathbf{C}}
 
- with :math:`\odot` denoting the component-wise multiplication (Hadamard product).And (if ``is_scaling_absolute`` is false):
+ with :math:`\odot` denoting the component-wise multiplication (Hadamard product), and (if ``is_scaling_absolute`` is true):
 
  .. math::
     {\mathbf{C}} = \bar{\mathbf{C}} + \mathbf{K}

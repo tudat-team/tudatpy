@@ -99,7 +99,7 @@ Enumeration of predefined spherical harmonics models.
 
 Enumeration of predefined spherical harmonics models supported by tudat, for which thee coefficient files are automatically available (downloaded from
 `here <https://github.com/tudat-team/tudat-resources/tree/master/resource/gravity_models>`_). The directory where these files are stored can be
-extracted using the :func:`~tudatpy.data.get_gravity_models_path` function.
+extracted using the :func:`~tudatpy.data_input.resource_paths.get_gravity_models_path` function.
 
         )doc" )
             .value( "egm96",
@@ -287,8 +287,13 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
                            &tss::SphericalHarmonicsGravityFieldSettings::setScaledMeanMomentOfInertia,
                            R"doc(
 
-         Value of the scaled mean moment of inertia :math:`I_{xx}+I_{yy}+I_{zz}/(MR^{2})`. This value does not influence the gravity field itself,
+         Value of the scaled mean moment of inertia :math:`(I_{xx}+I_{yy}+I_{zz})/(3MR^{2})`. This value does not influence the gravity field itself,
          but together with the degree 2 gravity field coefficients defines the body's inertia tensor.
+
+         .. warning::
+
+           This attribute is deprecated and will be removed in a future version of Tudat. Use the ``scaled_mean_moment_of_inertia``
+           input of :func:`~tudatpy.dynamics.environment_setup.rigid_body.from_gravity_field` instead.
 
 
          :type: float
@@ -306,8 +311,12 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
 
     py::class_< tss::FromFileSphericalHarmonicsGravityFieldSettings,
                 std::shared_ptr< tss::FromFileSphericalHarmonicsGravityFieldSettings >,
-                tss::SphericalHarmonicsGravityFieldSettings >(
-            m, "FromFileSphericalHarmonicsGravityFieldSettings", R"doc(No documentation found.)doc" );
+                tss::SphericalHarmonicsGravityFieldSettings >( m, "FromFileSphericalHarmonicsGravityFieldSettings", R"doc(
+
+         Settings returned by :func:`~tudatpy.dynamics.environment_setup.gravity_field.from_file_spherical_harmonic`,
+         :func:`~tudatpy.dynamics.environment_setup.gravity_field.predefined_spherical_harmonic`.
+
+      )doc" );
 
     py::class_< tss::PolyhedronGravityFieldSettings, std::shared_ptr< tss::PolyhedronGravityFieldSettings >, tss::GravityFieldSettings >(
             m,
@@ -472,15 +481,15 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
 
  with :math:`\mathbf{r}` the position vector of the evaluation point, measured from the body's center of mass. The angles :math:`\phi` and :math:`\theta` are the body-fixed latitude and longitude of the evaluation point, and :math:`\bar{P}_{lm}` is the associated Legendre polynomial (at degree/order :math:`l/m`).
 
- For the spherical harmonic gravity field (including other spherical harmonic functions), the normalized mean moment of inertia must be set by the user, to allow an inertia tensor to be computed. This is done using the :attr:`~tudatpy.dynamics.environment_setup.gravity_field.SphericalHarmonicsGravityFieldSettings.scaled_mean_moment_of_inertia` attribute of the :class:`~tudatpy.dynamics.environment_setup.gravity_field.SphericalHarmonicsGravityFieldSettings` class, as in the example below
+ For the spherical harmonic gravity field (including other spherical harmonic functions), the scaled mean moment of inertia must be set by the user, to allow an inertia tensor to be computed. This is done using the :func:`~tudatpy.dynamics.environment_setup.rigid_body.from_gravity_field` rigid body settings, as in the example below
 
  .. code-block:: python
 
    # Add gravity field model settings to body of spherical harmonic type
-   body_settings.get( "Mars" ).gravity_field = ...
+   body_settings.get( "Mars" ).gravity_field_settings = ...
 
    # Add setting for moment of inertia
-   body_settings.get( "Mars" ).gravity_field.scaled_mean_moment_of_inertia = 0.365
+   body_settings.get( "Mars" ).rigid_body_settings = environment_setup.rigid_body.from_gravity_field( 0.365 )
 
  This code snippet will automatically create a rigid body properties for Mars, with the inertia tensor computed from this value of 0.365 and the degree 2 gravity field coefficients. Note that, if gravity field variations are used for the body, time-variability of the degree 1- and 2- coefficients will be reflected in time-variability of the body's center of mass and inertia tensor.
 
@@ -567,6 +576,9 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
  - The first line should be a series of text blocks (typically numerical data). Two of these blocks (by default the first and second one) should be the gravitational parameter and reference radius, respectively. The text block should be separated by spaces, tabs and/or commas
  - Each subsequent line should contain a set of spherical harmonic coefficients (first ordered in ascending order by degree, then in ascending order by order), where the first, second, third and fourth value of the line should be: degree :math:`l`, order :math:`m`, normalized cosine coefficient :math:`\bar{C}_{lm}`, normalized sine coefficient :math:`\bar{S}_{lm}`. Additional entries (for instance with coefficient uncertainties) are ignored.
 
+ For files in the PDS SHADR format, use :func:`~tudatpy.dynamics.environment_setup.gravity_field.from_shadr_file`, which reads the
+ header in its units, and also supports unordered and unnormalized coefficients.
+
  .. warning::
 
     The function expects exponents to be indicated by either "e" or "E". If the exponent is indicated by "d" or "D", the exponent will not be parsed and the function will read wrong coefficients!
@@ -618,6 +630,42 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
    body_settings.get("Moon").gravity_field_settings = environment_setup.gravity_field.from_file_spherical_harmonic(
        r"...\.tudat\resource\gravity_models\Moon\gggrx_1200l_sha.tab", 300, 300)
 
+
+     )doc" );
+
+    m.def( "from_shadr_file",
+           &tss::shadrSphericalHarmonicsGravityFieldSettings,
+           py::arg( "file" ),
+           py::arg( "maximum_degree" ),
+           py::arg( "maximum_order" ),
+           py::arg( "associated_reference_frame" ) = "",
+           R"doc(
+
+ Function to load spherical harmonics gravity field settings from a SHADR file.
+
+ Function to load spherical harmonics gravity field settings from a file in the Planetary Data System (PDS) spherical harmonics
+ ASCII data record (SHADR) format, as described `here <https://atmos.nmsu.edu/PDS/data/jnogrv_0002/DOCUMENT/SHADR.ASC>`__.
+ The coefficients are read as in :func:`~tudatpy.dynamics.environment_setup.gravity_field.from_file_spherical_harmonic`, with
+ the following differences: the reference radius and gravitational parameter are read from the SHADR header (in km and km^3/s^2),
+ the coefficients may be listed in any order (and covariance records are skipped), and unnormalized coefficients (normalization
+ state 0 in the header) are converted to fully normalized coefficients
+ (see :func:`~tudatpy.astro.gravitation.normalize_spherical_harmonic_coefficients`).
+
+ Parameters
+ ----------
+ file : str
+     Full file path and name where the SHADR gravity field file is located
+ maximum_degree : int
+     Maximum degree of the coefficients that are to be loaded (may not exceed that of the file)
+ maximum_order : int
+     Maximum order of the coefficients that are to be loaded (may not exceed that of the file)
+ associated_reference_frame : str, default = ""
+     Name of the body-fixed reference frame to which the gravity field is to be fixed. If left empty, this reference frame will automatically be set to the body-fixed frame defined by this body's rotation (see :ref:`rotation_model` for specifying rotation models).
+
+ Returns
+ -------
+ SphericalHarmonicsGravityFieldSettings
+     Instance of the :class:`~tudatpy.dynamics.environment_setup.gravity_field.GravityFieldSettings` derived :class:`~tudatpy.dynamics.environment_setup.gravity_field.SphericalHarmonicsGravityFieldSettings` class
 
      )doc" );
 
@@ -973,7 +1021,7 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
  elliptic_integral_s_from_d_and_b : bool, default = True
      Flag indicating whether to compute S(m) from D(m) and B(m) (if true),
      or from K(m) and E(m) (if false). The former has a lower loss of accuracy due to numerical cancellation.
-     
+
  Returns
  -------
  GravityFieldSettings

@@ -106,6 +106,54 @@ BOOST_AUTO_TEST_CASE( testSphericalHarmonicsSurfacePropertyDistribution )
     }
 }
 
+//! Test spherical harmonics surface property distribution in latitude and local time
+BOOST_AUTO_TEST_CASE( testLocalTimeSphericalHarmonicsSurfacePropertyDistribution )
+{
+    Eigen::MatrixXd cosineCoefficients( 3, 3 );
+    cosineCoefficients << 0.7, 0.0, 0.0, 0.1, -0.6, 0.0, -0.3, 0.05, 0.02;
+    Eigen::MatrixXd sineCoefficients( 3, 3 );
+    sineCoefficients << 0.0, 0.0, 0.0, 0.0, 0.08, 0.0, 0.0, -0.04, 0.01;
+
+    // Direction of the reference body in the body-fixed frame, at the longitude of the reference body
+    Eigen::Vector3d referenceBodyDirection;
+    double referenceBodyLongitude = 3.0 * PI / 4.0;
+    referenceBodyDirection << 2.0 * std::cos( referenceBodyLongitude ), 2.0 * std::sin( referenceBodyLongitude ), 0.4;
+
+    SphericalHarmonicsSurfacePropertyDistribution localTimeDistribution(
+            cosineCoefficients, sineCoefficients, [ &referenceBodyDirection ]( ) { return referenceBodyDirection; } );
+    SphericalHarmonicsSurfacePropertyDistribution bodyFixedDistribution( cosineCoefficients, sineCoefficients );
+
+    BOOST_CHECK( !localTimeDistribution.isTimeInvariant( ) );
+    BOOST_CHECK( bodyFixedDistribution.isTimeInvariant( ) );
+
+    for( const double time : { 0.0, 1.0 } )
+    {
+        if( time > 0.0 )
+        {
+            // Move the reference body; the distribution follows after an update at a new time
+            referenceBodyLongitude = -PI / 3.0;
+            referenceBodyDirection << 0.5 * std::cos( referenceBodyLongitude ), 0.5 * std::sin( referenceBodyLongitude ), -0.1;
+        }
+        localTimeDistribution.updateMembers( time );
+
+        // Value at body-fixed longitude theta equals the body-fixed expansion at the local-time angle theta - theta_r + pi
+        for( const double latitude : { -1.0, 0.0, 0.4, 1.3 } )
+        {
+            for( const double longitude : { -3.0, -1.0, 0.0, 2.0 } )
+            {
+                BOOST_CHECK_CLOSE_FRACTION( localTimeDistribution.getValue( latitude, longitude ),
+                                            bodyFixedDistribution.getValue( latitude, longitude - referenceBodyLongitude + PI ),
+                                            1.0e-14 );
+            }
+        }
+
+        // At the equator below the reference body (local noon, lambda = pi), expected value calculated manually:
+        // C00 + C11 cos(pi) P11(0) + C20 P20(0) + C22 cos(2 pi) P22(0), with P11(0) = 1, P20(0) = -1/2, P22(0) = 3
+        BOOST_CHECK_CLOSE_FRACTION(
+                localTimeDistribution.getValue( 0.0, referenceBodyLongitude ), 0.7 + 0.6 - 0.5 * ( -0.3 ) + 3.0 * 0.02, 1.0e-14 );
+    }
+}
+
 //! Test if second-degree zonal surface property distribution is zonal
 BOOST_AUTO_TEST_CASE( testSecondDegreeZonalPeriodicSurfacePropertyDistribution_Zonality )
 {

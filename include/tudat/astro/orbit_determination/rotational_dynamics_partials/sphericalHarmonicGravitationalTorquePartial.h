@@ -15,6 +15,7 @@
 #include "tudat/astro/orbit_determination/acceleration_partials/sphericalHarmonicAccelerationPartial.h"
 #include "tudat/astro/orbit_determination/rotational_dynamics_partials/torquePartial.h"
 #include "tudat/math/basic/linearAlgebra.h"
+#include "tudat/simulation/environment_setup/rigidBodyProperties.h"
 
 namespace tudat
 {
@@ -50,9 +51,12 @@ public:
             const std::shared_ptr< gravitation::SphericalHarmonicGravitationalTorqueModel > torqueModel,
             const std::shared_ptr< acceleration_partials::SphericalHarmonicsGravityPartial > accelerationPartial,
             const std::string acceleratedBody,
-            const std::string acceleratingBody ):
+            const std::string acceleratingBody,
+            const std::shared_ptr< simulation_setup::RigidBodyProperties > rigidBodyPropertiesOfBodyExertingTorque ):
         TorquePartial( acceleratedBody, acceleratingBody, basic_astrodynamics::spherical_harmonic_gravitational_torque ),
-        torqueModel_( torqueModel ), accelerationPartial_( accelerationPartial )
+        torqueModel_( torqueModel ), accelerationPartial_( accelerationPartial ),
+        perturberMassIsGravityDerived_( std::dynamic_pointer_cast< simulation_setup::FromGravityFieldRigidBodyProperties >(
+                                                rigidBodyPropertiesOfBodyExertingTorque ) != nullptr )
     {
         currentRotationMatrixDerivativesWrtQuaternion_.resize( 4 );
     }
@@ -67,7 +71,7 @@ public:
      *  \return Pair of parameter partial function and number of columns in partial (0 for no dependency, 1 otherwise).
      */
     std::pair< std::function< void( Eigen::MatrixXd& ) >, int > getParameterPartialFunction(
-            std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter );
+            std::shared_ptr< estimatable_parameters::EstimatableParameter< double > > parameter ) override;
 
     //! Function for setting up and retrieving a function returning a partial w.r.t. a vector parameter.
     /*!
@@ -77,7 +81,7 @@ public:
      *  \return Pair of parameter partial function and number of columns in partial (0 for no dependency).
      */
     std::pair< std::function< void( Eigen::MatrixXd& ) >, int > getParameterPartialFunction(
-            std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter );
+            std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd > > parameter ) override;
 
     //! Function for calculating the partial of the torque w.r.t. the orientation of the accelerated body.
     /*!
@@ -89,10 +93,10 @@ public:
      *  \param startRow First row in partialMatrix block where the computed partial is to be added.
      *  \param startColumn First column in partialMatrix block where the computed partial is to be added.
      */
-    virtual void wrtOrientationOfAcceleratedBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
-                                                  const bool addContribution = 1,
-                                                  const int startRow = 0,
-                                                  const int startColumn = 0 )
+    void wrtOrientationOfAcceleratedBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
+                                          const bool addContribution = 1,
+                                          const int startRow = 0,
+                                          const int startColumn = 0 ) override
     {
         if( addContribution )
         {
@@ -104,6 +108,18 @@ public:
         }
     }
 
+    //! Function to reset the constituent acceleration partial (and its Love number partial interfaces) to the current time
+    void resetCurrentTimeOfMemberObjects( ) override
+    {
+        accelerationPartial_->resetCurrentTime( );
+    }
+
+    //! Function to update the parameter partials of the constituent acceleration partial (and its Love number partial interfaces)
+    void updateParameterPartialsOfMemberObjects( ) override
+    {
+        accelerationPartial_->updateParameterPartials( );
+    }
+
     //! Function for determining if the torque is dependent on a non-rotational integrated state.
     /*!
      *  Function for determining if the torque is dependent on a non-rotational integrated state.
@@ -112,7 +128,7 @@ public:
      *  \return True if dependency exists (non-zero partial), false otherwise.
      */
     bool isStateDerivativeDependentOnIntegratedAdditionalStateTypes( const std::pair< std::string, std::string >& stateReferencePoint,
-                                                                     const propagators::IntegratedStateType integratedStateType )
+                                                                     const propagators::IntegratedStateType integratedStateType ) override
     {
         bool isStateDerivativeDependent = 0;
         if( ( ( stateReferencePoint.first == bodyUndergoingTorque_ || ( stateReferencePoint.first == bodyExertingTorque_ ) ) &&
@@ -138,14 +154,14 @@ public:
      */
     void wrtNonRotationalStateOfAdditionalBody( Eigen::Block< Eigen::MatrixXd > partialMatrix,
                                                 const std::pair< std::string, std::string >& stateReferencePoint,
-                                                const propagators::IntegratedStateType integratedStateType );
+                                                const propagators::IntegratedStateType integratedStateType ) override;
 
     //! Update partial model to current time
     /*!
      * Update partial model to current time, retrieving information from consituent functions
      * \param currentTime Time to which partial is to be updated
      */
-    void update( const double currentTime = TUDAT_NAN );
+    void update( const double currentTime = TUDAT_NAN ) override;
 
 protected:
     //! Function to compute torque partial from constituent spherical harmonic acceleration partial
@@ -156,6 +172,11 @@ protected:
      * partial derivative).
      */
     void getParameterPartialFromAccelerationPartialFunction(
+            Eigen::MatrixXd& partialMatrix,
+            const std::pair< std::function< void( Eigen::MatrixXd& ) >, int >& accelerationPartialFunction );
+
+    //! Function to compute the partial w.r.t. the gravitational parameter of the body exerting the torque
+    void getPerturberGravitationalParameterPartial(
             Eigen::MatrixXd& partialMatrix,
             const std::pair< std::function< void( Eigen::MatrixXd& ) >, int >& accelerationPartialFunction );
 
@@ -193,6 +214,9 @@ protected:
 
     //! Partial for associated spherical harmonic acceleration
     const std::shared_ptr< acceleration_partials::SphericalHarmonicsGravityPartial > accelerationPartial_;
+
+    //! Boolean denoting whether the mass of the body exerting the torque is computed from its gravitational parameter
+    const bool perturberMassIsGravityDerived_;
 };
 
 }  // namespace acceleration_partials

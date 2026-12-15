@@ -19,6 +19,8 @@
 #include <pybind11/stl.h>
 
 #include "scalarTypes.h"
+#include "tudatpy/kernelExternTemplatesObservationSimulators.h"
+#include "tudatpy/kernelExternTemplatesSimulateObservations.h"
 #include "tudat/simulation/estimation_setup/createObservationModelFactory.h"
 #include "tudat/simulation/estimation_setup/simulateObservations.h"
 #include "tudat/simulation/estimation_setup/observationSimulationSettings.h"
@@ -41,7 +43,27 @@ void expose_observation_simulation_settings_factory_bindings( py::module& m )
            &tss::getObservationSimulationSettingsFromObservations< STATE_SCALAR_TYPE, TIME_TYPE >,
            py::arg( "observation_collection" ),
            py::arg( "bodies" ),
-           R"doc(No documentation found.)doc" );
+           R"doc(
+
+         Create observation simulation settings matching the observable types, links and epochs in
+         ``observation_collection``.
+
+         The supplied ``bodies`` are used to resolve links and supporting observation data. Returns a list of
+         ObservationSimulationSettings.
+
+         Parameters
+         ----------
+         observation_collection : ObservationCollection
+             Collection defining the observation types, link ends and epochs.
+         bodies : SystemOfBodies
+             System of bodies defining the physical environment.
+
+         Returns
+         -------
+         list[ObservationSimulationSettings]
+             Observation simulation settings with the types, link ends and epochs from the collection.
+
+      )doc" );
 
     m.def( "change_simulation_settings_observable_types",
            &tom::changeObservableTypesOfObservationSimulationSettings< STATE_SCALAR_TYPE, TIME_TYPE >,

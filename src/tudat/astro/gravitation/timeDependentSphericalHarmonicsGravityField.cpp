@@ -36,14 +36,27 @@ void TimeDependentSphericalHarmonicsGravityField::clearVariations( )
 {
     gravityFieldVariationsSet_ = std::shared_ptr< GravityFieldVariationsSet >( );
     correctionFunctions_.clear( );
+    resetAllCoefficients_ = true;
 }
 
 //! Update gravity field to current time.
 void TimeDependentSphericalHarmonicsGravityField::update( const double time )
 {
-    // Initialize current coefficients to nominal values.
-    sineCoefficients_ = nominalSineCoefficients_;
-    cosineCoefficients_ = nominalCosineCoefficients_;
+    // Initialize current coefficients to nominal values. All coefficients outside the block changed by the corrections are equal to
+    // the nominal ones, unless the nominal or current coefficients have been reset.
+    if( resetAllCoefficients_ )
+    {
+        sineCoefficients_ = nominalSineCoefficients_;
+        cosineCoefficients_ = nominalCosineCoefficients_;
+        resetAllCoefficients_ = false;
+    }
+    else
+    {
+        sineCoefficients_.block( 0, 0, numberOfVariedDegrees_, numberOfVariedOrders_ ) =
+                nominalSineCoefficients_.block( 0, 0, numberOfVariedDegrees_, numberOfVariedOrders_ );
+        cosineCoefficients_.block( 0, 0, numberOfVariedDegrees_, numberOfVariedOrders_ ) =
+                nominalCosineCoefficients_.block( 0, 0, numberOfVariedDegrees_, numberOfVariedOrders_ );
+    }
 
     // Iterate over all corrections.
     for( unsigned int i = 0; i < correctionFunctions_.size( ); i++ )

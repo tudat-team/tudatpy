@@ -13,9 +13,11 @@
 #include "tudat/astro/gravitation/triAxialEllipsoidGravity.h"
 #include "tudat/simulation/environment_setup/body.h"
 #include "tudat/simulation/environment_setup/createGravityField.h"
+#include <boost/algorithm/string.hpp>
 
 #include "tudat/io/ellipsoidalHarmonicsFileReader.h"
 #include "tudat/io/basicInputOutput.h"
+#include "tudat/math/basic/legendrePolynomials.h"
 #include "tudat/astro/basic_astro/polyhedronFuntions.h"
 
 namespace tudat
@@ -170,7 +172,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
                                                   const int maximumOrder,
                                                   std::pair< Eigen::MatrixXd, Eigen::MatrixXd >& coefficients,
                                                   const int gravitationalParameterIndex,
-                                                  const int referenceRadiusIndex )
+                                                  const int referenceRadiusIndex,
+                                                  const bool setZeroDegreeCosineCoefficientToOne )
 {
     // Attempt to open gravity file.
     std::fstream stream( fileName.c_str( ), std::ios::in );
@@ -221,7 +224,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
     int counter = 0;
     std::string previousLine = "";
     // Read coefficients up to required maximum degree and order.
-    while( !stream.fail( ) && !stream.eof( ) && ( currentDegree <= maximumDegree && currentOrder < maximumOrder ) )
+    while( !stream.fail( ) && !stream.eof( ) &&
+           ( currentDegree < maximumDegree || ( currentDegree == maximumDegree && currentOrder < maximumOrder ) ) )
     {
         // Read current line
         std::getline( stream, line );
@@ -280,10 +284,84 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
     }
 
     // Set cosine coefficient at (0,0) to 1.
-    cosineCoefficients( 0, 0 ) = 1.0;
+    if( setZeroDegreeCosineCoefficientToOne )
+    {
+        cosineCoefficients( 0, 0 ) = 1.0;
+    }
     coefficients = std::make_pair( cosineCoefficients, sineCoefficients );
 
     return std::make_pair( gravitationalParameter, referenceRadius );
+}
+
+//! Function to read a spherical harmonics ASCII data record (SHADR) gravity field file
+std::pair< double, double > readShadrGravityFieldFile( const std::string& fileName,
+                                                       const int maximumDegree,
+                                                       const int maximumOrder,
+                                                       std::pair< Eigen::MatrixXd, Eigen::MatrixXd >& coefficients )
+{
+    // Read header record: reference radius (km), GM (km^3/s^2), GM uncertainty, degree, order, normalization state,
+    // reference longitude, reference latitude
+    std::ifstream stream( fileName );
+    std::string line;
+    std::getline( stream, line );
+    std::vector< std::string > header;
+    boost::algorithm::split(
+            header, boost::algorithm::trim_copy( line ), boost::algorithm::is_any_of( ", \t" ), boost::algorithm::token_compress_on );
+    if( header.size( ) < 6 )
+    {
+        throw std::runtime_error( "Error when reading SHADR gravity field file " + fileName + ", could not read header record." );
+    }
+    const int fileMaximumDegree = std::stoi( header.at( 3 ) );
+    const int fileMaximumOrder = std::stoi( header.at( 4 ) );
+    if( maximumDegree > fileMaximumDegree || maximumOrder > fileMaximumOrder )
+    {
+        throw std::runtime_error( "Error when reading SHADR gravity field file " + fileName + ", requested degree/order (" +
+                                  std::to_string( maximumDegree ) + "/" + std::to_string( maximumOrder ) + ") exceeds that of the file (" +
+                                  std::to_string( fileMaximumDegree ) + "/" + std::to_string( fileMaximumOrder ) + ")." );
+    }
+
+    // Normalization state 0 denotes unnormalized, and 1 normalized, coefficients
+    const int normalizationState = std::stoi( header.at( 5 ) );
+    if( normalizationState != 0 && normalizationState != 1 )
+    {
+        throw std::runtime_error( "Error when reading SHADR gravity field file " + fileName +
+                                  ", only files with unnormalized (normalization state 0) or normalized (normalization state 1) "
+                                  "coefficients are supported." );
+    }
+
+    // Read coefficient records (degree, order, C, S, C uncertainty, S uncertainty), which may be in any order. Covariance
+    // records (with 8 fields) are skipped.
+    Eigen::MatrixXd cosineCoefficients = Eigen::MatrixXd::Zero( maximumDegree + 1, maximumOrder + 1 );
+    Eigen::MatrixXd sineCoefficients = Eigen::MatrixXd::Zero( maximumDegree + 1, maximumOrder + 1 );
+    std::vector< std::string > fields;
+    while( std::getline( stream, line ) )
+    {
+        boost::algorithm::split(
+                fields, boost::algorithm::trim_copy( line ), boost::algorithm::is_any_of( ", \t" ), boost::algorithm::token_compress_on );
+        if( fields.back( ).empty( ) )
+        {
+            fields.pop_back( );
+        }
+        if( fields.size( ) == 6 )
+        {
+            const int degree = std::stoi( fields.at( 0 ) );
+            const int order = std::stoi( fields.at( 1 ) );
+            if( degree <= maximumDegree && order <= maximumOrder )
+            {
+                cosineCoefficients( degree, order ) = std::stod( fields.at( 2 ) );
+                sineCoefficients( degree, order ) = std::stod( fields.at( 3 ) );
+            }
+        }
+    }
+    cosineCoefficients( 0, 0 ) = 1.0;
+    coefficients = std::make_pair( cosineCoefficients, sineCoefficients );
+    if( normalizationState == 0 )
+    {
+        coefficients = basic_mathematics::convertUnnormalizedToGeodesyNormalizedCoefficients( coefficients.first, coefficients.second );
+    }
+
+    // Convert gravitational parameter and reference radius from km^3/s^2 and km to SI units
+    return std::make_pair( std::stod( header.at( 1 ) ) * 1.0E9, std::stod( header.at( 0 ) ) * 1.0E3 );
 }
 
 //! Function to create a gravity field model.
@@ -400,8 +478,7 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
                                 sphericalHarmonicFieldSettings->getReferenceRadius( ),
                                 sphericalHarmonicFieldSettings->getCosineCoefficients( ),
                                 sphericalHarmonicFieldSettings->getSineCoefficients( ),
-                                associatedReferenceFrame,
-                                sphericalHarmonicFieldSettings->getScaledMeanMomentOfInertia( ) );
+                                associatedReferenceFrame );
                     }
                     else
                     {
@@ -418,8 +495,7 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
                                 sphericalHarmonicFieldSettings->getReferenceRadius( ),
                                 sphericalHarmonicFieldSettings->getCosineCoefficients( ),
                                 sphericalHarmonicFieldSettings->getSineCoefficients( ),
-                                associatedReferenceFrame,
-                                sphericalHarmonicFieldSettings->getScaledMeanMomentOfInertia( ) );
+                                associatedReferenceFrame );
                     }
                 }
             }
@@ -440,8 +516,6 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
             }
             else
             {
-                std::function< void( ) > inertiaTensorUpdateFunction;
-
                 std::string associatedReferenceFrame = polyhedronFieldSettings->getAssociatedReferenceFrame( );
                 if( associatedReferenceFrame == "" )
                 {
@@ -461,8 +535,7 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
                 gravityFieldModel = std::make_shared< PolyhedronGravityField >( polyhedronFieldSettings->getGravitationalParameter( ),
                                                                                 polyhedronFieldSettings->getVerticesCoordinates( ),
                                                                                 polyhedronFieldSettings->getVerticesDefiningEachFacet( ),
-                                                                                associatedReferenceFrame,
-                                                                                inertiaTensorUpdateFunction );
+                                                                                associatedReferenceFrame );
             }
             break;
         }
@@ -481,8 +554,6 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
             }
             else
             {
-                std::function< void( ) > inertiaTensorUpdateFunction = std::function< void( ) >( );
-
                 std::string associatedReferenceFrame = ringFieldSettings->getAssociatedReferenceFrame( );
                 if( associatedReferenceFrame == "" )
                 {
@@ -502,8 +573,7 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
                 gravityFieldModel = std::make_shared< RingGravityField >( ringFieldSettings->getGravitationalParameter( ),
                                                                           ringFieldSettings->getRingRadius( ),
                                                                           ringFieldSettings->getEllipticIntegralSFromDAndB( ),
-                                                                          associatedReferenceFrame,
-                                                                          inertiaTensorUpdateFunction );
+                                                                          associatedReferenceFrame );
             }
 
             break;
@@ -525,8 +595,6 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
             }
             else
             {
-                std::function< void( ) > inertiaTensorUpdateFunction = std::function< void( ) >( );
-
                 std::string associatedReferenceFrame = ellipsoidalHarmonicsFieldSettings->getAssociatedReferenceFrame( );
                 if( associatedReferenceFrame == "" )
                 {
@@ -551,8 +619,7 @@ std::shared_ptr< gravitation::GravityFieldModel > createGravityFieldModel(
                         ellipsoidalHarmonicsFieldSettings->getQuadratureOrder( ),
                         ellipsoidalHarmonicsFieldSettings->getRadialTableGridPoints( ),
                         ellipsoidalHarmonicsFieldSettings->getRadialTableLargestRadius( ),
-                        associatedReferenceFrame,
-                        inertiaTensorUpdateFunction );
+                        associatedReferenceFrame );
             }
 
             break;
@@ -649,11 +716,19 @@ std::shared_ptr< RigidBodyProperties > createRigidBodyProperties(
             break;
         }
         case from_gravity_field_rigid_body_properties: {
-            if( std::dynamic_pointer_cast< FromGravityFieldRigidBodyProperties >( bodies.at( body )->getMassProperties( ) ) == nullptr )
+            const std::shared_ptr< FromGravityFieldRigidBodyPropertiesSettings > fromGravityFieldSettings =
+                    std::dynamic_pointer_cast< FromGravityFieldRigidBodyPropertiesSettings >( massPropertiesSettings );
+            if( fromGravityFieldSettings == nullptr )
             {
-                throw std::runtime_error(
-                        "Error when creating from_gravity_field_rigid_body_properties, associated mass properties should already exist" );
+                throw std::runtime_error( "Error when creating gravity-derived rigid-body properties: settings type is incompatible." );
             }
+            if( bodies.at( body )->getGravityFieldModel( ) == nullptr )
+            {
+                throw std::runtime_error( "Error when creating gravity-derived rigid-body properties for " + body +
+                                          ": no gravity field exists." );
+            }
+            rigidBodyProperties = std::make_shared< FromGravityFieldRigidBodyProperties >(
+                    bodies.at( body )->getGravityFieldModel( ), fromGravityFieldSettings->getScaledMeanMomentOfInertia( ) );
             break;
         }
         case mass_dependent_rigid_body_properties: {

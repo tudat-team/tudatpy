@@ -24,7 +24,6 @@
 #include <iostream>
 
 #include "tudat/astro/gravitation/gravityFieldModel.h"
-#include "tudat/astro/basic_astro/physicalConstants.h"
 #include "tudat/astro/basic_astro/polyhedronFuntions.h"
 #include "tudat/math/basic/polyhedron.h"
 
@@ -130,24 +129,19 @@ public:
      * @param verticesCoordinates Cartesian coordinates of each vertex (one row per vertex, 3 columns).
      * @param verticesDefiningEachFacet Index (0 based) of the vertices constituting each facet (one row per facet, 3 columns).
      * @param fixedReferenceFrame Identifier for body-fixed reference frame to which the field is fixed (optional).
-     * @param updateInertiaTensor Function that is to be called to update the inertia tensor (typicaly in Body class;
-     * default empty)
      */
     PolyhedronGravityField( const double gravitationalParameter,
                             const Eigen::MatrixXd& verticesCoordinates,
                             const Eigen::MatrixXi& verticesDefiningEachFacet,
-                            const std::string& fixedReferenceFrame = "",
-                            const std::function< void( ) > updateInertiaTensor = std::function< void( ) >( ) ):
-        GravityFieldModel( gravitationalParameter, updateInertiaTensor ), gravitationalParameter_( gravitationalParameter ),
-        verticesCoordinates_( verticesCoordinates ), verticesDefiningEachFacet_( verticesDefiningEachFacet ),
-        fixedReferenceFrame_( fixedReferenceFrame )
+                            const std::string& fixedReferenceFrame = "" ):
+        GravityFieldModel( gravitationalParameter ), verticesCoordinates_( verticesCoordinates ),
+        verticesDefiningEachFacet_( verticesDefiningEachFacet ), fixedReferenceFrame_( fixedReferenceFrame )
     {
         // Check if provided arguments are valid
         basic_mathematics::checkValidityOfPolyhedronSettings( verticesCoordinates, verticesDefiningEachFacet );
 
         // Compute volume
         volume_ = basic_astrodynamics::computePolyhedronVolume( verticesCoordinates, verticesDefiningEachFacet );
-        density_ = gravitationalParameter_ / physical_constants::GRAVITATIONAL_CONSTANT / volume_;
 
         // Compute edges in polyhedron
         computeVerticesAndFacetsDefiningEachEdge( );
@@ -161,8 +155,6 @@ public:
         // Create cache object
         polyhedronGravityCache_ =
                 std::make_shared< PolyhedronGravityCache >( verticesCoordinates_, verticesDefiningEachFacet_, verticesDefiningEachEdge_ );
-
-        inertiaTensor_ = basic_astrodynamics::computePolyhedronInertiaTensor( verticesCoordinates_, verticesDefiningEachFacet_, density_ );
     }
 
     /*! Function to calculate the gravitational potential.
@@ -269,20 +261,15 @@ public:
     }
 
     //! Function to return the facet dyads.
-    const std::vector< Eigen::MatrixXd >& getFacetDyads( )
+    const std::vector< Eigen::Matrix3d >& getFacetDyads( )
     {
         return facetDyads_;
     }
 
     //! Function to return the edge dyads.
-    const std::vector< Eigen::MatrixXd >& getEdgeDyads( )
+    const std::vector< Eigen::Matrix3d >& getEdgeDyads( )
     {
         return edgeDyads_;
-    }
-
-    virtual Eigen::Matrix3d getInertiaTensor( )
-    {
-        return inertiaTensor_;
     }
 
 protected:
@@ -314,15 +301,8 @@ private:
      */
     void computeEdgeDyads( );
 
-    //! Gravitational parameter of the polyhedron.
-    double gravitationalParameter_;
-
     //! Volume of the polyhedron.
     double volume_;
-
-    double density_;
-
-    Eigen::Matrix3d inertiaTensor_;
 
     //! Cartesian coordinates of each vertex (one row per vertex, 3 columns).
     Eigen::MatrixXd verticesCoordinates_;
@@ -340,10 +320,10 @@ private:
     std::vector< Eigen::Vector3d > facetNormalVectors_;
 
     //! Vector with the facet dyad of each facet.
-    std::vector< Eigen::MatrixXd > facetDyads_;
+    std::vector< Eigen::Matrix3d > facetDyads_;
 
     //! Vector with the edge dyad of each edge.
-    std::vector< Eigen::MatrixXd > edgeDyads_;
+    std::vector< Eigen::Matrix3d > edgeDyads_;
 
     //! Polyhedron cache.
     std::shared_ptr< PolyhedronGravityCache > polyhedronGravityCache_;

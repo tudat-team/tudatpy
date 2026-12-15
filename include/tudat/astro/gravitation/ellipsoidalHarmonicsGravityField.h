@@ -197,8 +197,6 @@ public:
      * \param radialTableLargestRadius Largest ellipsoidal radius the table covers. Beyond it the
      *      radial parts are integrated exactly. Zero uses fifty times the longest semi-axis.
      * \param fixedReferenceFrame Identifier of the body-fixed frame the field is given in.
-     * \param updateInertiaTensor Function called to update the inertia tensor, usually supplied
-     *      by the Body class.
      */
     EllipsoidalHarmonicsGravityField( const Eigen::Vector3d& referenceEllipsoidSemiAxes,
                                       const basic_mathematics::EllipsoidalHarmonicCoefficients& coefficients,
@@ -207,8 +205,7 @@ public:
                                       const int quadratureOrder = 24,
                                       const int radialTableGridPoints = 3200,
                                       const double radialTableLargestRadius = 0.0,
-                                      const std::string& fixedReferenceFrame = "",
-                                      const std::function< void( ) > updateInertiaTensor = std::function< void( ) >( ) );
+                                      const std::string& fixedReferenceFrame = "" );
 
     //! Gravitational potential at a body-fixed position.
     /*!

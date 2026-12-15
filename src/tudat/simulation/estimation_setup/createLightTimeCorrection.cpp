@@ -23,6 +23,8 @@
 #include "tudat/astro/basic_astro/sphericalBodyShapeModel.h"
 #include "tudat/astro/basic_astro/oblateSpheroidBodyShapeModel.h"
 #include "tudat/math/basic/coordinateConversions.h"
+#include "tudat/astro/ground_stations/groundStation.h"
+#include "tudat/astro/system_models/vehicleSystems.h"
 
 namespace tudat
 {
@@ -85,6 +87,8 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                 }
 
                 // Create light-time correction function
+                std::shared_ptr< FirstOrderRelativisticLightTimeCorrectionSettings > relativisticCorrectionSettings =
+                        std::dynamic_pointer_cast< FirstOrderRelativisticLightTimeCorrectionSettings >( correctionSettings );
                 std::shared_ptr< relativity::PPNParameterSet > ppnParameterSet = bodies.getSpaceTimeProperties( )->getPpnParameterSet( );
                 lightTimeCorrection = std::make_shared< FirstOrderLightTimeCorrectionCalculator >(
                         perturbingBodyStateFunctions,
@@ -93,8 +97,8 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                         transmitter.bodyName_,
                         receiver.bodyName_,
                         std::bind( &relativity::PPNParameterSet::getParameterGamma, ppnParameterSet ),
-                        std::dynamic_pointer_cast< FirstOrderRelativisticLightTimeCorrectionSettings >( correctionSettings )
-                                ->getBendingFlag( ) );
+                        relativisticCorrectionSettings->getBendingFlag( ),
+                        relativisticCorrectionSettings->getComputeMassiveBodyAtClosestApproach( ) );
             }
             else
             {
@@ -182,6 +186,63 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                 lightTimeCorrection = nullptr;
             }
 
+            break;
+        }
+        case measured_tropospheric: {
+            std::shared_ptr< MeasuredTroposphericCorrectionSettings > settings =
+                    std::dynamic_pointer_cast< MeasuredTroposphericCorrectionSettings >( correctionSettings );
+            if( settings == nullptr )
+            {
+                throw std::runtime_error( "Error, correction settings type (measured tropospheric) does not coincide with data type." );
+            }
+
+            // Only apply correction to links with one link end on the body with the atmosphere
+            if( transmitter.bodyName_ == receiver.bodyName_ ||
+                ( transmitter.bodyName_ != settings->getBodyWithAtmosphere( ) &&
+                  receiver.bodyName_ != settings->getBodyWithAtmosphere( ) ) )
+            {
+                break;
+            }
+
+            // Create fallback correction, which is used directly if there are no measurements for the ground station
+            bool isUplink = transmitter.bodyName_ == settings->getBodyWithAtmosphere( );
+            LinkEndId station = isUplink ? transmitter : receiver;
+            lightTimeCorrection = createLightTimeCorrections(
+                    settings->getFallbackSettings( ), bodies, linkEnds, transmittingLinkEndType, receivingLinkEndType, observableType );
+            auto stationZenithDelays = settings->getZenithDelaysPerStation( ).find( station.getReferencePointName( ) );
+            if( stationZenithDelays == settings->getZenithDelaysPerStation( ).end( ) )
+            {
+                break;
+            }
+            std::shared_ptr< MappedTroposphericCorrection > fallback =
+                    std::dynamic_pointer_cast< MappedTroposphericCorrection >( lightTimeCorrection );
+            if( fallback == nullptr )
+            {
+                throw std::runtime_error(
+                        "Error when creating measured tropospheric correction, fallback must be a mapped tropospheric correction" );
+            }
+            const Eigen::Vector3d stationPosition = bodies.at( station.bodyName_ )
+                                                            ->getGroundStation( station.getReferencePointName( ) )
+                                                            ->getNominalStationState( )
+                                                            ->getNominalCartesianPosition( );
+
+            // Convert measurement epochs from UTC to TDB
+            const auto timeConverter = earth_orientation::createDefaultTimeConverter( );
+            std::map< double, Eigen::Vector2d > tdbZenithDelays;
+            for( const auto& [ utcTime, zenithDelay ] : stationZenithDelays->second )
+            {
+                tdbZenithDelays[ timeConverter->getCurrentTime(
+                        basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, utcTime, stationPosition ) ] = zenithDelay;
+            }
+            lightTimeCorrection = std::make_shared< MeasuredTroposphericCorrection >(
+                    tdbZenithDelays,
+                    fallback,
+                    createTroposphericElevationMapping(
+                            settings->getTroposphericMappingModelType( ), bodies, transmitter, receiver, isUplink ),
+                    isUplink,
+                    settings->getMaximumInterpolationGap( ),
+                    settings->getUseMeasuredDryDelay( ),
+                    settings->getInterpolatorSettings( ) );
             break;
         }
         case saastamoinen_tropospheric: {
@@ -560,7 +621,6 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
             {
                 throw std::runtime_error( "Error when creating Global TEC ionospheric correction: incompatible settings type." );
             }
-            // check that the Earth ionosphere is defined, else throw an error
 
             // If one of the link ends is the body with the atmosphere then create the ionospheric correction
             if( transmitter.bodyName_ != receiver.bodyName_ &&
@@ -584,9 +644,18 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
 
                 ObservableType baseObservableType = getBaseObservableType( observableType );
 
-                std::shared_ptr< GlobalIonosphereModelVtecCalculator > vtecCalculator =
-                        std::make_shared< GlobalIonosphereModelVtecCalculator >(
+                // Reference height and base radius of the mapping are those of the IONEX maps (Schaer et al., 1998)
+                std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel =
+                        std::dynamic_pointer_cast< environment::TabulatedIonosphereModel >(
                                 bodies.getBody( ionosphericCorrectionSettings->getBodyWithIonosphere( ) )->getIonosphereModel( ) );
+                if( ionosphereModel == nullptr )
+                {
+                    throw std::runtime_error( "Error when creating IONEX ionospheric correction: no IONEX ionosphere model set for body " +
+                                              ionosphericCorrectionSettings->getBodyWithIonosphere( ) );
+                }
+
+                std::shared_ptr< GlobalIonosphereModelVtecCalculator > vtecCalculator =
+                        std::make_shared< GlobalIonosphereModelVtecCalculator >( ionosphereModel );
 
                 // Create ionospheric correction
                 std::function< double( Eigen::Vector3d, double ) > elevationFunction =
@@ -611,26 +680,6 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                                            ->getGroundStation( groundStation.getReferencePointName( ) )
                                            ->getNominalStationState( ) );
 
-                // Get equatorial radius
-                double equatorialRadius;
-                std::shared_ptr< basic_astrodynamics::BodyShapeModel > shapeModel =
-                        bodies.getBody( groundStation.bodyName_ )->getShapeModel( );
-                if( std::dynamic_pointer_cast< basic_astrodynamics::SphericalBodyShapeModel >( shapeModel ) != nullptr )
-                {
-                    equatorialRadius =
-                            std::dynamic_pointer_cast< basic_astrodynamics::SphericalBodyShapeModel >( shapeModel )->getAverageRadius( );
-                }
-                else if( std::dynamic_pointer_cast< basic_astrodynamics::OblateSpheroidBodyShapeModel >( shapeModel ) != nullptr )
-                {
-                    equatorialRadius = std::dynamic_pointer_cast< basic_astrodynamics::OblateSpheroidBodyShapeModel >( shapeModel )
-                                               ->getEquatorialRadius( );
-                }
-                else
-                {
-                    throw std::runtime_error( "Error when creating Global TEC ionospheric corrections for body " + groundStation.bodyName_ +
-                                              ": shape model not recognized" );
-                }
-
                 lightTimeCorrection = std::make_shared< MappedVtecIonosphericCorrection >(
                         vtecCalculator,
                         elevationFunction,
@@ -638,7 +687,7 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                         groundStationGeodeticPositionFunction,
                         baseObservableType,
                         isUplinkCorrection,
-                        equatorialRadius,
+                        ionosphereModel->getBaseRadius( ),
                         ionex_vtec_ionospheric,
                         ionosphericCorrectionSettings->getFirstOrderDelayCoefficient( ) );
             }
@@ -653,12 +702,12 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
         case inverse_power_series_solar_corona: {
             std::shared_ptr< InversePowerSeriesSolarCoronaCorrectionSettings > coronaCorrectionSettings =
                     std::dynamic_pointer_cast< InversePowerSeriesSolarCoronaCorrectionSettings >( correctionSettings );
-            if( correctionSettings == nullptr )
+            if( coronaCorrectionSettings == nullptr )
             {
                 throw std::runtime_error( "Error when creating inverse power series solar corona correction: incompatible settings type." );
             }
 
-            std::string sunBodyName = "Sun";  // coronaCorrectionSettings->getSunBodyName( );
+            std::string sunBodyName = coronaCorrectionSettings->getSunBodyName( );
 
             std::function< Eigen::Vector6d( const double ) > sunStateFunction =
                     std::bind( &simulation_setup::Body::getStateInBaseFrameFromEphemeris< double, double >,
@@ -1012,7 +1061,8 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
                                   const simulation_setup::SystemOfBodies& bodies,
                                   std::shared_ptr< interpolators::InterpolatorSettings > interpolatorSettings,
                                   const std::vector< std::pair< std::string, std::string > >& stationSubset,
-                                  double subsetPaddingDeg )
+                                  double subsetPaddingDeg,
+                                  const bool useRotatedMapInterpolation )
 {
     // Use default interpolator if none provided
     if( interpolatorSettings == nullptr )
@@ -1053,6 +1103,12 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
             maxLat = std::max( maxLat, latDeg );
             minLon = std::min( minLon, lonDeg );
             maxLon = std::max( maxLon, lonDeg );
+        }
+
+        // Rotated maps are evaluated up to one map interval of Earth rotation (w.r.t. the Sun) away in longitude
+        if( useRotatedMapInterpolation && times.size( ) > 1 )
+        {
+            subsetPaddingDeg += 360.0 / 86400.0 * ( times.back( ) - times.front( ) ) / static_cast< double >( times.size( ) - 1 );
         }
 
         // Expand bounding box by padding
@@ -1125,8 +1181,8 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
                     { times, latitudes, longitudes }, tecGrid, interpolatorSettings );
 
     // Create model and assign to Earth
-    std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel =
-            std::make_shared< environment::TabulatedIonosphereModel >( interpolator, tecData.referenceIonosphereHeight_ );
+    std::shared_ptr< environment::TabulatedIonosphereModel > ionosphereModel = std::make_shared< environment::TabulatedIonosphereModel >(
+            interpolator, tecData.referenceIonosphereHeight_, tecData.baseRadius_, times, useRotatedMapInterpolation );
 
     // Build RMS interpolator if RMS maps are available
     if( !tecData.rmsMaps.empty( ) && tecData.rmsMaps.size( ) == tecData.tecMaps.size( ) )
@@ -1155,7 +1211,7 @@ void setIonosphereModelFromIonex( const std::vector< std::string >& dataFiles,
     bodies.at( "Earth" )->setIonosphereModel( ionosphereModel );
 }
 
-std::function< double( std::vector< FrequencyBands >, double ) > createLinkFrequencyFunction(
+std::function< double( std::vector< basic_astrodynamics::FrequencyBands >, double ) > createLinkFrequencyFunction(
         const simulation_setup::SystemOfBodies& bodies,
         const LinkEnds& linkEnds,
         const LinkEndType& transmittingLinkEndType,
@@ -1201,7 +1257,8 @@ std::function< double( std::vector< FrequencyBands >, double ) > createLinkFrequ
                                   " has not transmitter in either the vehicle systems of station" );
     }
 
-    std::vector< std::function< double( FrequencyBands, FrequencyBands ) > > turnaroundRatioFunctions;
+    std::vector< std::function< double( basic_astrodynamics::FrequencyBands, basic_astrodynamics::FrequencyBands ) > >
+            turnaroundRatioFunctions;
 
     for( auto retransmitterLinkEndsIt = ++linkEnds.begin( ); retransmitterLinkEndsIt->first != receivingLinkEndType;
          ++retransmitterLinkEndsIt )
@@ -1232,11 +1289,15 @@ std::function< double( std::vector< FrequencyBands >, double ) > createLinkFrequ
         turnaroundRatioFunctions.push_back( vehicleSystems->getTransponderTurnaroundRatio( ) );
     }
 
-    std::function< double( std::vector< FrequencyBands >, double ) > linkFrequencyFunction =
-            [ = ]( const std::vector< FrequencyBands >& frequencyBands, const double time ) {
-                double frequency = transmittedFrequencyCalculator->getTemplatedCurrentFrequency< double, double >( time );
+    std::function< double( std::vector< basic_astrodynamics::FrequencyBands >, double ) > linkFrequencyFunction =
+            [ = ]( const std::vector< basic_astrodynamics::FrequencyBands >& frequencyBands, const double time ) {
+                // Transmitter band is the band of the first leg of the link
+                const std::optional< basic_astrodynamics::FrequencyBands > transmitterBand = frequencyBands.empty( )
+                        ? std::nullopt
+                        : std::optional< basic_astrodynamics::FrequencyBands >( frequencyBands.at( 0 ) );
+                double frequency = transmittedFrequencyCalculator->getTemplatedCurrentFrequency< double, double >( time, transmitterBand );
 
-                if( frequencyBands.size( ) + 1 < turnaroundRatioFunctions.size( ) )
+                if( !turnaroundRatioFunctions.empty( ) && frequencyBands.size( ) <= turnaroundRatioFunctions.size( ) )
                 {
                     throw std::runtime_error( "Error when computing link frequency, found incompatible number of frequency bands: " +
                                               std::to_string( frequencyBands.size( ) ) + " and turnaround ratios " +

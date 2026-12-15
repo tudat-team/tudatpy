@@ -11,6 +11,7 @@
 
 #define BOOST_TEST_MAIN
 
+#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
@@ -22,8 +23,11 @@
 #include "tudat/io/basicInputOutput.h"
 #include "tudat/interface/spice/spiceInterface.h"
 
-#include "tudat/io/readOdfFile.h"
-#include "tudat/simulation/estimation_setup/processOdfFile.h"
+#include "tudat/astro/earth_orientation/terrestrialTimeScaleConverter.h"
+#include "tudat/astro/observation_models/dopplerMeasuredFrequencyObservationModel.h"
+#include "tudat/astro/observation_models/dsnNWayAveragedDopplerObservationModel.h"
+#include "tudat/io/preProcessOdfFile.h"
+#include "tudat/simulation/estimation_setup/createObservationCollection.h"
 
 #include "tudat/simulation/estimation_setup/createObservationModelFactory.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/constantRotationRate.h"
@@ -42,6 +46,7 @@ namespace unit_tests
 using namespace tudat::gravitation;
 using namespace tudat::ephemerides;
 using namespace tudat::observation_models;
+using namespace tudat::basic_astrodynamics;
 using namespace tudat::simulation_setup;
 using namespace tudat::spice_interface;
 using namespace tudat::observation_partials;
@@ -76,23 +81,22 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerPartials )
     double finalEphemerisTime = 544869060.0;
     double stateEvaluationTime = initialEphemerisTime + 8.0e3;
 
-    // Read ODF file - used just for the automatic creation of ground station ramp frequency calculator
-    std::shared_ptr< OdfRawFileContents > rawOdfFileContents =
-            std::make_shared< OdfRawFileContents >( tudat::paths::getTudatTestDataPath( ) + "mromagr2017_097_1335xmmmv1.odf" );
+    // Odf file - used just for the automatic creation of ground station ramp frequency calculator
+    std::string odfFile = tudat::paths::getTudatTestDataPath( ) + "mromagr2017_097_1335xmmmv1.odf";
 
     // Test partials with constant ephemerides (allows test of position partials)
     {
         // Create environment
         SystemOfBodies bodies = setupEnvironment( groundStations, initialEphemerisTime, finalEphemerisTime, stateEvaluationTime, true );
 
-        // Process ODF file
-        std::shared_ptr< ProcessedOdfFileContents< Time > > processedOdfFileContents =
-                std::make_shared< ProcessedOdfFileContents< Time > >( rawOdfFileContents, "MSL", true );
+        // Load ODF file
+        std::vector< std::shared_ptr< data::TrackingSupplementaryData > > supplementaryData =
+                loadOdfFile( { odfFile }, "MSL", "Earth" ).second;
         // Create ground stations
-        setTransmittingFrequenciesInGroundStations( processedOdfFileContents, bodies.getBody( "Earth" ) );
+        setTrackingSupplementaryDataInBodies( bodies, supplementaryData );
         // Set turnaround ratios in spacecraft (ground station)
         std::shared_ptr< system_models::VehicleSystems > vehicleSystems = std::make_shared< system_models::VehicleSystems >( );
-        vehicleSystems->setTransponderTurnaroundRatio( &getDsnDefaultTurnaroundRatios );
+        vehicleSystems->setTransponderTurnaroundRatio( &system_models::getDsnDefaultTurnaroundRatios );
         bodies.getBody( "Mars" )->getGroundStation( "MSL" )->setVehicleSystems( vehicleSystems );
 
         // Set link ends for observation model
@@ -117,22 +121,23 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerPartials )
         std::shared_ptr< EstimatableParameterSet< double > > fullEstimatableParameterSet =
                 createEstimatableParameters( bodies, stateEvaluationTime );
 
-        testObservationPartials< 1 >( dsnNWayAveragedDopplerModel,
-                                      bodies,
-                                      fullEstimatableParameterSet,
-                                      linkEnds,
-                                      dsn_n_way_averaged_doppler,
-                                      1.0E-4,
-                                      true,
-                                      true,
-                                      1000.0,
-                                      parameterPerturbationMultipliers,
-                                      getDsnNWayAveragedDopplerAncillarySettings( std::vector< FrequencyBands >{ x_band, x_band },
-                                                                                  x_band,
-                                                                                  7.0e9,
-                                                                                  60.0,
-                                                                                  getRetransmissionDelays( initialEphemerisTime, 1 ) ),
-                                      stateEvaluationTime );
+        testObservationPartials< 1 >(
+                dsnNWayAveragedDopplerModel,
+                bodies,
+                fullEstimatableParameterSet,
+                linkEnds,
+                dsn_n_way_averaged_doppler,
+                1.0E-4,
+                true,
+                true,
+                1000.0,
+                parameterPerturbationMultipliers,
+                getDsnNWayAveragedDopplerAncillarySettings( std::vector< FrequencyBands >{ FrequencyBands::x_band, FrequencyBands::x_band },
+                                                            FrequencyBands::x_band,
+                                                            7.0e9,
+                                                            60.0,
+                                                            getRetransmissionDelays( initialEphemerisTime, 1 ) ),
+                stateEvaluationTime );
     }
 
     // Test partials with real ephemerides (without test of position partials)
@@ -140,14 +145,14 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerPartials )
         // Create environment
         SystemOfBodies bodies = setupEnvironment( groundStations, initialEphemerisTime, finalEphemerisTime, stateEvaluationTime, true );
 
-        // Process ODF file
-        std::shared_ptr< ProcessedOdfFileContents< Time > > processedOdfFileContents =
-                std::make_shared< ProcessedOdfFileContents< Time > >( rawOdfFileContents, "MSL", true );
+        // Load ODF file
+        std::vector< std::shared_ptr< data::TrackingSupplementaryData > > supplementaryData =
+                loadOdfFile( { odfFile }, "MSL", "Earth" ).second;
         // Create ground stations
-        setTransmittingFrequenciesInGroundStations( processedOdfFileContents, bodies.getBody( "Earth" ) );
+        setTrackingSupplementaryDataInBodies( bodies, supplementaryData );
         // Set turnaround ratios in spacecraft (ground station)
         std::shared_ptr< system_models::VehicleSystems > vehicleSystems = std::make_shared< system_models::VehicleSystems >( );
-        vehicleSystems->setTransponderTurnaroundRatio( &getDsnDefaultTurnaroundRatios );
+        vehicleSystems->setTransponderTurnaroundRatio( &system_models::getDsnDefaultTurnaroundRatios );
         bodies.getBody( "Mars" )->getGroundStation( "MSL" )->setVehicleSystems( vehicleSystems );
 
         // Set link ends for observation model
@@ -172,22 +177,83 @@ BOOST_AUTO_TEST_CASE( testDsnNWayAveragedDopplerPartials )
         std::shared_ptr< EstimatableParameterSet< double > > fullEstimatableParameterSet =
                 createEstimatableParameters( bodies, stateEvaluationTime );
 
-        testObservationPartials< 1 >( dsnNWayAveragedDopplerModel,
-                                      bodies,
-                                      fullEstimatableParameterSet,
-                                      linkEnds,
-                                      dsn_n_way_averaged_doppler,
-                                      1.0E-4,
-                                      false,
-                                      true,
-                                      1000.0,
-                                      parameterPerturbationMultipliers,
-                                      getDsnNWayAveragedDopplerAncillarySettings( std::vector< FrequencyBands >{ x_band, x_band },
-                                                                                  x_band,
-                                                                                  7.0e9,
-                                                                                  60.0,
-                                                                                  getRetransmissionDelays( initialEphemerisTime, 1 ) ),
-                                      stateEvaluationTime );
+        testObservationPartials< 1 >(
+                dsnNWayAveragedDopplerModel,
+                bodies,
+                fullEstimatableParameterSet,
+                linkEnds,
+                dsn_n_way_averaged_doppler,
+                1.0E-4,
+                false,
+                true,
+                1000.0,
+                parameterPerturbationMultipliers,
+                getDsnNWayAveragedDopplerAncillarySettings( std::vector< FrequencyBands >{ FrequencyBands::x_band, FrequencyBands::x_band },
+                                                            FrequencyBands::x_band,
+                                                            7.0e9,
+                                                            60.0,
+                                                            getRetransmissionDelays( initialEphemerisTime, 1 ) ),
+                stateEvaluationTime );
+    }
+}
+
+//! Test that the frequency in the partials scaling factors is evaluated at the transmission time in UTC.
+//! This tests the time conversion by recording the epochs at which the frequency function is evaluated, and checking that they are converted to UTC.
+BOOST_AUTO_TEST_CASE( testDopplerPartialScalingFactorFrequencyEpoch )
+{
+    std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter =
+            earth_orientation::createDefaultTimeConverter( );
+    auto convertTdbToUtc = [ & ]( const double tdbTime ) {
+        return timeScaleConverter->getCurrentTime< double >( tdb_scale, utc_scale, tdbTime, Eigen::Vector3d::Zero( ) );
+    };
+
+    // Frequency function recording the epochs at which it is evaluated
+    std::vector< double > lookupTimes;
+    std::function< double( std::vector< FrequencyBands >, double ) > frequencyFunction = [ &lookupTimes ]( std::vector< FrequencyBands >,
+                                                                                                           double time ) {
+        lookupTimes.push_back( time );
+        return 7.2E9;
+    };
+
+    // Link end times (TDB) of t1, t2, t3, t4 of start and end of the Doppler count interval
+    std::vector< double > linkEndTimes( 8 );
+    for( unsigned int i = 0; i < linkEndTimes.size( ); i++ )
+    {
+        linkEndTimes.at( i ) = 544845633.0 + 1000.0 * static_cast< double >( i );
+    }
+    std::vector< Eigen::Vector6d > linkEndStates( linkEndTimes.size( ), Eigen::Vector6d::Zero( ) );
+
+    std::shared_ptr< ObservationAncillarySimulationSettings > ancillarySettings = getDsnNWayAveragedDopplerAncillarySettings(
+            std::vector< FrequencyBands >{ FrequencyBands::x_band, FrequencyBands::x_band }, FrequencyBands::x_band, 7.0E9, 60.0 );
+
+    const double epochTolerance = 1.0E-4;
+
+    // DSN n-way averaged Doppler: frequency evaluated at transmission time of start (first partial) and end (second partial)
+    // of the count interval
+    {
+        lookupTimes.clear( );
+        getDsnNWayAveragedDopplerScalingFactor< double >(
+                frequencyFunction, true, timeScaleConverter, receiver, linkEndStates, linkEndTimes, ancillarySettings, true );
+        getDsnNWayAveragedDopplerScalingFactor< double >(
+                frequencyFunction, true, timeScaleConverter, receiver, linkEndStates, linkEndTimes, ancillarySettings, false );
+
+        BOOST_CHECK_EQUAL( lookupTimes.size( ), 2u );
+        BOOST_CHECK_SMALL( lookupTimes.at( 0 ) - convertTdbToUtc( linkEndTimes.at( 0 ) ), epochTolerance );
+        BOOST_CHECK_SMALL( lookupTimes.at( 1 ) - convertTdbToUtc( linkEndTimes.at( 4 ) ), epochTolerance );
+
+        // Check that the epochs are converted and not evaluated in TDB
+        BOOST_CHECK( std::fabs( lookupTimes.at( 0 ) - linkEndTimes.at( 0 ) ) > 60.0 );
+        BOOST_CHECK( std::fabs( lookupTimes.at( 1 ) - linkEndTimes.at( 4 ) ) > 60.0 );
+    }
+
+    // Doppler measured frequency: frequency evaluated at transmission time
+    {
+        lookupTimes.clear( );
+        getMeasuredFrequencyDopplerScalingFactor(
+                frequencyFunction, timeScaleConverter, receiver, linkEndStates, linkEndTimes, ancillarySettings );
+
+        BOOST_CHECK_EQUAL( lookupTimes.size( ), 1u );
+        BOOST_CHECK_SMALL( lookupTimes.at( 0 ) - convertTdbToUtc( linkEndTimes.at( 0 ) ), epochTolerance );
     }
 }
 
