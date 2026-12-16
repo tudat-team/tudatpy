@@ -12,65 +12,21 @@
       }
     },
     {
-      "get_initial_states": {
-        "output": "initial_states",
-        "bodies": "bodies",
-        "bodies_to_propagate": ["Io", "Europa", "Ganymede", "Callisto"],
-        "central_bodies": ["Jupiter", "Jupiter", "Jupiter", "Jupiter"],
-        "epoch": "${start_epoch}"
-      }
-    },
-    {
-      "get_regular_epochs": {
-        "output": "observation_times",
-        "start_epoch": "${start_epoch}",
-        "end_epoch": "${end_epoch}",
-        "step": 10800.0
-      }
-    },
-    {
-      "create_propagator_settings": {
-        "output": "propagator_settings",
-        "bodies": "bodies",
-        "settings": {"$ref": "propagator_settings.json"}
-      }
-    },
-    {
-      "create_observation_models": {
-        "output": "observation_models",
-        "settings": {"$ref": "observation_models.json"}
-      }
-    },
-    {
-      "simulate_observations": {
+      "create_and_run_observation_simulation": {
         "output": "observations",
         "bodies": "bodies",
-        "observation_models": "observation_models",
-        "settings": {"$ref": "observation_simulation_settings.json"}
+        "observation_model_settings": {"$ref": "observation_models.json"},
+        "simulation_settings": {"$ref": "observation_simulation_settings.json"}
       }
     },
     {
-      "create_parameters": {
-        "output": "parameters",
-        "bodies": "bodies",
-        "propagator_settings": "propagator_settings",
-        "settings": ["initial_states"]
-      }
-    },
-    {
-      "create_estimator": {
-        "output": "estimator",
-        "bodies": "bodies",
-        "parameters": "parameters",
-        "propagator_settings": "propagator_settings",
-        "observation_models": "observation_models"
-      }
-    },
-    {
-      "estimate": {
+      "create_and_run_estimation": {
         "output": "estimation_output",
-        "estimator": "estimator",
-        "observations": "observations"
+        "bodies": "bodies",
+        "observations": "observations",
+        "propagator_settings": {"$ref": "propagator_settings.json"},
+        "parameter_settings": "initial_states",
+        "observation_model_settings": {"$ref": "observation_models.json"}
       }
     },
     {

@@ -20,12 +20,14 @@
 #include <pybind11/stl.h>
 
 #include "scalarTypes.h"
+#include "tudat/simulation/propagation_setup/getInitialStateOfBody.h"
 #include "tudat/simulation/propagation_setup/propagationSettings.h"
 
 #include "tudat/io/serialization/pybind_helpers.h"
 #include "tudat/io/serialization/registrations_propagation.h"
 
 namespace py = pybind11;
+namespace tba = tudat::basic_astrodynamics;
 namespace tp = tudat::propagators;
 namespace tni = tudat::numerical_integrators;
 namespace tmrf = tudat::root_finders;
@@ -96,6 +98,7 @@ bodycenteredToTopocentricTimePropagatorSettingsFromArray(
 
 std::shared_ptr< tp::TranslationalStatePropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > >
 translationalStatePropagatorSettingsFromAccelerationSettings(
+        const tss::SystemOfBodies& bodies,
         const std::vector< std::string >& centralBodies,
         const tss::SelectedAccelerationMap& accelerationSettings,
         const std::vector< std::string >& bodiesToIntegrate,
@@ -105,15 +108,10 @@ translationalStatePropagatorSettingsFromAccelerationSettings(
         const std::shared_ptr< tp::PropagationTerminationSettings >& terminationSettings,
         const tp::TranslationalPropagatorType propagator,
         const std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >& outputVariables,
-        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings,
-        const std::shared_ptr< tss::SystemOfBodies >& bodies )
+        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings )
 {
-    if( bodies == nullptr )
-    {
-        throw std::invalid_argument( "bodies must be provided to create acceleration models" );
-    }
     const tba::AccelerationMap accelerationModels =
-            tss::createAccelerationModelsMap( *bodies, accelerationSettings, bodiesToIntegrate, centralBodies );
+            tss::createAccelerationModelsMap( bodies, accelerationSettings, bodiesToIntegrate, centralBodies );
     return tp::translationalStatePropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE >( centralBodies,
                                                                                      accelerationModels,
                                                                                      bodiesToIntegrate,
@@ -128,6 +126,7 @@ translationalStatePropagatorSettingsFromAccelerationSettings(
 
 std::shared_ptr< tp::RotationalStatePropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > >
 rotationalStatePropagatorSettingsFromTorqueSettings(
+        const tss::SystemOfBodies& bodies,
         const tss::SelectedTorqueMap& torqueSettings,
         const std::vector< std::string >& bodiesToIntegrate,
         const Eigen::Matrix< STATE_SCALAR_TYPE, Eigen::Dynamic, 1 >& initialStates,
@@ -136,14 +135,9 @@ rotationalStatePropagatorSettingsFromTorqueSettings(
         const std::shared_ptr< tp::PropagationTerminationSettings >& terminationSettings,
         const tp::RotationalPropagatorType propagator,
         const std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >& outputVariables,
-        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings,
-        const std::shared_ptr< tss::SystemOfBodies >& bodies )
+        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings )
 {
-    if( bodies == nullptr )
-    {
-        throw std::invalid_argument( "bodies must be provided to create torque models" );
-    }
-    const tba::TorqueModelMap torqueModels = tss::createTorqueModelsMap( *bodies, torqueSettings, bodiesToIntegrate );
+    const tba::TorqueModelMap torqueModels = tss::createTorqueModelsMap( bodies, torqueSettings, bodiesToIntegrate );
     return tp::rotationalStatePropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE >( torqueModels,
                                                                                   bodiesToIntegrate,
                                                                                   initialStates,
@@ -156,6 +150,7 @@ rotationalStatePropagatorSettingsFromTorqueSettings(
 }
 
 std::shared_ptr< tp::MassPropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > > massPropagatorSettingsFromMassRateSettings(
+        const tss::SystemOfBodies& bodies,
         const std::vector< std::string >& bodiesWithMassToPropagate,
         const tss::SelectedMassRateModelMap& massRateSettings,
         const Eigen::Matrix< STATE_SCALAR_TYPE, Eigen::Dynamic, 1 >& initialBodyMasses,
@@ -165,20 +160,14 @@ std::shared_ptr< tp::MassPropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > > ma
         const std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >& outputVariables,
         const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings,
         const tss::SelectedAccelerationMap& accelerationSettings,
-        const std::vector< std::string >& centralBodies,
-        const std::shared_ptr< tss::SystemOfBodies >& bodies )
+        const std::vector< std::string >& centralBodies )
 {
-    if( bodies == nullptr )
-    {
-        throw std::invalid_argument( "bodies must be provided to create mass-rate models" );
-    }
-
     tba::AccelerationMap accelerationModels;
     if( !accelerationSettings.empty( ) )
     {
-        accelerationModels = tss::createAccelerationModelsMap( *bodies, accelerationSettings, bodiesWithMassToPropagate, centralBodies );
+        accelerationModels = tss::createAccelerationModelsMap( bodies, accelerationSettings, bodiesWithMassToPropagate, centralBodies );
     }
-    const tba::MassRateModelMap massRateModels = tss::createMassRateModelsMap( *bodies, massRateSettings, accelerationModels );
+    const tba::MassRateModelMap massRateModels = tss::createMassRateModelsMap( bodies, massRateSettings, accelerationModels );
     return tp::massPropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE >( bodiesWithMassToPropagate,
                                                                        massRateModels,
                                                                        initialBodyMasses,
@@ -187,6 +176,92 @@ std::shared_ptr< tp::MassPropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > > ma
                                                                        terminationSettings,
                                                                        outputVariables,
                                                                        processingSettings );
+}
+
+std::shared_ptr< tp::TranslationalStatePropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > >
+translationalStatePropagatorSettingsWithInitialStatesFromEnvironment(
+        const tss::SystemOfBodies& bodies,
+        const std::vector< std::string >& centralBodies,
+        const tss::SelectedAccelerationMap& accelerationSettings,
+        const std::vector< std::string >& bodiesToIntegrate,
+        const TIME_TYPE& initialTime,
+        const std::shared_ptr< tni::IntegratorSettings< TIME_TYPE > >& integratorSettings,
+        const std::shared_ptr< tp::PropagationTerminationSettings >& terminationSettings,
+        const tp::TranslationalPropagatorType propagator,
+        const std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >& outputVariables,
+        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings )
+{
+    return translationalStatePropagatorSettingsFromAccelerationSettings(
+            bodies,
+            centralBodies,
+            accelerationSettings,
+            bodiesToIntegrate,
+            tp::getInitialStatesOfBodies< TIME_TYPE, STATE_SCALAR_TYPE >( bodiesToIntegrate, centralBodies, bodies, initialTime ),
+            initialTime,
+            integratorSettings,
+            terminationSettings,
+            propagator,
+            outputVariables,
+            processingSettings );
+}
+
+std::shared_ptr< tp::RotationalStatePropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > >
+rotationalStatePropagatorSettingsWithInitialStatesFromEnvironment(
+        const tss::SystemOfBodies& bodies,
+        const tss::SelectedTorqueMap& torqueSettings,
+        const std::vector< std::string >& bodiesToIntegrate,
+        const TIME_TYPE& initialTime,
+        const std::shared_ptr< tni::IntegratorSettings< TIME_TYPE > >& integratorSettings,
+        const std::shared_ptr< tp::PropagationTerminationSettings >& terminationSettings,
+        const tp::RotationalPropagatorType propagator,
+        const std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >& outputVariables,
+        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings )
+{
+    // The rotational state is propagated with respect to the global frame orientation
+    const std::vector< std::string > baseOrientations( bodiesToIntegrate.size( ), bodies.getFrameOrientation( ) );
+    return rotationalStatePropagatorSettingsFromTorqueSettings( bodies,
+                                                                torqueSettings,
+                                                                bodiesToIntegrate,
+                                                                tp::getInitialRotationalStatesOfBodies< TIME_TYPE, STATE_SCALAR_TYPE >(
+                                                                        bodiesToIntegrate, baseOrientations, bodies, initialTime ),
+                                                                initialTime,
+                                                                integratorSettings,
+                                                                terminationSettings,
+                                                                propagator,
+                                                                outputVariables,
+                                                                processingSettings );
+}
+
+std::shared_ptr< tp::MassPropagatorSettings< STATE_SCALAR_TYPE, TIME_TYPE > > massPropagatorSettingsWithInitialStatesFromEnvironment(
+        const tss::SystemOfBodies& bodies,
+        const std::vector< std::string >& bodiesWithMassToPropagate,
+        const tss::SelectedMassRateModelMap& massRateSettings,
+        const TIME_TYPE& initialTime,
+        const std::shared_ptr< tni::IntegratorSettings< TIME_TYPE > >& integratorSettings,
+        const std::shared_ptr< tp::PropagationTerminationSettings >& terminationSettings,
+        const std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >& outputVariables,
+        const std::shared_ptr< tp::SingleArcPropagatorProcessingSettings >& processingSettings,
+        const tss::SelectedAccelerationMap& accelerationSettings,
+        const std::vector< std::string >& centralBodies )
+{
+    Eigen::Matrix< STATE_SCALAR_TYPE, Eigen::Dynamic, 1 > initialBodyMasses( bodiesWithMassToPropagate.size( ) );
+    for( unsigned int i = 0; i < bodiesWithMassToPropagate.size( ); i++ )
+    {
+        const std::shared_ptr< tss::Body > body = bodies.at( bodiesWithMassToPropagate.at( i ) );
+        body->updateMass( static_cast< double >( initialTime ) );
+        initialBodyMasses( i ) = body->getBodyMass( );
+    }
+    return massPropagatorSettingsFromMassRateSettings( bodies,
+                                                       bodiesWithMassToPropagate,
+                                                       massRateSettings,
+                                                       initialBodyMasses,
+                                                       initialTime,
+                                                       integratorSettings,
+                                                       terminationSettings,
+                                                       outputVariables,
+                                                       processingSettings,
+                                                       accelerationSettings,
+                                                       centralBodies );
 }
 
 void expose_propagator_setup( py::module& m )
@@ -1474,6 +1549,7 @@ TranslationalStatePropagatorSettings
 
     m.def( "translational_from_acceleration_settings",
            &translationalStatePropagatorSettingsFromAccelerationSettings,
+           py::arg( "bodies" ),
            py::arg( "central_bodies" ),
            py::arg( "acceleration_settings" ),
            py::arg( "bodies_to_integrate" ),
@@ -1484,7 +1560,6 @@ TranslationalStatePropagatorSettings
            py::arg( "propagator" ) = tp::cowell,
            py::arg( "output_variables" ) = std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >( ),
            py::arg( "processing_settings" ) = nullptr,
-           py::arg( "bodies" ) = nullptr,
            R"doc(
 
 Create translational propagator settings directly from acceleration settings.
@@ -1494,14 +1569,64 @@ same propagator settings as :func:`translational`.
 
 Parameters
 ----------
+bodies : SystemOfBodies
+    Environment used to create the acceleration models.
 central_bodies : list[str]
     Central body corresponding to each integrated body.
 acceleration_settings : dict[str, dict[str, list[AccelerationSettings]]]
     Acceleration settings from which the models are created.
 bodies_to_integrate : list[str]
     Bodies whose translational states are propagated.
+
+Returns
+-------
+TranslationalStatePropagatorSettings
+    Settings ready for use by ``create_dynamics_simulator``.
+
+     )doc" );
+
+    m.def( "translational_with_initial_states_from_environment",
+           &translationalStatePropagatorSettingsWithInitialStatesFromEnvironment,
+           py::arg( "bodies" ),
+           py::arg( "central_bodies" ),
+           py::arg( "acceleration_settings" ),
+           py::arg( "bodies_to_integrate" ),
+           py::arg( "initial_time" ),
+           py::arg( "integrator_settings" ),
+           py::arg( "termination_settings" ),
+           py::arg( "propagator" ) = tp::cowell,
+           py::arg( "output_variables" ) = std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >( ),
+           py::arg( "processing_settings" ) = nullptr,
+           R"doc(
+
+Create translational propagator settings, with the initial states taken from the environment.
+
+Same as :func:`translational_from_acceleration_settings`, with the initial states of ``bodies_to_integrate`` with respect
+to ``central_bodies`` taken from the ephemerides in ``bodies`` at ``initial_time`` (see
+:func:`~tudatpy.dynamics.propagation.get_initial_state_of_bodies`).
+
+Parameters
+----------
 bodies : SystemOfBodies
-    Runtime environment used to create the acceleration models.
+    Environment from which the initial states are taken, and with which the acceleration models are created.
+central_bodies : list[str]
+    Central body corresponding to each integrated body.
+acceleration_settings : dict[str, dict[str, list[AccelerationSettings]]]
+    Acceleration settings from which the models are created.
+bodies_to_integrate : list[str]
+    Bodies whose translational states are propagated. Each must have an ephemeris.
+initial_time : astro.time_representation.Time
+    Initial epoch of the propagation, at which the initial states are evaluated.
+integrator_settings : IntegratorSettings
+    Settings defining the numerical integrator.
+termination_settings : PropagationTerminationSettings
+    Settings defining when propagation terminates.
+propagator : TranslationalPropagatorType, optional
+    Formulation used to propagate the translational state.
+output_variables : list[SingleDependentVariableSaveSettings], optional
+    Dependent variables saved during propagation.
+processing_settings : SingleArcPropagatorProcessingSettings, optional
+    Settings controlling result storage, processing, and console output.
 
 Returns
 -------
@@ -1571,6 +1696,7 @@ TranslationalStatePropagatorSettings
 
     m.def( "rotational_from_torque_settings",
            &rotationalStatePropagatorSettingsFromTorqueSettings,
+           py::arg( "bodies" ),
            py::arg( "torque_settings" ),
            py::arg( "bodies_to_integrate" ),
            py::arg( "initial_states" ),
@@ -1580,7 +1706,6 @@ TranslationalStatePropagatorSettings
            py::arg( "propagator" ) = tp::quaternions,
            py::arg( "output_variables" ) = std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >( ),
            py::arg( "processing_settings" ) = nullptr,
-           py::arg( "bodies" ) = nullptr,
            R"doc(
 
 Create rotational propagator settings directly from torque settings.
@@ -1590,6 +1715,8 @@ same propagator settings as :func:`rotational`.
 
 Parameters
 ----------
+bodies : SystemOfBodies
+    Environment used to create the torque models.
 torque_settings : dict[str, dict[str, list[TorqueSettings]]]
     Torque settings from which the models are created.
 bodies_to_integrate : list[str]
@@ -1608,8 +1735,53 @@ output_variables : list[SingleDependentVariableSaveSettings], optional
     Dependent variables saved during propagation.
 processing_settings : SingleArcPropagatorProcessingSettings, optional
     Settings controlling result storage, processing, and console output.
+
+Returns
+-------
+RotationalStatePropagatorSettings
+    Settings ready for use by ``create_dynamics_simulator``.
+
+     )doc" );
+
+    m.def( "rotational_with_initial_states_from_environment",
+           &rotationalStatePropagatorSettingsWithInitialStatesFromEnvironment,
+           py::arg( "bodies" ),
+           py::arg( "torque_settings" ),
+           py::arg( "bodies_to_integrate" ),
+           py::arg( "initial_time" ),
+           py::arg( "integrator_settings" ),
+           py::arg( "termination_settings" ),
+           py::arg( "propagator" ) = tp::quaternions,
+           py::arg( "output_variables" ) = std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >( ),
+           py::arg( "processing_settings" ) = nullptr,
+           R"doc(
+
+Create rotational propagator settings, with the initial states taken from the environment.
+
+Same as :func:`rotational_from_torque_settings`, with the initial states of ``bodies_to_integrate`` with respect to the
+global frame orientation taken from the rotation models in ``bodies`` at ``initial_time`` (see
+:func:`~tudatpy.dynamics.propagation.get_initial_rotational_state_of_body`).
+
+Parameters
+----------
 bodies : SystemOfBodies
-    Runtime environment used to create the torque models.
+    Environment from which the initial states are taken, and with which the torque models are created.
+torque_settings : dict[str, dict[str, list[TorqueSettings]]]
+    Torque settings from which the models are created.
+bodies_to_integrate : list[str]
+    Bodies whose rotational states are propagated. Each must have a rotation model.
+initial_time : astro.time_representation.Time
+    Initial epoch of the propagation, at which the initial states are evaluated.
+integrator_settings : IntegratorSettings
+    Settings defining the numerical integrator.
+termination_settings : PropagationTerminationSettings
+    Settings defining when propagation terminates.
+propagator : RotationalPropagatorType, optional
+    Formulation used to propagate the rotational state.
+output_variables : list[SingleDependentVariableSaveSettings], optional
+    Dependent variables saved during propagation.
+processing_settings : SingleArcPropagatorProcessingSettings, optional
+    Settings controlling result storage, processing, and console output.
 
 Returns
 -------
@@ -1677,6 +1849,7 @@ SingleArcPropagatorSettings
 
     m.def( "mass_from_mass_rate_settings",
            &massPropagatorSettingsFromMassRateSettings,
+           py::arg( "bodies" ),
            py::arg( "bodies_with_mass_to_propagate" ),
            py::arg( "mass_rate_settings" ),
            py::arg( "initial_body_masses" ),
@@ -1687,7 +1860,6 @@ SingleArcPropagatorSettings
            py::arg( "processing_settings" ) = nullptr,
            py::arg( "acceleration_settings" ) = tss::SelectedAccelerationMap( ),
            py::arg( "central_bodies" ) = std::vector< std::string >( ),
-           py::arg( "bodies" ) = nullptr,
            R"doc(
 
 Create mass propagator settings directly from mass-rate settings.
@@ -1697,6 +1869,8 @@ needed by thrust-derived mass-rate models.
 
 Parameters
 ----------
+bodies : SystemOfBodies
+    Environment used to create all models.
 bodies_with_mass_to_propagate : list[str]
     Bodies whose masses are propagated.
 mass_rate_settings : dict[str, list[MassRateModelSettings]]
@@ -1717,8 +1891,55 @@ acceleration_settings : dict[str, dict[str, list[AccelerationSettings]]], option
     Acceleration settings needed by thrust-derived mass-rate models.
 central_bodies : list[str], optional
     Central bodies used when creating optional acceleration models.
+
+Returns
+-------
+MassPropagatorSettings
+    Settings ready for use by ``create_dynamics_simulator``.
+
+     )doc" );
+
+    m.def( "mass_with_initial_states_from_environment",
+           &massPropagatorSettingsWithInitialStatesFromEnvironment,
+           py::arg( "bodies" ),
+           py::arg( "bodies_with_mass_to_propagate" ),
+           py::arg( "mass_rate_settings" ),
+           py::arg( "initial_time" ),
+           py::arg( "integrator_settings" ),
+           py::arg( "termination_settings" ),
+           py::arg( "output_variables" ) = std::vector< std::shared_ptr< tp::SingleDependentVariableSaveSettings > >( ),
+           py::arg( "processing_settings" ) = nullptr,
+           py::arg( "acceleration_settings" ) = tss::SelectedAccelerationMap( ),
+           py::arg( "central_bodies" ) = std::vector< std::string >( ),
+           R"doc(
+
+Create mass propagator settings, with the initial masses taken from the environment.
+
+Same as :func:`mass_from_mass_rate_settings`, with the initial masses of ``bodies_with_mass_to_propagate`` taken from
+``bodies`` at ``initial_time``.
+
+Parameters
+----------
 bodies : SystemOfBodies
-    Runtime environment used to create all models.
+    Environment from which the initial masses are taken, and with which all models are created.
+bodies_with_mass_to_propagate : list[str]
+    Bodies whose masses are propagated. Each must have a mass.
+mass_rate_settings : dict[str, list[MassRateModelSettings]]
+    Mass-rate settings from which the models are created.
+initial_time : astro.time_representation.Time
+    Initial epoch of the propagation, at which the initial states are evaluated.
+integrator_settings : IntegratorSettings
+    Settings defining the numerical integrator.
+termination_settings : PropagationTerminationSettings
+    Settings defining when propagation terminates.
+output_variables : list[SingleDependentVariableSaveSettings], optional
+    Dependent variables saved during propagation.
+processing_settings : SingleArcPropagatorProcessingSettings, optional
+    Settings controlling result storage, processing, and console output.
+acceleration_settings : dict[str, dict[str, list[AccelerationSettings]]], optional
+    Acceleration settings needed by thrust-derived mass-rate models.
+central_bodies : list[str], optional
+    Central bodies used when creating optional acceleration models.
 
 Returns
 -------

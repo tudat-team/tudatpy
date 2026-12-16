@@ -1,0 +1,7 @@
+{
+  "read_dsn_amc_zenith_delays": {
+    "properties": {
+      "file_names": "string[]{}"
+    }
+  }
+}

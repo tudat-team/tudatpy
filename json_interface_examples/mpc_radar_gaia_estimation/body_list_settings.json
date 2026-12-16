@@ -11,7 +11,7 @@
       "Saturn": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Saturn"}},
       "Uranus": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Uranus"}},
       "Neptune": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Neptune"}},
-      "${target}": {"body_settings": {"body_name": "${target}", "use_default_settings": false, "ephemeris_settings": {"jpl_horizons": {"horizons_query": "${target};", "horizons_location": "500@10", "frame_origin": "Sun", "frame_orientation": "J2000", "epoch_start": "${arc_start}", "epoch_end": "${arc_end}", "epoch_step": "24h", "extended_query": true}}}},
+      "${target_asteroid}": {"body_settings": {"body_name": "${target_asteroid}", "use_default_settings": false, "ephemeris_settings": {"jpl_horizons": {"horizons_query": "${target_asteroid};", "horizons_location": "500@10", "frame_origin": "Sun", "frame_orientation": "J2000", "epoch_start": "${arc_start}", "epoch_end": "${arc_end}", "epoch_step": "24h", "extended_query": true}}}},
       "1": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "1", "spice_id": "2000001"}},
       "4": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "4", "spice_id": "2000004"}},
       "2": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"number": "2", "spice_id": "2000002"}},

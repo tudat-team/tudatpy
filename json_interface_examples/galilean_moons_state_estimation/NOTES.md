@@ -21,26 +21,27 @@ Run with `run_setup("setup.json")`; the observations and the estimation output a
 - `observation_models.json`, `observation_simulation_settings.json`: Cartesian-position models and epochs.
 
 ## Steps without pre-processing
-- `get_initial_states`: initial states of the moons w.r.t. Jupiter from their (tabulated SPICE) ephemerides
-  in the system of bodies at the initial epoch.
-- `get_regular_epochs`: the 11104 observation epochs, every 3 h from the initial epoch.
+- `translational_with_initial_states_from_environment` (in `propagator_settings.json`): the initial states of the moons w.r.t. Jupiter, from
+  their (tabulated SPICE) ephemerides in the system of bodies at the initial epoch.
+- `linspaced_simulation_settings_list` (in `observation_simulation_settings.json`): the 11104 observation epochs, every
+  3 h from the initial epoch to 3 h before the final epoch (as the original's `np.arange`).
 
 ## Observations
 As in the original, the observations are simulated with observation simulators created directly on the
 system of bodies, before the estimator exists, so they are the tabulated SPICE positions. Creating the
 estimator propagates the moons and replaces their ephemerides in that system of bodies; simulating
-with the estimator's simulators would therefore give the propagated orbit. The `simulate_observations`
-step takes `observation_models` (instead of `estimator`) for this.
+with the estimator's simulators would therefore give the propagated orbit. The step
+`create_and_run_observation_simulation` simulates with simulators created on the bodies.
 
 ## Deviations from the original
-- The acceleration models are created by `translational_from_acceleration_settings`, not by
+- The acceleration models are created by `translational_with_initial_states_from_environment`, not by
   `create_acceleration_models` + `translational`. The Python round trip of Tudat's (unordered) acceleration
   map in the original changes the order in which the accelerations are summed, which changes the
   rounding: the propagated final positions differ by 7.9 cm after 3.8 years, the estimated initial states
   by up to 1.7 cm and 7.1e-7 m/s, the final residual rms by 5e-5 m (of 5459.16 m). The original with
   `translational_from_acceleration_settings` reproduced the earlier version of the setup (initial states from
   `preprocess.py`) bitwise.
-- Initial states from the tabulated ephemerides of the bodies (`get_initial_states`) instead of directly from
+- Initial states from the tabulated ephemerides of the bodies instead of directly from
   SPICE: the moon's SSB-centered table minus Jupiter's SSB state differs from the Jupiter-centered SPICE state by
   up to 8.3e-5 m and 3.6e-12 m/s (rounding). The estimation is not converged at the centimeter level after its 4
   iterations (last update up to 2.5 cm and 1.0e-6 m/s), so the estimate differs from the earlier version by up to

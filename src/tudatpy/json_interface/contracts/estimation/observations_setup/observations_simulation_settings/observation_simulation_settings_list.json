@@ -11,6 +11,20 @@
       "viability_settings": []
     }
   },
+  "linspaced_simulation_settings_list": {
+    "properties": {
+      "link_ends_per_observable": "estimation.observable_models_setup.links.link_definition[]{ObservableType}",
+      "start_time": "float",
+      "end_time": "float",
+      "number_of_observations": "int",
+      "reference_link_end_type": "LinkEndType",
+      "viability_settings": "estimation.observations_setup.viability.observation_viability_settings[]"
+    },
+    "optional": {
+      "reference_link_end_type": "receiver",
+      "viability_settings": []
+    }
+  },
   "continuous_arc_simulation_settings_list": {
     "properties": {
       "link_ends_per_observable": "estimation.observable_models_setup.links.link_definition[]{ObservableType}",

@@ -1,5 +1,6 @@
 {
   "translational_from_acceleration_settings": {
+    "bodies": "${bodies}",
     "central_bodies": ["Earth"],
     "acceleration_settings": {
       "$ref": "acceleration_settings.json"

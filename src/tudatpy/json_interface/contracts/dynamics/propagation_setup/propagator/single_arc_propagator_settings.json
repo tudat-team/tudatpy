@@ -21,10 +21,30 @@
   },
   "translational_from_acceleration_settings": {
     "properties": {
+      "bodies": "SystemOfBodies",
       "central_bodies": "string[]",
       "acceleration_settings": "dynamics.propagation_setup.acceleration[]{}{}",
       "bodies_to_integrate": "string[]",
       "initial_states": "float[]",
+      "initial_time": "float",
+      "integrator_settings": "dynamics.propagation_setup.integrator.integrator_settings",
+      "termination_settings": "dynamics.propagation_setup.propagator.termination_settings",
+      "propagator": "TranslationalPropagatorType",
+      "output_variables": "dynamics.propagation_setup.dependent_variable[]",
+      "processing_settings": "dynamics.propagation_setup.propagator.single_arc_processing_settings"
+    },
+    "optional": {
+      "propagator": "cowell",
+      "output_variables": [],
+      "processing_settings": null
+    }
+  },
+  "translational_with_initial_states_from_environment": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "central_bodies": "string[]",
+      "acceleration_settings": "dynamics.propagation_setup.acceleration[]{}{}",
+      "bodies_to_integrate": "string[]",
       "initial_time": "float",
       "integrator_settings": "dynamics.propagation_setup.integrator.integrator_settings",
       "termination_settings": "dynamics.propagation_setup.propagator.termination_settings",
@@ -59,9 +79,28 @@
   },
   "rotational_from_torque_settings": {
     "properties": {
+      "bodies": "SystemOfBodies",
       "torque_settings": "dynamics.propagation_setup.torque[]{}{}",
       "bodies_to_integrate": "string[]",
       "initial_states": "float[]",
+      "initial_time": "float",
+      "integrator_settings": "dynamics.propagation_setup.integrator.integrator_settings",
+      "termination_settings": "dynamics.propagation_setup.propagator.termination_settings",
+      "propagator": "RotationalPropagatorType",
+      "output_variables": "dynamics.propagation_setup.dependent_variable[]",
+      "processing_settings": "dynamics.propagation_setup.propagator.single_arc_processing_settings"
+    },
+    "optional": {
+      "propagator": "quaternions",
+      "output_variables": [],
+      "processing_settings": null
+    }
+  },
+  "rotational_with_initial_states_from_environment": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "torque_settings": "dynamics.propagation_setup.torque[]{}{}",
+      "bodies_to_integrate": "string[]",
       "initial_time": "float",
       "integrator_settings": "dynamics.propagation_setup.integrator.integrator_settings",
       "termination_settings": "dynamics.propagation_setup.propagator.termination_settings",
@@ -94,9 +133,30 @@
   },
   "mass_from_mass_rate_settings": {
     "properties": {
+      "bodies": "SystemOfBodies",
       "bodies_with_mass_to_propagate": "string[]",
       "mass_rate_settings": "dynamics.propagation_setup.mass_rate[]{}",
       "initial_body_masses": "float[]",
+      "initial_time": "float",
+      "integrator_settings": "dynamics.propagation_setup.integrator.integrator_settings",
+      "termination_settings": "dynamics.propagation_setup.propagator.termination_settings",
+      "output_variables": "dynamics.propagation_setup.dependent_variable[]",
+      "processing_settings": "dynamics.propagation_setup.propagator.single_arc_processing_settings",
+      "acceleration_settings": "dynamics.propagation_setup.acceleration[]{}{}",
+      "central_bodies": "string[]"
+    },
+    "optional": {
+      "output_variables": [],
+      "processing_settings": null,
+      "acceleration_settings": {},
+      "central_bodies": []
+    }
+  },
+  "mass_with_initial_states_from_environment": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "bodies_with_mass_to_propagate": "string[]",
+      "mass_rate_settings": "dynamics.propagation_setup.mass_rate[]{}",
       "initial_time": "float",
       "integrator_settings": "dynamics.propagation_setup.integrator.integrator_settings",
       "termination_settings": "dynamics.propagation_setup.propagator.termination_settings",

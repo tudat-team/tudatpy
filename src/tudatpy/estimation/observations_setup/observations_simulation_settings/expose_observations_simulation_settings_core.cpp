@@ -271,6 +271,87 @@ void expose_observation_simulation_settings_core_bindings( py::module& m )
 
      )doc" );
 
+    m.def( "linspaced_simulation_settings",
+           &tss::linspacedObservationSimulationSettings< TIME_TYPE >,
+           py::arg( "observable_type" ),
+           py::arg( "link_ends" ),
+           py::arg( "start_time" ),
+           py::arg( "end_time" ),
+           py::arg( "number_of_observations" ),
+           py::arg( "reference_link_end_type" ) = tom::receiver,
+           py::arg( "viability_settings" ) = std::vector< std::shared_ptr< tom::ObservationViabilitySettings > >( ),
+           py::arg_v( "noise_function", std::function< Eigen::VectorXd( const double ) >( ), "None" ),
+           py::arg_v( "ancillary_settings", std::shared_ptr< tom::ObservationAncillarySimulationSettings >( ), "None" ),
+           R"doc(
+
+ Function for creating settings object for observation simulation, using equally spaced observation times.
+
+ Same as :func:`~tudatpy.estimation.observations_setup.observations_simulation_settings.tabulated_simulation_settings`,
+ with the ``simulation_times`` equally spaced between (and including) a start and end time, as in :func:`numpy.linspace`.
+
+ Parameters
+ ----------
+ observable_type : :class:`~tudatpy.estimation.observable_models_setup.model_settings.ObservableType`
+     Observable type of which observations are to be simulated.
+ link_ends : LinkDefinition
+     Link ends for which observations are to be simulated.
+ start_time : :class:`~tudatpy.astro.time_representation.Time`
+     First time at which to perform the observation simulation.
+ end_time : :class:`~tudatpy.astro.time_representation.Time`
+     Last time at which to perform the observation simulation.
+ number_of_observations : int
+     Number of times at which to perform the observation simulation (at least 2).
+ reference_link_end_type : :class:`LinkEndType`, default = :class:`LinkEndType.receiver`
+     Defines the link end (via the :class:`LinkEndType`) which is used as a reference time for the observation.
+ viability_settings : List[ :class:`ObservationViabilitySettings` ], default = [ ]
+     Settings for the creation of the viability criteria calculators, which conduct viability checks on the simulated observations.
+ noise_function : callable[ [:class:`~tudatpy.astro.time_representation.Time`], numpy.ndarray[numpy.float64[m, 1]] ], default = None
+     Function providing the observation noise factors as a function of observation time.
+ ancillary_settings : ObservationAncillarySimulationSettings, default = None
+     Ancillary settings for the observations.
+
+ Returns
+ -------
+ :class:`TabulatedObservationSimulationSettings`
+     Observation simulation settings with the equally spaced observation times.
+     )doc" );
+
+    m.def( "linspaced_simulation_settings_list",
+           &tss::createLinspacedObservationSimulationSettingsList< TIME_TYPE >,
+           py::arg( "link_ends_per_observable" ),
+           py::arg( "start_time" ),
+           py::arg( "end_time" ),
+           py::arg( "number_of_observations" ),
+           py::arg( "reference_link_end_type" ) = tom::receiver,
+           py::arg( "viability_settings" ) = std::vector< std::shared_ptr< tom::ObservationViabilitySettings > >( ),
+           R"doc(
+
+ Function for creating a list of settings object for observation simulation, using equally spaced observation times.
+
+ Same as :func:`~tudatpy.estimation.observations_setup.observations_simulation_settings.tabulated_simulation_settings_list`,
+ with the ``simulation_times`` equally spaced between (and including) a start and end time, as in :func:`numpy.linspace`.
+
+ Parameters
+ ----------
+ link_ends_per_observable : dict[:class:`~tudatpy.estimation.observable_models_setup.model_settings.ObservableType`, list[:class:`~tudatpy.estimation.observable_models_setup.links.LinkDefinition`]]
+     Link geometry per observable type of which observations are to be simulated.
+ start_time : :class:`~tudatpy.astro.time_representation.Time`
+     First time at which to perform the observation simulation.
+ end_time : :class:`~tudatpy.astro.time_representation.Time`
+     Last time at which to perform the observation simulation.
+ number_of_observations : int
+     Number of times at which to perform the observation simulation (at least 2).
+ reference_link_end_type : :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType`, default = :class:`~tudatpy.estimation.observable_models_setup.links.LinkEndType.receiver`
+     Defines the link end which is used as a reference for observation times, for all settings objects.
+ viability_settings : list[ :class:`~tudatpy.estimation.observations_setup.viability.ObservationViabilitySettings` ], default = [ ]
+     Settings for the creation of the viability criteria calculators, for all settings objects.
+
+ Returns
+ -------
+ list[TabulatedObservationSimulationSettings]
+     Observation simulation settings with the equally spaced observation times, for each observable type and link definition.
+     )doc" );
+
     m.def( "continuous_arc_simulation_settings",
            &tss::perArcObservationSimulationSettings< TIME_TYPE >,
            py::arg( "observable_type" ),

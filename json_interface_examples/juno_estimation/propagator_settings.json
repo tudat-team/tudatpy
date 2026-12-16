@@ -1,11 +1,11 @@
 {
   "hybrid_arc": {
     "single_arc_settings": {
-      "translational_from_acceleration_settings": {
+      "translational_with_initial_states_from_environment": {
+        "bodies": "${bodies}",
         "central_bodies": ["SSB"],
         "acceleration_settings": {"$ref": "barycenter_accelerations.json"},
         "bodies_to_integrate": ["Jupiter_barycenter"],
-        "initial_states": "${barycenter_state}",
         "initial_time": "${barycenter_arc_start}",
         "integrator_settings": {"runge_kutta_fixed_step": {"time_step": 3600.0, "coefficient_set": "rkf_78"}},
         "termination_settings": {"time_termination": {"termination_time": "${barycenter_arc_end}"}}
@@ -19,8 +19,7 @@
             "variables": {
               "perijove": "${pj03_epoch}",
               "arc_start": "${pj03_arc_start}",
-              "arc_end": "${pj03_arc_end}",
-              "initial_state": "${juno_state_pj03}"
+              "arc_end": "${pj03_arc_end}"
             }
           },
           {
@@ -28,8 +27,7 @@
             "variables": {
               "perijove": "${pj06_epoch}",
               "arc_start": "${pj06_arc_start}",
-              "arc_end": "${pj06_arc_end}",
-              "initial_state": "${juno_state_pj06}"
+              "arc_end": "${pj06_arc_end}"
             }
           }
         ]

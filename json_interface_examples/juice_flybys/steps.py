@@ -19,10 +19,10 @@ def find_flyby_arcs(
     end_epoch: float,
     maximum_distance: float,
     arc_half_length: float,
-) -> dict[str, list]:
+) -> list[dict]:
     """Return, for each closest approach of the spacecraft to the moon between start_epoch and end_epoch closer than
-    maximum_distance (from SPICE), the epoch of closest approach, the SPICE state of the spacecraft w.r.t. the moon
-    (J2000) at that epoch, and the epochs arc_half_length before and after it."""
+    maximum_distance (from SPICE), the epoch of closest approach, and the epochs arc_half_length before and after
+    it."""
 
     flyby_times = []
     tolerance = 1.0
@@ -77,14 +77,11 @@ def find_flyby_arcs(
         mid_time = mid_time + step
         upper_time = upper_time + step
 
-    return {
-        "initial_time": flyby_times,
-        "initial_state": [
-            spice.get_body_cartesian_state_at_epoch(
-                spacecraft, flyby_moon, "J2000", "None", time
-            ).tolist()
-            for time in flyby_times
-        ],
-        "start_time": [time - arc_half_length for time in flyby_times],
-        "end_time": [time + arc_half_length for time in flyby_times],
-    }
+    return [
+        {
+            "initial_time": time,
+            "start_time": time - arc_half_length,
+            "end_time": time + arc_half_length,
+        }
+        for time in flyby_times
+    ]

@@ -65,48 +65,13 @@ DEFAULT_TYPE_MODULE_NAMES = (
 
 
 def _reject_non_finite(value: str) -> None:
-    """Reject a non-standard, non-finite JSON numeric token.
-
-    Parameters
-    ----------
-    value : str
-        Token encountered by ``json.load``; normally ``NaN``, ``Infinity``, or
-        ``-Infinity``.
-
-    Returns
-    -------
-    None
-        This callback never returns normally.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        Always, because contracts and settings require portable finite JSON.
-    """
+    """Reject a non-finite number (``NaN``, ``Infinity``), which is not standard JSON."""
 
     raise JSONSettingsValidationError(f"Non-finite JSON number {value!r} is not permitted")
 
 
 def _read_json_value(path: Path) -> Any:
-    """Read one JSON document without resolving its references.
-
-    Parameters
-    ----------
-    path : pathlib.Path
-        File to decode as UTF-8 JSON.
-
-    Returns
-    -------
-    Any
-        Decoded JSON value. The root is not required to be an object here
-        because referenced documents may contain arrays or scalar values.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If the file cannot be read, contains malformed JSON, or contains a
-        non-finite numeric extension.
-    """
+    """Read one JSON document, with any type of root value, without resolving its references."""
 
     try:
         with path.open("r", encoding="utf-8") as stream:
@@ -166,6 +131,8 @@ def substitute_variables(
             substitute_variables(item, variables, f"{path}[{index}]", strict)
             for index, item in enumerate(value)
         ]
+    if isinstance(value, dict) and "$for_each" in value:
+        return _substitute_for_each(value, variables, path, strict)
     if isinstance(value, dict):
         return {
             replace_in_text(key, path): substitute_variables(
@@ -181,34 +148,36 @@ def substitute_variables(
     return value
 
 
+def _substitute_for_each(
+    value: dict[str, Any], variables: dict[str, Any], path: str, strict: bool
+) -> Any:
+    """Replace ``{"$for_each": entries, "settings": ...}`` by the list with the settings for each entry, an object
+    with the values of the ``${name}`` references in the settings. If the entries are the result of a step that
+    has not run yet, only ``variables`` are substituted."""
+
+    if value.keys() != {"$for_each", "settings"}:
+        raise JSONSettingsValidationError(f"{path} must contain only '$for_each' and 'settings'")
+    entries = substitute_variables(value["$for_each"], variables, path, strict)
+    if isinstance(entries, str) and _VARIABLE_PATTERN.fullmatch(entries):
+        settings = substitute_variables(value["settings"], variables, path)
+        return {"$for_each": entries, "settings": settings}
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise JSONSettingsValidationError(f"{path}.$for_each must be a list of objects")
+    clashes = variables.keys() & {name for entry in entries for name in entry}
+    if clashes:
+        raise JSONSettingsValidationError(
+            f"{path}.$for_each uses names that are already defined: {sorted(clashes)}"
+        )
+    return [
+        substitute_variables(value["settings"], variables | entry, f"{path}[{index}]", strict)
+        for index, entry in enumerate(entries)
+    ]
+
+
 def _resolve_references(value: Any, source: Path, active: frozenset[Path]) -> Any:
-    """Recursively replace relative ``$ref`` objects.
-
-    Parameters
-    ----------
-    value : Any
-        Decoded JSON subtree currently being inspected.
-    source : pathlib.Path
-        File containing ``value``. Relative references are resolved against its
-        parent directory.
-    active : frozenset[pathlib.Path]
-        Files in the current reference chain, used to detect direct and indirect
-        circular references.
-
-    Returns
-    -------
-    Any
-        Equivalent JSON value with every nested reference replaced by the fully
-        resolved contents of its target file. A reference may give
-        ``"variables"``, which are substituted in the referenced contents, so
-        that one file can be reused with different values.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If a reference has other siblings, is not a string, points to invalid
-        JSON, or creates a reference cycle.
-    """
+    """Recursively replace ``$ref`` objects by the contents of their file, relative to the file ``source``, with
+    the optional ``"variables"`` of the reference inserted. ``active`` holds the files being resolved, to detect
+    circular references."""
 
     if isinstance(value, list):
         return [_resolve_references(item, source, active) for item in value]
@@ -314,20 +283,7 @@ def expect_object(value: Any, path: str) -> dict[str, Any]:
 
 
 def _split_top_level(type_expression: str, separator: str) -> list[str]:
-    """Split a type expression at a separator that is not inside a tuple type.
-
-    Parameters
-    ----------
-    type_expression : str
-        Contract type expression, such as ``"(float[2],float){float}|null"``.
-    separator : str
-        ``"|"`` for alternatives, ``","`` for tuple entries.
-
-    Returns
-    -------
-    list[str]
-        Parts of the expression.
-    """
+    """Split a type expression at a separator (``|`` or ``,``) that is not inside a tuple type."""
 
     parts = [""]
     depth = 0
@@ -341,32 +297,8 @@ def _split_top_level(type_expression: str, separator: str) -> list[str]:
 
 
 def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]:
-    """Split a contract type expression into a base type and containers.
-
-    Parameters
-    ----------
-    type_name : Any
-        Contract value expected to contain an expression such as ``"float[3]"``,
-        ``"string[]"``, ``"dynamics.environment_setup.shape{}"``, or
-        ``"EmpiricalAccelerationFunctionalShapes[]{EmpiricalAccelerationComponents}"``.
-        The base type may be a tuple ``"(T1,T2,...)"`` of any type expressions,
-        written in JSON as an array with one entry per tuple element.
-    path : str
-        Logical contract location used in validation errors.
-
-    Returns
-    -------
-    tuple[str, list[int or None or str]]
-        Base type name (or tuple expression) and ordered container descriptors. A positive integer is
-        a fixed-size array, ``None`` is a variable-size array, and a string is
-        a JSON object whose values have the remaining inner type. The string
-        names the key type: ``"string"`` for ``{}``, or the enum named inside
-        the braces, whose members the object keys name.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If the value is not a string or uses unsupported type-expression syntax.
+    """Split a type expression, such as ``float[3]{string}``, into its base type and containers: the length of an
+    array, ``None`` for an array of any length, or the key type of an object (``string`` for ``{}``).
     """
 
     if not isinstance(type_name, str):
@@ -400,26 +332,7 @@ def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]
 
 
 def _find_named_type(type_name: str, type_modules: tuple[ModuleType, ...]) -> Any:
-    """Find one unambiguous enum or named type below configured modules.
-
-    Parameters
-    ----------
-    type_name : str
-        Unqualified public type name recorded in a contract.
-    type_modules : tuple[types.ModuleType, ...]
-        Root modules whose Tudatpy submodules and re-exports are searched.
-
-    Returns
-    -------
-    Any
-        The unique exposed Python type object with the requested name.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If no configured module exposes the name or multiple distinct type
-        objects expose it.
-    """
+    """Find the enum or other type with a given name in the modules and their submodules."""
 
     matches: list[Any] = []
     pending = list(type_modules)
@@ -463,35 +376,7 @@ def _convert_scalar(
     contract_root: Path,
     factory_context: Mapping[str, Mapping[str, Any]] | None,
 ) -> Any:
-    """Validate and convert one scalar or nested settings-factory value.
-
-    Parameters
-    ----------
-    value : Any
-        Decoded JSON value at the innermost level of its container expression.
-    type_name : str
-        Built-in type, enum name, or dotted nested-contract identifier.
-    path : str
-        Logical settings path used in validation errors.
-    type_modules : tuple[types.ModuleType, ...]
-        Modules searched when resolving enum names.
-    contract_root : pathlib.Path
-        Root directory used to translate dotted nested types into contract files.
-    factory_context : Mapping[str, Mapping[str, Any]] or None
-        Runtime-only keyword arguments available to nested factory calls.
-
-    Returns
-    -------
-    Any
-        Validated Python scalar, enum member, complex number, or Tudat settings
-        object produced from a nested contract.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If the value has the wrong JSON type, is non-finite, names an unknown
-        enum member, or fails nested settings construction.
-    """
+    """Check and convert a value without containers: a built-in type, enum member, tuple or settings factory."""
 
     if value is None:
         if type_name in {"any", "json_object", "null"}:
@@ -573,8 +458,10 @@ def _convert_scalar(
 
     named_type = _find_named_type(type_name, type_modules)
     if not hasattr(named_type, "__members__"):
-        # A class: the string names an object created at run time, such as a system of bodies,
-        # which the runtime context provides. A named list must contain objects of that class only.
+        # A class, such as a system of bodies. In settings, the object is inserted by ${name}; in a step, the
+        # string names an object in the workspace. A named list must contain objects of that class only.
+        if isinstance(value, named_type):
+            return value
         objects = (factory_context or {}).get(OBJECTS_CONTEXT_KEY, {})
         if not isinstance(value, str) or value not in objects:
             raise JSONSettingsValidationError(
@@ -596,31 +483,7 @@ def _convert_scalar(
 
 
 def _convert_key(key: str, key_type: str, path: str, *arguments: Any) -> Any:
-    """Convert a JSON object key, which is always a string, to the contracted key type.
-
-    Parameters
-    ----------
-    key : str
-        JSON object key.
-    key_type : str
-        ``"float"`` or ``"int"`` for numeric keys, such as the epochs of a
-        tabulated history; otherwise any scalar type accepted by
-        ``_convert_scalar``.
-    path : str
-        Logical location of the key used in validation errors.
-    *arguments : Any
-        Remaining arguments of ``_convert_scalar``.
-
-    Returns
-    -------
-    Any
-        Converted key.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If a numeric key cannot be parsed or is not finite.
-    """
+    """Convert a JSON object key, which is always a string, to the key type in the contract."""
 
     if key_type in {"float", "int"}:
         try:
@@ -641,37 +504,8 @@ def _convert_value(
     contract_root: Path = CONTRACT_ROOT,
     factory_context: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Any:
-    """Convert a JSON value using a complete contract type expression.
-
-    Parameters
-    ----------
-    value : Any
-        Decoded JSON value to validate and convert. A bare value is accepted as
-        shorthand for a variable-length array containing one item.
-    type_expression : Any
-        Contract expression, optionally containing ``|`` alternatives and array
-        or object containers.
-    path : str
-        Logical settings path used in validation errors.
-    type_modules : tuple[types.ModuleType, ...]
-        Modules searched for enum and named-type definitions.
-    contract_root : pathlib.Path, optional
-        Root of nested contract files.
-    factory_context : Mapping[str, Mapping[str, Any]] or None, optional
-        Runtime-only keyword arguments made available to nested factories.
-
-    Returns
-    -------
-    Any
-        Converted scalar, container, enum member, or settings object matching the
-        first successful alternative in the type expression.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If no alternative accepts the value, a container has the wrong kind or
-        length, or scalar conversion fails.
-    """
+    """Convert a JSON value to a contract type, using the first of its ``|`` alternatives that accepts the value. A
+    single value is accepted for an array of any length."""
 
     if isinstance(type_expression, str) and len(_split_top_level(type_expression, "|")) > 1:
         errors = []
@@ -698,28 +532,7 @@ def _convert_value(
         remaining_dimensions: list[int | None | str],
         current_path: str,
     ) -> Any:
-        """Apply parsed containers recursively from outermost to innermost.
-
-        Parameters
-        ----------
-        current_value : Any
-            JSON subtree at the current recursion level.
-        remaining_dimensions : list[int or None or str]
-            Containers not yet consumed.
-        current_path : str
-            Logical location of ``current_value`` for precise errors.
-
-        Returns
-        -------
-        Any
-            Converted subtree, or the converted scalar after the final container
-            has been consumed.
-
-        Raises
-        ------
-        JSONSettingsValidationError
-            If a container kind or fixed length does not match the contract.
-        """
+        """Convert the containers recursively, from the outermost to the innermost."""
 
         if not remaining_dimensions:
             return _convert_scalar(
@@ -890,26 +703,7 @@ def load_contract(
 
 
 def _first_signature(factory: Any, factory_name: str) -> tuple[set[str], set[str]]:
-    """Read argument names from the first exposed factory overload.
-
-    Parameters
-    ----------
-    factory : Any
-        Python or pybind callable whose named arguments are inspected.
-    factory_name : str
-        Public name used to locate a generated signature in pybind documentation.
-
-    Returns
-    -------
-    tuple[set[str], set[str]]
-        Set of all named arguments and the subset that expose defaults.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If the callable has no finite named-parameter interface or its generated
-        signature cannot be parsed.
-    """
+    """Return the names of all arguments, and of those with a default, of the first overload of a factory."""
 
     try:
         parameters = signature(factory).parameters.values()
@@ -1078,7 +872,49 @@ def validate_all_contracts(contract_root: str | Path = CONTRACT_ROOT) -> int:
     total = 0
     for contract_path in sorted(Path(contract_root).rglob("*.json")):
         total += validate_contract_against_module(contract_path)
+
+    from .validator import ENUMS_PATH
+
+    if (
+        Path(contract_root).resolve() == CONTRACT_ROOT.resolve()
+        and read_json_object(ENUMS_PATH, "enums") != enum_members_from_tudat()
+    ):
+        raise JSONSettingsValidationError(
+            f"{ENUMS_PATH.name} differs from the enums in Tudat; rewrite it with "
+            "'python -m tudatpy.json_interface.validate_contract --write-enums'"
+        )
     return total
+
+
+def enum_members_from_tudat() -> dict[str, list[str]]:
+    """Return the members of the enums named in the contracts of the model definitions (all contracts except
+    those of the runner), from Tudat: the content of ``enums.json``, which the validator uses to check settings
+    without Tudat.
+
+    Returns
+    -------
+    dict[str, list[str]]
+        Member names by enum name. Classes of workspace objects, such as ``SystemOfBodies``, are left out.
+    """
+
+    from .validator import enum_names_in
+
+    type_modules = tuple(import_module(name) for name in DEFAULT_TYPE_MODULE_NAMES)
+    names: set[str] = set()
+    for contract_path in CONTRACT_ROOT.rglob("*.json"):
+        if contract_path.parent == CONTRACT_ROOT / "json_interface":
+            continue
+        for entry in read_json_object(contract_path, "contract").values():
+            unsupported = set(entry.get("unsupported", []))
+            for property_name, type_expression in entry["properties"].items():
+                if property_name not in unsupported:
+                    names |= enum_names_in(type_expression)
+    enums = {}
+    for name in sorted(names):
+        enum = _find_named_type(name, type_modules)
+        if hasattr(enum, "__members__"):
+            enums[name] = list(enum.__members__)
+    return enums
 
 
 def create_settings_object(
@@ -1269,39 +1105,8 @@ def _convert_settings_tree(
     factory_expected: bool = False,
     factory_context: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Any:
-    """Walk an outer settings tree and convert all recognized factory leaves.
-
-    Parameters
-    ----------
-    value : Any
-        Current JSON subtree. Structural dictionaries are preserved while lists
-        and one-key factory objects are converted recursively. A recognized bare
-        factory-name string represents a zero-argument factory call.
-    contract : dict[str, ContractEntry]
-        Factory entries recognized at leaves of this tree.
-    factory_module : types.ModuleType
-        Module exposing the contracted factories.
-    type_modules : tuple[types.ModuleType, ...]
-        Modules searched for enum values during conversion.
-    path : str
-        Logical location of ``value`` for validation errors.
-    factory_expected : bool, optional
-        Whether ``value`` must be interpreted as a factory definition. List items
-        set this flag because settings lists contain factory objects.
-    factory_context : Mapping[str, Mapping[str, Any]] or None, optional
-        Runtime-only keyword arguments available to factory calls.
-
-    Returns
-    -------
-    Any
-        Tree with structural mappings retained and every contracted factory leaf
-        replaced by its returned Tudat settings object.
-
-    Raises
-    ------
-    JSONSettingsValidationError
-        If a required factory definition or any nested value is invalid.
-    """
+    """Convert all settings factories in nested objects and lists, keeping the objects and lists themselves.
+    ``factory_expected`` is true for list items, which must be factories."""
 
     if isinstance(value, list):
         # Lists in settings trees contain factory definitions, such as the
@@ -1358,6 +1163,7 @@ def load_settings(
     contract_path: str | Path,
     module_name: str | None = None,
     factory_context: Mapping[str, Mapping[str, Any]] | None = None,
+    workspace: Mapping[str, Any] | None = None,
 ) -> Any:
     """Resolve a JSON document and construct settings using an arbitrary contract.
 
@@ -1374,6 +1180,9 @@ def load_settings(
         it is derived from ``contract_path``.
     factory_context : Mapping[str, Mapping[str, Any]] or None, optional
         Runtime-only keyword arguments to inject into selected factories.
+    workspace : Mapping[str, Any] or None, optional
+        Values and objects, such as a system of bodies, to which the document refers
+        as ``${name}``.
 
     Returns
     -------
@@ -1397,6 +1206,8 @@ def load_settings(
     # bare factory-name string is the universal shorthand for invoking a
     # factory without explicitly supplied arguments.
     document = read_json_document(settings_path)
+    if workspace is not None:
+        document = substitute_variables(document, dict(workspace), "settings", strict=True)
     return _convert_settings_tree(
         document,
         contract,

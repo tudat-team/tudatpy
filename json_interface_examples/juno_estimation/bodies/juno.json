@@ -5,7 +5,7 @@
     "ephemeris_settings": {
       "multi_arc_ephemeris": {
         "single_arc_ephemeris_settings": {
-          "0.0": {"tabulated": {"body_state_history": {}, "frame_origin": "Jupiter", "frame_orientation": "J2000"}}
+          "0.0": {"direct_spice": {"frame_origin": "Jupiter", "frame_orientation": "J2000"}}
         },
         "frame_origin": "Jupiter",
         "frame_orientation": "J2000"

@@ -2922,7 +2922,8 @@ Each entry of ``tracking_data`` (as produced e.g. by :func:`~tudatpy.data_input.
 :func:`~tudatpy.data_input.tracking_data.fdets.read_fdets_data`, or a custom reader) is converted into an observation
 set, with the observations sorted by time. The observation times are converted to TDB, using the position of the
 ground station in ``bodies`` (if available) for the time scale conversion. The weights and numerical metadata stored
-in the tracking data are transferred to the dataset.
+in the tracking data are transferred to the dataset. Tracking data with a Doppler compression (see
+:meth:`~tudatpy.data_input.tracking_data.TrackingData.set_doppler_compression`) is compressed, without its metadata.
 
 Parameters
 ----------
@@ -2941,7 +2942,8 @@ apply_corrections : bool, default = False
 Returns
 -------
 tudatpy.estimation.observations.ObservationDataset
-    Dataset containing one observation set per tracking data object.
+    Dataset containing one observation set per tracking data object, or per arc of a tracking data object that is
+    compressed.
 )doc" );
 
     // SINGLE OBSERVATION SET
@@ -4950,6 +4952,36 @@ observation_simulators : list[tudatpy.estimation.observable_models.observables_s
     List of observation simulators to be used for computing the observations.
 bodies : tudatpy.dynamics.environment.SystemOfBodies
     The system of bodies required for the observation simulation.
+)doc" );
+
+    m.def( "remove_outliers",
+           &tss::removeOutliers< STATE_SCALAR_TYPE, TIME_TYPE >,
+           py::arg( "observation_dataset" ),
+           py::arg( "observation_simulators" ),
+           py::arg( "bodies" ),
+           py::arg( "sigma_limit" ),
+           py::arg_v( "condition", InspectionCondition::all( ), "ObservationSelectionCondition.all()" ),
+           R"doc(
+Removes outliers from an observation dataset, using its residuals for the current environment.
+
+This function computes the residuals (see
+:func:`~tudatpy.estimation.observations.compute_residuals_and_dependent_variables`), rejects the selected observations
+with a residual component larger than ``sigma_limit`` times its standard deviation (see
+:meth:`~tudatpy.estimation.observations.ObservationDataset.reject_observations`), and deletes all rejected
+observations from the dataset. It is typically used before an estimation, with the residuals of the initial orbit.
+
+Parameters
+----------
+observation_dataset : tudatpy.estimation.observations.ObservationDataset
+    The dataset from which to remove outliers. This object is modified in-place.
+observation_simulators : list[tudatpy.estimation.observable_models.observables_simulation.ObservationSimulator]
+    List of observation simulators to be used for computing the observations.
+bodies : tudatpy.dynamics.environment.SystemOfBodies
+    The system of bodies required for the observation simulation.
+sigma_limit : float
+    Maximum ratio of the absolute value of a residual component and its standard deviation (must be positive).
+condition : tudatpy.estimation.observations.ObservationSelectionCondition, optional
+    Condition selecting the observations to check; by default, all observations.
 )doc" );
 
     m.def( "create_filtered_observation_set",

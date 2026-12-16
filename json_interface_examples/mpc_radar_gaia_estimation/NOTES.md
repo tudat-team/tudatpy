@@ -12,9 +12,9 @@ tolerances and a 43200 s maximum step, Carpino outlier rejection, 10 iterations,
 integrated once.
 
 ## Running
-Set the target (MPC number) in the `variables` of `setup.json`; it is the only input that changes for another
+Set `target_asteroid` (MPC number) in the `variables` of `setup.json`; it is the only input that changes for another
 object. `run_setup("setup.json")` (internet: MPC through astroquery, JPL radar, Horizons, and the Gaia AIP archive
-if `gaia_<target>_fpr.parquet` is not there; about 70 s for 16). No pre-processing:
+if `gaia_<target_asteroid>_fpr.parquet` is not there; about 70 s for 16). No pre-processing:
 - `read_mpc_data` reads the MPC 80-column records online (`use_mpc80_format`) for 2000-01-01 to 2026-07-01 UTC
   (`observation_start`, `observation_end`: seconds since J2000), without the 11 excluded observatories
   (`observatories_exclude`), with VFCC17 weights, star-catalog corrections and ancillary data; the occultation
@@ -22,11 +22,15 @@ if `gaia_<target>_fpr.parquet` is not there; about 70 s for 16). No pre-processi
   (`observatory_uncertainties`, used as weights instead of VFCC17). `read_jpl_radar_data` and
   `read_gaia_astrometry_data` as before.
 - `get_tracking_data_interval`, on all tracking data: the estimation epoch (middle of the observations) and the
-  propagation interval (two months of 31 days before and after); a second call with one Julian year more gives the
-  interval of the interpolated SPICE ephemerides of the perturbing asteroids.
-- `get_initial_states`: the initial guess from the target's Horizons ephemeris (body settings, `jpl_horizons`).
-- Observation models for each link in the data, for angular position, range (UTC) and Doppler
-  (`create_observation_models` with `observations` and `observable_type`; none for an observable without data).
+  propagation interval (two months of 31 days before and after).
+- `create_bodies_during_interval` extends this interval by one Julian year (`ephemeris_buffer`) on each side for the
+  interpolated SPICE ephemerides of the perturbing asteroids (`${ephemeris_start}`, `${ephemeris_end}`).
+- `translational_with_initial_states_from_environment` (in `propagator_settings.json`): the initial guess, from the target's Horizons
+  ephemeris (body settings, `jpl_horizons`).
+- `create_and_run_estimation`: with `prefit_filter.json`, observations with a residual above 5 sigma for the initial
+  orbit are removed first, except those of Gaia (`excluded_link_ends`).
+- `observation_models.json`: the models per observable type (angular position, range in UTC, Doppler), created for
+  each link in the data; none for an observable without data.
 - Earth GM: 3.986004415e14 m^3/s^2 (the default Earth field) times (1 - L_B) / (1 - L_G), with
   L_B = 1.550519768e-8 and L_G = 6.969290134e-10 (TT to TDB, IERS Conventions 2010, Sec. 1.2), written as the value
   398600435597417.56 m^3/s^2.
@@ -51,8 +55,10 @@ script without 16, so for another target 16 is not a perturber (the script adds 
   cannot happen for observations after 2000-01-01.
 - The shape model of the target (SBDB radius) is not set: only the Gaia photocenter correction uses it, which
   `read_gaia_astrometry_data` does not apply (see the blocker below).
-- The prefit rejection is the runner step `reject_outliers` (Gaia excluded with `excluded_link_ends`);
-  Carpino rejection and `reintegrate_variational_equations = false` are optional properties of `estimate`.
+- The prefit rejection uses the residuals of the propagated initial orbit; the script uses those of the Horizons
+  orbit. Both reject the same 14 observations.
+- Carpino rejection (`outlier_rejection.json`) and `reintegrate_variational_equations = false` are optional properties of
+  `create_and_run_estimation`.
 - The Horizons ephemeris of the target uses the existing `jpl_horizons` factory (same query as the script).
 - Earth: central gravity field with the GM above, instead of the default spherical-harmonic field with that GM and
   the ITRS frame; only the GM enters (point-mass acceleration).

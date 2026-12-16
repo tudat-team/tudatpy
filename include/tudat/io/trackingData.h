@@ -44,6 +44,15 @@ inline bool isOpticalObservationMetadata( const std::string& key )
             key == "discovery" || key == "number";
 }
 
+//! Settings to compress DSN averaged Doppler observations to a longer count time, when creating an observation dataset
+struct DopplerCompressionSettings {
+    double countTime_;
+
+    unsigned int minimumNumberOfObservations_;
+
+    double maximumArcGap_;
+};
+
 template< typename ObservationScalarType = double,
           typename TimeType = double,
           typename std::enable_if< is_state_scalar_and_time_type< ObservationScalarType, TimeType >::value, int >::type = 0 >
@@ -319,6 +328,27 @@ public:
         return correctionSettings_;
     }
 
+    //! Function that sets a compression of the observations to a longer count time, applied when creating an observation dataset
+    void setDopplerCompression( const double countTime,
+                                const unsigned int minimumNumberOfObservations = 10,
+                                const double maximumArcGap = 300.0 )
+    {
+        if( observableType_ != "DsnNWayAveragedDoppler" )
+        {
+            throw std::runtime_error(
+                    "Error when setting Doppler compression of TrackingData, observable type must be "
+                    "DsnNWayAveragedDoppler, but is " +
+                    observableType_ + "." );
+        }
+        dopplerCompression_ = DopplerCompressionSettings{ countTime, minimumNumberOfObservations, maximumArcGap };
+    }
+
+    //! Function that returns the settings of the Doppler compression (empty if none)
+    const std::optional< DopplerCompressionSettings >& getDopplerCompression( ) const
+    {
+        return dopplerCompression_;
+    }
+
     //! Function that remove a single observation entry
     void removeSingleObservationEntry( const unsigned int index )
     {
@@ -379,6 +409,9 @@ private:
                                                                                          singleObservationSize_,
                                                                                          observableType_,
                                                                                          referenceLinkEnd_ );
+
+    //! Settings of the Doppler compression (empty if none)
+    std::optional< DopplerCompressionSettings > dopplerCompression_;
 
     std::map< std::string, std::string > ancillarySettingsString_;
 

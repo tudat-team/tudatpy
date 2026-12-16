@@ -5,20 +5,18 @@ JSON version of the tudatpy example `estimation/estimation_dynamical_models.py`:
 model that includes Phobos and Deimos and estimated (MEX initial state, Mars gravitational parameter) with a model
 without them.
 
-Run: `python preprocess.py <path to ORMM_T19_031222180906_00052.BSP>` (once; the kernel is in tudatpy-examples,
-`estimation/`), then `run_setup("setup.json")`; results go to `output/`.
+Run: copy `ORMM_T19_031222180906_00052.BSP` (in tudatpy-examples, `estimation/`) to this folder (once), then
+`run_setup("setup.json")`; results go to `output/`.
 
 ## Two models in one setup
-The setup creates each object twice under different names: `bodies_simulation`, `propagator_settings_simulation`,
-`parameters_simulation` (initial state only) and `estimator_simulation` simulate the observations;
-`bodies_estimation`, `propagator_settings_estimation`, `parameters_estimation` and `estimator_estimation` estimate.
-Creating `estimator_simulation` propagates the simulation model and sets the MEX ephemeris of `bodies_simulation`,
-which replaces the original's separate propagation with `set_integrated_result` and `create_observation_simulators`.
+- `create_and_run_propagation` propagates MEX with the simulation model (`propagator_settings_simulation.json`). As in
+  the original, `set_integrated_result` sets the result as the MEX ephemeris in `bodies_simulation`, with which
+  `create_and_run_observation_simulation` then simulates the observations.
+- `create_and_run_estimation` estimates with `bodies_estimation` and `propagator_settings_estimation.json`.
 
-## Manual pre-processing (`preprocess.py`)
-- `initial_state.json`: MEX state w.r.t. Mars (ECLIPJ2000) from the MEX SPICE kernel at the start epoch. The setup
-  itself does not need the MEX kernel.
-- `observation_times.json`: observation times every 60 s over the 10 days.
+Both start from the MEX state w.r.t. Mars in its ephemeris in `body_list_settings.json`, interpolated from the MEX SPICE
+kernel (`translational_with_initial_states_from_environment` in the two propagator files). The 14400 observation times
+(`linspaced_simulation_settings`) are every 60 s, without the end of the last day (as the original's `np.arange`).
 
 Hard-coded values computed by hand from the original: epochs (`DateTime(2004, 1, 1)` is 12:00, i.e.
 126230400 s, end 127094400 s), angles in radians (station latitude -31.0482 deg, longitude 116.191 deg, minimum

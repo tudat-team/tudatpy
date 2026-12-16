@@ -1,9 +1,9 @@
 {
-  "translational_from_acceleration_settings": {
+  "translational_with_initial_states_from_environment": {
+    "bodies": "${bodies_estimation}",
     "central_bodies": ["Mars"],
     "acceleration_settings": {"$ref": "acceleration_settings_estimation.json"},
     "bodies_to_integrate": ["MEX"],
-    "initial_states": "${initial_state}",
     "initial_time": "${start_epoch}",
     "integrator_settings": {"$ref": "integrator_settings.json"},
     "termination_settings": {"time_termination": {"termination_time": "${end_epoch}"}}

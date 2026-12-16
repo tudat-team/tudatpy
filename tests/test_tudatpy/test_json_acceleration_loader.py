@@ -715,6 +715,7 @@ def test_translational_settings_create_acceleration_models_from_json(tmp_path):
         tmp_path / "propagator.json",
         {
             "translational_from_acceleration_settings": {
+                "bodies": "${bodies}",
                 "central_bodies": ["Earth"],
                 "acceleration_settings": {"Vehicle": {"Earth": "point_mass_gravity"}},
                 "bodies_to_integrate": ["Vehicle"],
@@ -731,7 +732,7 @@ def test_translational_settings_create_acceleration_models_from_json(tmp_path):
         },
     )
 
-    result = load_translational_propagator_settings(propagator_path, bodies)
+    result = load_translational_propagator_settings(propagator_path, {"bodies": bodies})
 
     assert isinstance(
         result,
@@ -765,7 +766,14 @@ def test_rotational_and_mass_settings_create_models_from_json(tmp_path):
                             "body_name": "Vehicle",
                             "use_default_settings": False,
                             "rigid_body_settings": {
-                                "constant_rigid_body_properties": {"mass": 2.2}
+                                "constant_rigid_body_properties": {
+                                    "mass": 2.2,
+                                    "inertia_tensor": [
+                                        [1.0, 0.0, 0.0],
+                                        [0.0, 1.0, 0.0],
+                                        [0.0, 0.0, 1.0],
+                                    ],
+                                }
                             },
                         }
                     }
@@ -788,6 +796,7 @@ def test_rotational_and_mass_settings_create_models_from_json(tmp_path):
         tmp_path / "rotational.json",
         {
             "rotational_from_torque_settings": {
+                "bodies": "${bodies}",
                 "torque_settings": {},
                 "bodies_to_integrate": ["Vehicle"],
                 "initial_states": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -795,13 +804,14 @@ def test_rotational_and_mass_settings_create_models_from_json(tmp_path):
             }
         },
     )
-    rotational = load_single_arc_propagator_settings(rotational_path, bodies)
+    rotational = load_single_arc_propagator_settings(rotational_path, {"bodies": bodies})
     assert isinstance(rotational, propagation_setup.propagator.RotationalStatePropagatorSettings)
 
     mass_path = _write_json(
         tmp_path / "mass.json",
         {
             "mass_from_mass_rate_settings": {
+                "bodies": "${bodies}",
                 "bodies_with_mass_to_propagate": ["Vehicle"],
                 "mass_rate_settings": {},
                 "initial_body_masses": [2.2],
@@ -809,7 +819,7 @@ def test_rotational_and_mass_settings_create_models_from_json(tmp_path):
             }
         },
     )
-    mass = load_single_arc_propagator_settings(mass_path, bodies)
+    mass = load_single_arc_propagator_settings(mass_path, {"bodies": bodies})
     assert isinstance(mass, propagation_setup.propagator.MassPropagatorSettings)
 
 

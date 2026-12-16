@@ -1,0 +1,8 @@
+[
+  "initial_states",
+  {
+    "gravitational_parameter": {
+      "body": "Mars"
+    }
+  }
+]

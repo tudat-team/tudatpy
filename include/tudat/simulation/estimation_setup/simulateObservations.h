@@ -904,6 +904,23 @@ void computeResidualsAndDependentVariables(
     }
 }
 
+//! Compute the residuals of an observation dataset, and delete the observations that satisfy the condition and have a residual
+//! component larger than sigmaLimit times its standard deviation.
+template< typename ObservationScalarType = double, typename TimeType = double >
+void removeOutliers(
+        const std::shared_ptr< observation_models::ObservationDataset< ObservationScalarType, TimeType > > observationDataset,
+        const std::vector< std::shared_ptr< observation_models::ObservationSimulatorBase< ObservationScalarType, TimeType > > >&
+                observationSimulators,
+        const SystemOfBodies& bodies,
+        const double sigmaLimit,
+        const observation_models::ObservationSelectionCondition< ObservationScalarType, TimeType >& condition =
+                observation_models::ObservationSelectionCondition< ObservationScalarType, TimeType >::all( ) )
+{
+    computeResidualsAndDependentVariables< ObservationScalarType, TimeType >( observationDataset, observationSimulators, bodies );
+    observationDataset->rejectObservations( condition, sigmaLimit );
+    observationDataset->deleteRejectedObservations( );
+}
+
 template< typename ObservationScalarType = double, typename TimeType = double >
 Eigen::VectorXd getNumericalObservationTimePartial(
         const std::vector< std::shared_ptr< simulation_setup::ObservationSimulationSettings< TimeType > > >& observationSimulationSettings,
@@ -1023,13 +1040,6 @@ void getResidualStatistics(
         rmsValues( i ) = linear_algebra::getVectorEntryRootMeanSquare( currentResiduals );
     }
 }
-
-#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
-extern template std::shared_ptr< observation_models::ObservationCollection< double, double > > simulateObservations< double, double >(
-        const std::vector< std::shared_ptr< ObservationSimulationSettings< double > > >& observationsToSimulate,
-        const std::vector< std::shared_ptr< observation_models::ObservationSimulatorBase< double, double > > >& observationSimulators,
-        const SystemOfBodies bodies );
-#endif
 
 }  // namespace simulation_setup
 

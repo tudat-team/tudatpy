@@ -467,6 +467,65 @@ std::vector< std::shared_ptr< ObservationSimulationSettings< TimeType > > > crea
     return observationSimulationSettingsList;
 }
 
+//! Return equally spaced times, including the start and end time
+template< typename TimeType = double >
+std::vector< TimeType > getLinspacedTimes( const TimeType startTime, const TimeType endTime, const unsigned int numberOfTimes )
+{
+    if( numberOfTimes < 2 )
+    {
+        throw std::runtime_error( "Error when creating linspaced times, at least 2 times are needed." );
+    }
+    const double timeStep = static_cast< double >( endTime - startTime ) / static_cast< double >( numberOfTimes - 1 );
+    std::vector< TimeType > times;
+    for( unsigned int i = 0; i < numberOfTimes - 1; i++ )
+    {
+        times.push_back( startTime + static_cast< double >( i ) * timeStep );
+    }
+    times.push_back( endTime );
+    return times;
+}
+
+//! Tabulated observation simulation settings with equally spaced times
+template< typename TimeType = double >
+std::shared_ptr< ObservationSimulationSettings< TimeType > > linspacedObservationSimulationSettings(
+        const observation_models::ObservableType observableType,
+        const observation_models::LinkDefinition& linkEnds,
+        const TimeType startTime,
+        const TimeType endTime,
+        const unsigned int numberOfObservations,
+        const observation_models::LinkEndType linkEndType = observation_models::receiver,
+        const std::vector< std::shared_ptr< observation_models::ObservationViabilitySettings > >& viabilitySettingsList =
+                std::vector< std::shared_ptr< observation_models::ObservationViabilitySettings > >( ),
+        const std::function< Eigen::VectorXd( const double ) > observationNoiseFunction = nullptr,
+        const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings > ancillarySettings = nullptr )
+{
+    return tabulatedObservationSimulationSettings< TimeType >( observableType,
+                                                               linkEnds,
+                                                               getLinspacedTimes< TimeType >( startTime, endTime, numberOfObservations ),
+                                                               linkEndType,
+                                                               viabilitySettingsList,
+                                                               observationNoiseFunction,
+                                                               ancillarySettings );
+}
+
+//! List of tabulated observation simulation settings with equally spaced times
+template< typename TimeType = double >
+std::vector< std::shared_ptr< ObservationSimulationSettings< TimeType > > > createLinspacedObservationSimulationSettingsList(
+        const std::map< observation_models::ObservableType, std::vector< observation_models::LinkDefinition > > linkEndsPerObservable,
+        const TimeType startTime,
+        const TimeType endTime,
+        const unsigned int numberOfObservations,
+        const observation_models::LinkEndType linkEndType = observation_models::receiver,
+        const std::vector< std::shared_ptr< observation_models::ObservationViabilitySettings > >& viabilitySettingsList =
+                std::vector< std::shared_ptr< observation_models::ObservationViabilitySettings > >( ) )
+{
+    return createTabulatedObservationSimulationSettingsList< TimeType >(
+            linkEndsPerObservable,
+            getLinspacedTimes< TimeType >( startTime, endTime, numberOfObservations ),
+            linkEndType,
+            viabilitySettingsList );
+}
+
 template< typename TimeType = double >
 std::vector< std::shared_ptr< ObservationSimulationSettings< TimeType > > > perArcObservationSimulationSettingsList(
         const std::map< observation_models::ObservableType, std::vector< observation_models::LinkDefinition > > linkEndsPerObservable,

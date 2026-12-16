@@ -1,0 +1,5 @@
+{
+  "reject_outliers": {
+    "sigma_limit": 250.0
+  }
+}

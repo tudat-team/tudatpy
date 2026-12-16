@@ -25,6 +25,15 @@
         "body_settings": {
           "body_name": "MEX",
           "use_default_settings": false,
+          "ephemeris_settings": {
+            "interpolated_spice": {
+              "initial_time": "${start_epoch}",
+              "final_time": "${end_epoch}",
+              "time_step": 60.0,
+              "frame_origin": "Mars",
+              "frame_orientation": "ECLIPJ2000"
+            }
+          },
           "radiation_pressure_target_settings": {
             "cannonball_radiation_target": {
               "reference_area": 0.035,

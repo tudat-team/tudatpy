@@ -599,6 +599,30 @@ night, computed from the observatory, the epoch and the ``note2`` and ``catalog`
 
          :type: TrackingDataCorrectionSettings
       )doc" )
+            .def( "set_doppler_compression",
+                  &tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >::setDopplerCompression,
+                  py::arg( "count_time" ),
+                  py::arg( "minimum_number_of_observations" ) = 10,
+                  py::arg( "max_arc_gap" ) = 300.0,
+                  R"doc(
+         Compress the observations to a longer count time when they are converted to an observation dataset.
+
+         The compression is the one of
+         :func:`~tudatpy.estimation.observations.create_count_time_compressed_doppler_dataset`, applied after the
+         corrections to the observations (if any). It is only available for the observable type
+         ``"DsnNWayAveragedDoppler"``. No weights can be set on tracking data that is to be compressed: set the weights in
+         the observation dataset.
+
+         Parameters
+         ----------
+         count_time : float
+             Count time (in seconds) of the compressed observations, which must be an integer multiple of the count time of
+             the observations.
+         minimum_number_of_observations : int, default = 10
+             Minimum number of observations in an arc; shorter arcs are discarded.
+         max_arc_gap : float, default = 300.0
+             Maximum time (in seconds) between consecutive observations in an arc.
+      )doc" )
             .def(
                     "set_observation_weights",
                     []( tdat::TrackingData< STATE_SCALAR_TYPE, TIME_TYPE >& self,

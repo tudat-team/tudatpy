@@ -9,5 +9,13 @@
       "center_of_mass": null,
       "inertia_tensor": null
     }
+  },
+  "from_gravity_field": {
+    "properties": {
+      "scaled_mean_moment_of_inertia": "float"
+    },
+    "optional": {
+      "scaled_mean_moment_of_inertia": null
+    }
   }
 }

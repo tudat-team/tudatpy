@@ -1,9 +1,9 @@
 {
-  "translational_from_acceleration_settings": {
+  "translational_with_initial_states_from_environment": {
+    "bodies": "${bodies}",
     "central_bodies": ["Ganymede"],
     "acceleration_settings": {"$ref": "acceleration_settings.json"},
     "bodies_to_integrate": ["JUICE"],
-    "initial_states": "${initial_state}",
     "initial_time": "${initial_time}",
     "integrator_settings": {"$ref": "integrator_settings.json"},
     "termination_settings": {

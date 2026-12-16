@@ -24,6 +24,19 @@
         "body_settings": {
           "body_name": "Delfi-C3",
           "use_default_settings": false,
+          "ephemeris_settings": {
+            "tabulated_from_existing": {
+              "ephemeris_settings": {
+                "sgp4": {
+                  "tle_line_1": "1 32789U 07021G   08119.60740078 -.00000054  00000-0  00000+0 0  9999",
+                  "tle_line_2": "2 32789 098.0082 179.6267 0015321 307.2977 051.0656 14.81417433    68"
+                }
+              },
+              "start_time": "${initial_time}",
+              "end_time": "${final_time}",
+              "time_step": 60.0
+            }
+          },
           "aerodynamic_coefficient_settings": {
             "constant": {
               "reference_area": 0.035,

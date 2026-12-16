@@ -1,6 +1,6 @@
 {
   "variables": {
-    "target": "303",
+    "target_asteroid": "303",
     "observation_start": 568036800.0,
     "observation_end": 741441600.0
   },
@@ -11,7 +11,7 @@
         "output": ["tracking_data", "supplementary_data"],
         "tracking_data": {
           "read_mpc_data": {
-            "MPCcodes": ["${target}"],
+            "MPCcodes": ["${target_asteroid}"],
             "epoch_start": "${observation_start}",
             "epoch_end": "${observation_end}",
             "add_weights": true,
@@ -28,16 +28,12 @@
       }
     },
     {
-      "get_tracking_data_interval": {
-        "output": ["ephemeris_start", null, "ephemeris_end"],
-        "tracking_data": "tracking_data",
-        "buffer": 2764800.0
-      }
-    },
-    {
-      "create_bodies": {
+      "create_bodies_during_interval": {
         "output": "bodies",
-        "settings": {"$ref": "body_list_settings.json"}
+        "settings": {"$ref": "body_list_settings.json"},
+        "initial_time": "${initial_time}",
+        "final_time": "${final_time}",
+        "ephemeris_buffer": 86400.0
       }
     },
     {
@@ -50,60 +46,13 @@
       }
     },
     {
-      "get_initial_states": {
-        "output": "initial_state",
-        "bodies": "bodies",
-        "bodies_to_propagate": ["${target}"],
-        "central_bodies": ["SSB"],
-        "epoch": "${initial_time}"
-      }
-    },
-    {
-      "create_propagator_settings": {
-        "output": "propagator_settings",
-        "bodies": "bodies",
-        "settings": {"$ref": "propagator_settings.json"}
-      }
-    },
-    {
-      "create_parameters": {
-        "output": "parameters",
-        "bodies": "bodies",
-        "propagator_settings": "propagator_settings",
-        "settings": "initial_states"
-      }
-    },
-    {
-      "perturb_parameters": {
-        "parameters": "parameters",
-        "offsets": [
-          23643249.400513433, 900927392.6518706, -711680774.5607325,
-          89.72988942744877, -37.63370959790291, -15.33471020548487
-        ]
-      }
-    },
-    {
-      "create_observation_models": {
-        "output": "observation_models",
-        "settings": {"$ref": "observation_models.json"},
-        "observations": "observations",
-        "observable_type": "angular_position_type"
-      }
-    },
-    {
-      "create_estimator": {
-        "output": "estimator",
-        "bodies": "bodies",
-        "parameters": "parameters",
-        "propagator_settings": "propagator_settings",
-        "observation_models": "observation_models"
-      }
-    },
-    {
-      "estimate": {
+      "create_and_run_estimation": {
         "output": "estimation_output",
-        "estimator": "estimator",
+        "bodies": "bodies",
         "observations": "observations",
+        "propagator_settings": {"$ref": "propagator_settings.json"},
+        "parameter_settings": "initial_states",
+        "observation_model_settings": {"$ref": "observation_models.json"},
         "maximum_iterations": 6
       }
     },

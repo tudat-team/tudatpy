@@ -5,12 +5,12 @@ Initial-state estimation of asteroid 303 (Josephina) from MPC astrometry of
 (Eros): point masses of the Sun, planets and Moon, Schwarzschild term of the Sun,
 RKF7(8) with a 72000 s step, propagation from the first observation minus 31 days
 to the last observation plus 31 days, VFCC17 weights, star-catalog corrections,
-initial guess = Horizons state plus the example's random offset (seed 1), 6 iterations.
+initial guess = Horizons state, 6 iterations.
 
 ## Asteroid choice
 `np.random.default_rng(seed=905).choice(candidates)`, with `candidates` the 299
 numbered asteroids of `codes_300ast_20100725.bsp` other than 433 (Eros), gives 303.
-The setup variable `target` (MPC number) selects the asteroid; it is the only input
+The setup variable `target_asteroid` (MPC number) selects the asteroid; it is the only input
 that changes for another object (checked with 433, the original's Eros: 1381
 observations, residual rms 1.74e-6 rad, estimate 35.2 km from the SPICE state,
 formal errors 69.1 km, 32.1 km, 31.2 km).
@@ -22,20 +22,23 @@ JPL Horizons); the estimation output goes to `output/`. No pre-processing:
   example (`epoch_start`, `epoch_end`: 2018-01-01 and 2023-07-01 00:00 UTC as UTC seconds
   since J2000), VFCC17 weights and star-catalog corrections, as `BatchMPC` in the original.
 - `get_tracking_data_interval` gives the propagation epochs: first observation minus 31 days
-  and last observation plus 31 days (TDB). A second call with 32 days gives the interval of
-  the target's Horizons ephemeris, which then contains the initial epoch (the Horizons
-  table starts at a rounded epoch).
-- `get_initial_states` takes the initial state from the target's Horizons ephemeris
-  (body settings, `jpl_horizons`); `perturb_parameters` adds the example's random offset
-  (seed 1), written as values.
-- The observation models are created for each observatory in the data
-  (`create_observation_models` with `observations` and `observable_type`).
+  and last observation plus 31 days (TDB).
+- `create_bodies_during_interval` extends this interval by 1 day (`ephemeris_buffer`) on each side:
+  `${ephemeris_start}` and `${ephemeris_end}` in `body_list_settings.json`, used for the target's
+  Horizons ephemeris, which then contains the initial epoch (the Horizons table starts at a
+  rounded epoch).
+- `create_and_run_estimation` creates everything the estimation needs and runs it:
+  - the initial guess is taken from the target's Horizons ephemeris (body settings,
+    `jpl_horizons`), with `translational_with_initial_states_from_environment` in `propagator_settings.json`;
+  - the observation models (`observation_models.json`, per observable type) are created for each
+    observatory in the data.
 
 ## Deviations from the original example
 - Initial guess: Horizons state (instead of the SPICE state of `codes_300ast_20100725.bsp`,
-  which only has 300 asteroids) plus the same offset. The Horizons state differs from the
-  SPICE state by -199277 m, -150046 m, -92852 m and 7.9e-3 m/s, -2.9e-3 m/s, -4.5e-3 m/s
-  (the offset is about 1e9 m); the estimate is the same (see Verification).
+  which only has 300 asteroids), without the original's random offset (seed 1, about 1e9 m
+  and 100 m/s), which only shows the convergence from a poor guess in the tutorial. The
+  Horizons state differs from the SPICE state by -199277 m, -150046 m, -92852 m and
+  7.9e-3 m/s, -2.9e-3 m/s, -4.5e-3 m/s; the estimate is the same (see Verification).
 - `runge_kutta_variable_step_size` (deprecated) is written as `runge_kutta_variable_step`
   with the equivalent step-size control and validation settings.
 - SBDB lookup not needed (the Horizons query uses the MPC number). Plots, the covariance and
@@ -47,7 +50,10 @@ JPL Horizons); the estimation output goes to `output/`. No pre-processing:
 The table is from the earlier version of the setup (80-column file of the same MPC records,
 SPICE initial guess); the current setup differs from it by at most 8.1e-8 formal errors
 (5 mm, 1.4e-10 m/s) and 5.6e-13 relative in the formal errors, and from the original by
-2.4e-6 formal errors, with identical propagation epochs (0.0 s).
+2.4e-6 formal errors, with identical propagation epochs (0.0 s). Without the offset, the
+estimate changes by at most 9.4e-8 formal errors and the formal errors by 7.2e-14
+(relative); the residual rms (9.4849e-7 rad) is reached in the second
+iteration.
 
 | Quantity | Original | JSON | Difference |
 |---|---|---|---|

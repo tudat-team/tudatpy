@@ -1,0 +1,8 @@
+{
+  "reject_outliers": {
+    "sigma_limit": 5.0,
+    "excluded_link_ends": {
+      "receiver": {"body_origin_link_end_id": {"body_name": "Gaia"}}
+    }
+  }
+}

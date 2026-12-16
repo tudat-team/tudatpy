@@ -71,7 +71,7 @@ simulateObservations< STATE_SCALAR_TYPE, TIME_TYPE >(
         const std::vector< std::shared_ptr< ObservationSimulationSettings< TIME_TYPE > > >& observationsToSimulate,
         const std::vector< std::shared_ptr< observation_models::ObservationSimulatorBase< STATE_SCALAR_TYPE, TIME_TYPE > > >&
                 observationSimulators,
-        const SystemOfBodies bodies );
+        const SystemOfBodies& bodies );
 
 }  // namespace simulation_setup
 

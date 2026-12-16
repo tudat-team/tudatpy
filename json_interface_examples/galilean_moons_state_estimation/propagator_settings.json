@@ -1,5 +1,6 @@
 {
-  "translational_from_acceleration_settings": {
+  "translational_with_initial_states_from_environment": {
+    "bodies": "${bodies}",
     "central_bodies": [
       "Jupiter",
       "Jupiter",
@@ -15,7 +16,6 @@
       "Ganymede",
       "Callisto"
     ],
-    "initial_states": "${initial_states}",
     "initial_time": "${start_epoch}",
     "integrator_settings": {
       "runge_kutta_fixed_step": {

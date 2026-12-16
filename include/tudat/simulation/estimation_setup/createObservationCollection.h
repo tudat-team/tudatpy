@@ -32,6 +32,7 @@
 #include "tudat/io/trackingSupplementaryData.h"
 #include "tudat/math/interpolators/createInterpolator.h"
 #include "tudat/simulation/environment_setup/body.h"
+#include "tudat/simulation/estimation_setup/compressDopplerObservationCollection.h"
 #include "tudat/simulation/estimation_setup/trackingDataWeighting.h"
 #include "tudat/simulation/estimation_setup/singleObservationSet.h"
 #include "tudat/simulation/estimation_setup/observationCollection.h"
@@ -342,6 +343,12 @@ std::shared_ptr< SingleObservationSet< ObservationScalarType, TimeType > > creat
         const SystemOfBodies& bodies,
         const bool applyCorrections = false )
 {
+    if( trackingData->getDopplerCompression( ).has_value( ) )
+    {
+        throw std::runtime_error(
+                "Error when creating single observation set from tracking data, compressed Doppler data may consist of several sets; "
+                "create an observation dataset instead." );
+    }
     auto dataset = std::make_shared< ObservationDataset< ObservationScalarType, TimeType > >( );
     const int setId = addTrackingDataToObservationDataset( trackingData, bodies, *dataset, applyCorrections );
     return createSingleObservationSet( dataset, setId );
@@ -360,7 +367,29 @@ std::shared_ptr< ObservationDataset< ObservationScalarType, TimeType > > createO
     auto observationDataset = std::make_shared< ObservationDataset< ObservationScalarType, TimeType > >( );
     for( const auto& trackingData : trackingDataList )
     {
-        addTrackingDataToObservationDataset( trackingData, bodies, *observationDataset, applyCorrections, correctionFunction );
+        if( !trackingData->getDopplerCompression( ).has_value( ) )
+        {
+            addTrackingDataToObservationDataset( trackingData, bodies, *observationDataset, applyCorrections, correctionFunction );
+            continue;
+        }
+
+        // Compression averages the observations, for which no weights are defined
+        if( trackingData->getWeightSettings( )->hasObservationWeightSettings( ) ||
+            trackingData->getWeightSettings( )->getBlockDeweighting( ) != nullptr )
+        {
+            throw std::runtime_error(
+                    "Error when creating observation dataset from tracking data, weights cannot be set on Doppler data that is to be "
+                    "compressed; set the weights in the observation dataset instead." );
+        }
+        const data::DopplerCompressionSettings& compression = *trackingData->getDopplerCompression( );
+        auto uncompressedDataset = std::make_shared< ObservationDataset< ObservationScalarType, TimeType > >( );
+        addTrackingDataToObservationDataset( trackingData, bodies, *uncompressedDataset, applyCorrections, correctionFunction );
+        const auto compressedDataset = createCountTimeCompressedDopplerDataset< ObservationScalarType, TimeType >(
+                uncompressedDataset, bodies, compression.countTime_, compression.minimumNumberOfObservations_, compression.maximumArcGap_ );
+        for( unsigned int setId = 0; setId < compressedDataset->getNumberOfObservationSets( ); ++setId )
+        {
+            observationDataset->addObservationSetFromDataset( *compressedDataset, setId );
+        }
     }
     return observationDataset;
 }

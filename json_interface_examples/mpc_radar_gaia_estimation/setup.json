@@ -1,6 +1,6 @@
 {
   "variables": {
-    "target": "16",
+    "target_asteroid": "16",
     "observation_start": -43200.0,
     "observation_end": 836136000.0
   },
@@ -12,7 +12,7 @@
         "tracking_data": [
           {
             "read_mpc_data": {
-              "MPCcodes": ["${target}"],
+              "MPCcodes": ["${target_asteroid}"],
               "use_mpc80_format": true,
               "epoch_start": "${observation_start}",
               "epoch_end": "${observation_end}",
@@ -25,8 +25,8 @@
           },
           {
             "read_jpl_radar_data": {
-              "target": "${target}",
-              "target_body": "${target}",
+              "target": "${target_asteroid}",
+              "target_body": "${target_asteroid}",
               "epoch_start": "${observation_start}",
               "epoch_end": "${observation_end}",
               "timeout": 60.0
@@ -34,8 +34,8 @@
           },
           {
             "read_gaia_astrometry_data": {
-              "target": "${target}",
-              "parquet_path": "gaia_${target}_fpr.parquet",
+              "target": "${target_asteroid}",
+              "parquet_path": "gaia_${target_asteroid}_fpr.parquet",
               "epoch_start": "${observation_start}",
               "epoch_end": "${observation_end}"
             }
@@ -51,16 +51,12 @@
       }
     },
     {
-      "get_tracking_data_interval": {
-        "output": ["perturber_ephemeris_start", null, "perturber_ephemeris_end"],
-        "tracking_data": "tracking_data",
-        "buffer": 36914400.0
-      }
-    },
-    {
-      "create_bodies": {
+      "create_bodies_during_interval": {
         "output": "bodies",
-        "settings": {"$ref": "body_list_settings.json"}
+        "settings": {"$ref": "body_list_settings.json"},
+        "initial_time": "${arc_start}",
+        "final_time": "${arc_end}",
+        "ephemeris_buffer": 31557600.0
       }
     },
     {
@@ -73,93 +69,16 @@
       }
     },
     {
-      "create_observation_models": {
-        "output": "angular_position_models",
-        "settings": {"angular_position": {"light_time_correction_settings": {"$ref": "light_time_corrections.json"}}},
-        "observations": "observations",
-        "observable_type": "angular_position_type"
-      }
-    },
-    {
-      "create_observation_models": {
-        "output": "range_models",
-        "settings": {
-          "n_way_range": {
-            "light_time_correction_settings": {"$ref": "light_time_corrections.json"},
-            "time_scale_for_observable": "utc_scale"
-          }
-        },
-        "observations": "observations",
-        "observable_type": "n_way_range_type"
-      }
-    },
-    {
-      "create_observation_models": {
-        "output": "doppler_models",
-        "settings": {"doppler_measured_frequency": {"light_time_correction_settings": {"$ref": "light_time_corrections.json"}}},
-        "observations": "observations",
-        "observable_type": "doppler_measured_frequency_type"
-      }
-    },
-    {
-      "reject_outliers": {
-        "observations": "observations",
-        "bodies": "bodies",
-        "observation_models": ["angular_position_models", "range_models", "doppler_models"],
-        "sigma_limit": 5.0,
-        "excluded_link_ends": {"receiver": {"body_origin_link_end_id": {"body_name": "Gaia"}}}
-      }
-    },
-    {
-      "get_initial_states": {
-        "output": "initial_state",
-        "bodies": "bodies",
-        "bodies_to_propagate": ["${target}"],
-        "central_bodies": ["Sun"],
-        "epoch": "${initial_time}"
-      }
-    },
-    {
-      "create_propagator_settings": {
-        "output": "propagator_settings",
-        "bodies": "bodies",
-        "settings": {"$ref": "propagator_settings.json"}
-      }
-    },
-    {
-      "create_parameters": {
-        "output": "parameters",
-        "bodies": "bodies",
-        "propagator_settings": "propagator_settings",
-        "settings": [
-          "initial_states",
-          {"yarkovsky_parameter": {"body_name": "${target}", "central_body_name": "Sun"}}
-        ]
-      }
-    },
-    {
-      "create_estimator": {
-        "output": "estimator",
-        "bodies": "bodies",
-        "parameters": "parameters",
-        "propagator_settings": "propagator_settings",
-        "observation_models": ["angular_position_models", "range_models", "doppler_models"]
-      }
-    },
-    {
-      "estimate": {
+      "create_and_run_estimation": {
         "output": "estimation_output",
-        "estimator": "estimator",
+        "bodies": "bodies",
         "observations": "observations",
+        "propagator_settings": {"$ref": "propagator_settings.json"},
+        "parameter_settings": {"$ref": "parameter_settings.json"},
+        "observation_model_settings": {"$ref": "observation_models.json"},
+        "prefit_filter_settings": {"$ref": "prefit_filter.json"},
         "maximum_iterations": 10,
-        "outlier_rejection_settings": {
-          "carpino_outlier_rejection_settings": {
-            "chi2_rejection_threshold": 9.0,
-            "chi2_recovery_threshold": 4.0,
-            "maximum_rejected_fraction": 1.0,
-            "first_iteration_with_rejection": 1
-          }
-        },
+        "outlier_rejection_settings": {"$ref": "outlier_rejection.json"},
         "reintegrate_variational_equations": false
       }
     },

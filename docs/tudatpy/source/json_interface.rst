@@ -25,9 +25,9 @@ The special object ``{"$ref": "relative/path.json"}`` includes another JSON
 document. Paths are resolved relative to the file containing the reference.
 
 For translational propagation, the JSON document contains acceleration settings
-rather than acceleration models. The system of bodies is supplied as runtime
-context, and the acceleration models are created before the ordinary
-translational propagator factory is called:
+rather than acceleration models. It refers to the system of bodies with which the
+models are created by name, for instance ``"bodies": "${bodies}"``. The objects are
+given by name when loading the settings:
 
 .. code-block:: python
 
@@ -40,7 +40,7 @@ translational propagator factory is called:
    body_list_settings = load_body_list_settings("body_list_settings.json")
    bodies = dynamics.environment_setup.create_system_of_bodies(body_list_settings)
    propagator_settings = load_translational_propagator_settings(
-       "propagator_settings.json", bodies
+       "propagator_settings.json", {"bodies": bodies}
    )
    dynamics_simulator = dynamics.simulator.create_dynamics_simulator(
        bodies, propagator_settings
@@ -62,10 +62,19 @@ to the setup file.
 
 A setup may define ``"variables"``; each ``${name}`` in the setup (and in the
 files it includes) is replaced by the variable's value. ``${name}`` may also
-refer to the result of an earlier step by its ``output`` name, for instance an
-initial state from :func:`~tudatpy.json_interface.runner.get_initial_states`;
+refer to the result of an earlier step by its ``output`` name, for instance the
+epochs from :func:`~tudatpy.json_interface.runner.get_tracking_data_interval`;
 it is inserted when the step that uses it runs. A name may not be both a
-variable and an output.
+variable and an output. In the settings of
+:func:`~tudatpy.json_interface.runner.create_bodies_during_interval`,
+``${ephemeris_start}`` and ``${ephemeris_end}`` are the epochs calculated by that step.
+
+In place of a list, ``{"$for_each": entries, "settings": ...}`` gives the settings
+once for each entry, for instance for each arc of a multi-arc propagation. Each entry
+is an object with the values of the ``${name}`` in these settings (for instance
+``initial_time`` and ``end_time``), whose names may not be those of a variable or
+an output. The entries may be the result of an earlier step, so that their number does
+not need to be known beforehand.
 
 Logic that is specific to one setup, and that no built-in step provides, may be
 written as custom steps: ``"custom_steps": {"module": "steps.py", "contract":
@@ -79,12 +88,25 @@ take. Use them sparingly: built-in steps keep a setup readable by others.
    {
      "steps": [
        "load_spice_kernels",
-       {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
-       {"create_propagator_settings": {"output": "propagator_settings", "bodies": "bodies",
-                                       "settings": {"$ref": "propagator_settings.json"}}},
-       {"propagate": {"output": "propagation", "bodies": "bodies",
-                      "propagator_settings": "propagator_settings"}},
-       {"save_results": {"objects": ["propagation"], "directory": "output"}}
+       {
+         "create_bodies": {
+           "output": "bodies",
+           "settings": {"$ref": "body_list_settings.json"}
+         }
+       },
+       {
+         "create_and_run_propagation": {
+           "output": "propagation",
+           "bodies": "bodies",
+           "propagator_settings": {"$ref": "propagator_settings.json"}
+         }
+       },
+       {
+         "save_results": {
+           "objects": ["propagation"],
+           "directory": "output"
+         }
+       }
      ]
    }
 
@@ -94,15 +116,9 @@ take. Use them sparingly: built-in steps keep a setup readable by others.
 
 .. autofunction:: tudatpy.json_interface.runner.create_bodies
 
+.. autofunction:: tudatpy.json_interface.runner.create_bodies_during_interval
+
 .. autofunction:: tudatpy.json_interface.runner.create_propagator_settings
-
-.. autofunction:: tudatpy.json_interface.runner.create_multi_arc_propagator_settings
-
-.. autofunction:: tudatpy.json_interface.runner.get_initial_states
-
-.. autofunction:: tudatpy.json_interface.runner.get_ephemeris_state
-
-.. autofunction:: tudatpy.json_interface.runner.get_regular_epochs
 
 .. autofunction:: tudatpy.json_interface.runner.propagate
 
@@ -122,15 +138,19 @@ take. Use them sparingly: built-in steps keep a setup readable by others.
 
 .. autofunction:: tudatpy.json_interface.runner.create_observation_dataset
 
-.. autofunction:: tudatpy.json_interface.runner.compress_doppler_data
-
-.. autofunction:: tudatpy.json_interface.runner.read_dsn_amc_zenith_delays
-
 .. autofunction:: tudatpy.json_interface.runner.set_observation_weights
 
 .. autofunction:: tudatpy.json_interface.runner.reject_outliers
 
 .. autofunction:: tudatpy.json_interface.runner.estimate
+
+.. autofunction:: tudatpy.json_interface.runner.create_and_run_propagation
+
+.. autofunction:: tudatpy.json_interface.runner.create_and_run_observation_simulation
+
+.. autofunction:: tudatpy.json_interface.runner.create_and_run_estimation
+
+.. autofunction:: tudatpy.json_interface.runner.create_and_run_self_consistent_estimation
 
 .. autofunction:: tudatpy.json_interface.runner.save_results
 

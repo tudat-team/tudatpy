@@ -36,6 +36,7 @@ def read_odf_data(
     frequency_bands: list[str] | None = None,
     epoch_start: float | None = None,
     epoch_end: float | None = None,
+    doppler_count_time: float | None = None,
 ) -> tuple[list[TrackingData], list[TrackingSupplementaryData]]:
     """Read ODF files and convert them to tracking-data containers.
 
@@ -65,6 +66,10 @@ def read_odf_data(
         all if None.
     epoch_start, epoch_end : float | None, default=None
         Bounds of the epochs of the observations to keep, in UTC seconds since J2000.
+    doppler_count_time : float | None, default=None
+        Count time (in seconds) to which the averaged Doppler observations are compressed when the tracking data is
+        converted to an observation dataset (see
+        :meth:`~tudatpy.data_input.tracking_data.TrackingData.set_doppler_compression`); not compressed if None.
 
     Returns
     -------
@@ -87,6 +92,8 @@ def read_odf_data(
                 epoch_end is not None and epochs[index] > epoch_end
             ):
                 data.remove_single_observation_entry(index)
+        if doppler_count_time is not None and data.observable_type == "DsnNWayAveragedDoppler":
+            data.set_doppler_compression(doppler_count_time)
         if len(data.epochs) > 0:
             selected_tracking_data.append(data)
     if frequency_bands is not None:

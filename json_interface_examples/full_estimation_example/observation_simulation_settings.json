@@ -1,9 +1,11 @@
 [
   {
-    "tabulated_simulation_settings": {
+    "linspaced_simulation_settings": {
       "observable_type": "one_way_instantaneous_doppler_type",
       "link_ends": {"$ref": "link_definition.json"},
-      "simulation_times": "${observation_times}",
+      "start_time": 0.0,
+      "end_time": 259140.0,
+      "number_of_observations": 4320,
       "viability_settings": [
         {"elevation_angle_viability": {"link_end_id": ["Earth", "TrackingStation"], "elevation_angle": 0.2617993877991494}}
       ]

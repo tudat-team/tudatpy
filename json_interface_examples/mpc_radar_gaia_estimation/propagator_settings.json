@@ -1,5 +1,6 @@
 {
-  "translational_from_acceleration_settings": {
+  "translational_with_initial_states_from_environment": {
+    "bodies": "${bodies}",
     "central_bodies": [
       "Sun"
     ],
@@ -7,9 +8,8 @@
       "$ref": "acceleration_settings.json"
     },
     "bodies_to_integrate": [
-      "${target}"
+      "${target_asteroid}"
     ],
-    "initial_states": "${initial_state}",
     "initial_time": "${initial_time}",
     "integrator_settings": {
       "$ref": "integrator_settings.json"

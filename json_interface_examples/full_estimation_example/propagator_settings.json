@@ -1,9 +1,9 @@
 {
-  "translational_from_acceleration_settings": {
+  "translational_with_initial_states_from_environment": {
+    "bodies": "${bodies}",
     "central_bodies": ["Earth"],
     "acceleration_settings": {"$ref": "acceleration_settings.json"},
     "bodies_to_integrate": ["Delfi-C3"],
-    "initial_states": "${initial_state}",
     "initial_time": "${initial_time}",
     "integrator_settings": {
       "runge_kutta_fixed_step": {"time_step": 60.0, "coefficient_set": "rkdp_87"}

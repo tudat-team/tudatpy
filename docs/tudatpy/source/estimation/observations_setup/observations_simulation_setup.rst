@@ -20,6 +20,10 @@ Functions
 
    tabulated_simulation_settings_list
 
+   linspaced_simulation_settings
+
+   linspaced_simulation_settings_list
+
    continuous_arc_simulation_settings
 
    continuous_arc_simulation_settings_list
@@ -33,6 +37,10 @@ Functions
 .. autofunction:: tudatpy.estimation.observations_setup.observations_simulation_settings.tabulated_simulation_settings
 
 .. autofunction:: tudatpy.estimation.observations_setup.observations_simulation_settings.tabulated_simulation_settings_list
+
+.. autofunction:: tudatpy.estimation.observations_setup.observations_simulation_settings.linspaced_simulation_settings
+
+.. autofunction:: tudatpy.estimation.observations_setup.observations_simulation_settings.linspaced_simulation_settings_list
 
 .. autofunction:: tudatpy.estimation.observations_setup.observations_simulation_settings.continuous_arc_simulation_settings
 

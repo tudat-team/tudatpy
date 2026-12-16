@@ -7,9 +7,7 @@
     "pj06_arc_start": 548395316.13,
     "pj06_arc_end": 548476222.575,
     "barycenter_arc_start": 534618288.848,
-    "barycenter_arc_end": 548555422.575,
-    "ephemeris_start": 534531888.848,
-    "ephemeris_end": 548641822.575
+    "barycenter_arc_end": 548555422.575
   },
   "custom_steps": {"module": "steps.py", "contract": "steps.json"},
   "steps": [
@@ -43,30 +41,14 @@
       }
     },
     {
-      "get_ephemeris_state": {
-        "output": "barycenter_state",
-        "ephemeris_settings": {"direct_spice": {"frame_origin": "SSB", "frame_orientation": "J2000"}},
-        "body": "Jupiter_barycenter",
-        "epoch": "${barycenter_arc_start}"
+      "create_bodies_during_interval": {
+        "output": "bodies",
+        "settings": {"$ref": "body_list_settings.json"},
+        "initial_time": "${barycenter_arc_start}",
+        "final_time": "${barycenter_arc_end}",
+        "ephemeris_buffer": 86400.0
       }
     },
-    {
-      "get_ephemeris_state": {
-        "output": "juno_state_pj03",
-        "ephemeris_settings": {"direct_spice": {"frame_origin": "Jupiter", "frame_orientation": "J2000"}},
-        "body": "Juno",
-        "epoch": "${pj03_epoch}"
-      }
-    },
-    {
-      "get_ephemeris_state": {
-        "output": "juno_state_pj06",
-        "ephemeris_settings": {"direct_spice": {"frame_origin": "Jupiter", "frame_orientation": "J2000"}},
-        "body": "Juno",
-        "epoch": "${pj06_epoch}"
-      }
-    },
-    {"create_bodies": {"output": "bodies", "settings": {"$ref": "body_list_settings.json"}}},
     {
       "read_tracking_data": {
         "output": ["tracking_data", "supplementary_data"],
@@ -82,7 +64,8 @@
               "observable_types": ["DsnNWayAveragedDoppler"],
               "frequency_bands": ["X-band"],
               "epoch_start": 534704620.665,
-              "epoch_end": 534771727.163
+              "epoch_end": 534771727.163,
+              "doppler_count_time": 60.0
             }
           },
           {
@@ -96,7 +79,8 @@
               "observable_types": ["DsnNWayAveragedDoppler"],
               "frequency_bands": ["X-band"],
               "epoch_start": 548402446.945,
-              "epoch_end": 548468953.39
+              "epoch_end": 548468953.39,
+              "doppler_count_time": 60.0
             }
           }
         ]
@@ -104,7 +88,7 @@
     },
     {
       "create_observation_dataset": {
-        "output": "doppler_observations",
+        "output": "observations",
         "bodies": "bodies",
         "tracking_data": "tracking_data",
         "supplementary_data": "supplementary_data",
@@ -112,23 +96,9 @@
       }
     },
     {
-      "compress_doppler_data": {
-        "output": "observations",
-        "observations": "doppler_observations",
-        "bodies": "bodies",
-        "count_time": 60.0
-      }
-    },
-    {"set_observation_weights": {"observations": "observations", "weights": {"dsn_n_way_averaged_doppler_type": 250000.0}}},
-    {
-      "read_dsn_amc_zenith_delays": {
-        "output": "awvr_zenith_delays",
-        "file_names": {
-          "DSS-25": [
-            "data/amc/GRV_JUGR_2016346_2016346_01_V01.AMC",
-            "data/amc/GRV_JUGR_2017139_2017139_01_V03.AMC"
-          ]
-        }
+      "set_observation_weights": {
+        "observations": "observations",
+        "weights": {"$ref": "observation_weights.json"}
       }
     },
     {
@@ -140,54 +110,23 @@
       }
     },
     {
-      "create_propagator_settings": {
-        "output": "propagator_settings",
-        "bodies": "bodies",
-        "settings": {"$ref": "propagator_settings.json"}
-      }
-    },
-    {
-      "create_parameters": {
-        "output": "parameters",
-        "bodies": "bodies",
-        "propagator_settings": "propagator_settings",
-        "settings": {"$ref": "parameter_settings.json"}
-      }
-    },
-    {
-      "create_observation_models": {
-        "output": "observation_models",
-        "settings": {"$ref": "observation_models.json"},
-        "observations": "observations",
-        "observable_type": "dsn_n_way_averaged_doppler_type"
-      }
-    },
-    {
-      "create_estimator": {
-        "output": "estimator",
-        "bodies": "bodies",
-        "parameters": "parameters",
-        "propagator_settings": "propagator_settings",
-        "observation_models": "observation_models"
-      }
-    },
-    {
-      "reject_outliers": {
-        "observations": "observations",
-        "bodies": "bodies",
-        "observation_models": "observation_models",
-        "sigma_limit": 250.0
-      }
-    },
-    {
-      "estimate": {
+      "create_and_run_estimation": {
         "output": "estimation_output",
-        "estimator": "estimator",
+        "bodies": "bodies",
         "observations": "observations",
+        "propagator_settings": {"$ref": "propagator_settings.json"},
+        "parameter_settings": {"$ref": "parameter_settings.json"},
+        "observation_model_settings": {"$ref": "observation_models.json"},
+        "prefit_filter_settings": {"$ref": "prefit_filter.json"},
         "maximum_iterations": 5,
         "apriori_sigmas": {"$ref": "apriori_sigmas.json"}
       }
     },
-    {"save_results": {"objects": ["observations", "estimation_output"], "directory": "output"}}
+    {
+      "save_results": {
+        "objects": ["observations", "estimation_output"],
+        "directory": "output"
+      }
+    }
   ]
 }

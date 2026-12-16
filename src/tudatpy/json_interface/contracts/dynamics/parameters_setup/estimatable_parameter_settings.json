@@ -506,5 +506,29 @@
   },
   "ppn_parameter_beta": {
     "properties": {}
+  },
+  "marsden_acceleration_coefficients": {
+    "properties": {
+      "body_name": "string",
+      "central_body_name": "string",
+      "use_a1": "bool",
+      "use_a2": "bool",
+      "use_a3": "bool"
+    },
+    "optional": {
+      "central_body_name": "Sun",
+      "use_a1": true,
+      "use_a2": true,
+      "use_a3": true
+    }
+  },
+  "marsden_time_offset": {
+    "properties": {
+      "body_name": "string",
+      "central_body_name": "string"
+    },
+    "optional": {
+      "central_body_name": "Sun"
+    }
   }
 }

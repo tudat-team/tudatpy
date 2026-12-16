@@ -4,8 +4,8 @@
     "use_default_settings": false,
     "ephemeris_settings": {
       "interpolated_spice": {
-        "initial_time": "${perturber_ephemeris_start}",
-        "final_time": "${perturber_ephemeris_end}",
+        "initial_time": "${ephemeris_start}",
+        "final_time": "${ephemeris_end}",
         "time_step": 1209600.0,
         "frame_origin": "SSB",
         "frame_orientation": "J2000",

@@ -14,57 +14,17 @@
       "settings": "json_object"
     }
   },
+  "create_bodies_during_interval": {
+    "properties": {
+      "settings": "json_object",
+      "initial_time": "float",
+      "final_time": "float",
+      "ephemeris_buffer": "float"
+    }
+  },
   "create_propagator_settings": {
     "properties": {
-      "bodies": "SystemOfBodies",
       "settings": "json_object"
-    }
-  },
-  "create_multi_arc_propagator_settings": {
-    "properties": {
-      "bodies": "SystemOfBodies",
-      "arc_settings": "string",
-      "arc_variables": "json_object[]{}"
-    }
-  },
-  "get_initial_states": {
-    "properties": {
-      "bodies": "SystemOfBodies",
-      "bodies_to_propagate": "string[]",
-      "central_bodies": "string[]",
-      "epoch": "float"
-    }
-  },
-  "compress_doppler_data": {
-    "properties": {
-      "observations": "ObservationDataset",
-      "bodies": "SystemOfBodies",
-      "count_time": "float",
-      "minimum_number_of_observations": "int",
-      "max_arc_gap": "float"
-    },
-    "optional": {
-      "minimum_number_of_observations": 10,
-      "max_arc_gap": 300.0
-    }
-  },
-  "read_dsn_amc_zenith_delays": {
-    "properties": {
-      "file_names": "string[]{}"
-    }
-  },
-  "get_ephemeris_state": {
-    "properties": {
-      "ephemeris_settings": "dynamics.environment_setup.ephemeris",
-      "body": "string",
-      "epoch": "float"
-    }
-  },
-  "get_regular_epochs": {
-    "properties": {
-      "start_epoch": "float",
-      "end_epoch": "float",
-      "step": "float"
     }
   },
   "propagate": {
@@ -89,12 +49,10 @@
   "create_observation_models": {
     "properties": {
       "settings": "json_object",
-      "observations": "ObservationDataset",
-      "observable_type": "ObservableType"
+      "observations": "ObservationDataset"
     },
     "optional": {
-      "observations": null,
-      "observable_type": null
+      "observations": null
     }
   },
   "create_estimator": {
@@ -177,6 +135,65 @@
       "apriori_sigmas": [],
       "outlier_rejection_settings": null,
       "reintegrate_variational_equations": true
+    }
+  },
+  "create_and_run_propagation": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "propagator_settings": "json_object"
+    }
+  },
+  "create_and_run_observation_simulation": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "observation_model_settings": "json_object",
+      "simulation_settings": "json_object",
+      "gaussian_noise": "float{ObservableType}"
+    },
+    "optional": {
+      "gaussian_noise": {}
+    }
+  },
+  "create_and_run_estimation": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "observations": "ObservationDataset",
+      "propagator_settings": "json_object",
+      "parameter_settings": "json_object",
+      "observation_model_settings": "json_object",
+      "prefit_filter_settings": "json_object",
+      "maximum_iterations": "int",
+      "apriori_sigmas": "float[]",
+      "outlier_rejection_settings": "estimation.estimation_analysis.outlier_rejection_settings",
+      "reintegrate_variational_equations": "bool"
+    },
+    "optional": {
+      "prefit_filter_settings": null,
+      "maximum_iterations": 5,
+      "apriori_sigmas": [],
+      "outlier_rejection_settings": null,
+      "reintegrate_variational_equations": true
+    }
+  },
+  "create_and_run_self_consistent_estimation": {
+    "properties": {
+      "bodies": "SystemOfBodies",
+      "propagator_settings": "json_object",
+      "parameter_settings": "json_object",
+      "observation_model_settings": "json_object",
+      "simulation_settings": "json_object",
+      "gaussian_noise": "float{ObservableType}",
+      "observation_weights": "float{ObservableType}",
+      "parameter_offsets": "float[]",
+      "maximum_iterations": "int",
+      "apriori_sigmas": "float[]"
+    },
+    "optional": {
+      "gaussian_noise": {},
+      "observation_weights": {},
+      "parameter_offsets": [],
+      "maximum_iterations": 5,
+      "apriori_sigmas": []
     }
   },
   "save_results": {

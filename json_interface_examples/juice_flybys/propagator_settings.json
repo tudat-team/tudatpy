@@ -1,0 +1,8 @@
+{
+  "multi_arc": {
+    "single_arc_settings": {
+      "$for_each": "${flyby_arcs}",
+      "settings": {"$ref": "arc_settings.json"}
+    }
+  }
+}

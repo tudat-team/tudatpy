@@ -1,5 +1,5 @@
-[
-  {
+{
+  "dsn_n_way_averaged_doppler_type": {
     "dsn_n_way_doppler_averaged": {
       "light_time_correction_settings": [
         {
@@ -14,7 +14,16 @@
         },
         {
           "measured_tropospheric_light_time_correction": {
-            "zenith_delays_per_station": "${awvr_zenith_delays}",
+            "zenith_delays_per_station": {
+              "read_dsn_amc_zenith_delays": {
+                "file_names": {
+                  "DSS-25": [
+                    "data/amc/GRV_JUGR_2016346_2016346_01_V01.AMC",
+                    "data/amc/GRV_JUGR_2017139_2017139_01_V03.AMC"
+                  ]
+                }
+              }
+            },
             "fallback_settings": {
               "dsn_tabulated_tropospheric_light_time_correction": {
                 "file_names": [
@@ -48,4 +57,4 @@
       }
     }
   }
-]
+}

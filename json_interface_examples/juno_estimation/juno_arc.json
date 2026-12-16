@@ -1,9 +1,9 @@
 {
-  "translational_from_acceleration_settings": {
+  "translational_with_initial_states_from_environment": {
+    "bodies": "${bodies}",
     "central_bodies": ["Jupiter"],
     "acceleration_settings": {"$ref": "juno_accelerations.json"},
     "bodies_to_integrate": ["Juno"],
-    "initial_states": "${initial_state}",
     "initial_time": "${perijove}",
     "integrator_settings": {"$ref": "juno_integrator.json"},
     "termination_settings": {

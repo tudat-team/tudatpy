@@ -12,11 +12,12 @@ to `output/`.
   tudatpy-examples repository into `kernels/`, if they are not there yet: no reader fetches these files.
 - `find_flyby_arcs` (custom step, `steps.py` with its contract `steps.json`): the flyby search of the original
   (`find_closest_approaches`: closest approaches of JUICE, NAIF ID -28, to Ganymede below 2.0e7 m between 32.0 and
-  34.5 Julian years after J2000; 7 flybys), with per flyby the initial time (closest approach), the SPICE state of
-  JUICE w.r.t. Ganymede (J2000) and the arc ends one hour before and after. A custom step because the search
+  34.5 Julian years after J2000; 7 flybys), with per flyby the initial time (closest approach) and the arc ends
+  one hour before and after. A custom step because the search
   algorithm is the example's own.
-- `create_multi_arc_propagator_settings`: one arc per flyby from the single-arc settings in `arc_settings.json`,
-  whose `${initial_time}`, `${initial_state}`, `${start_time}`, `${end_time}` are the values of each flyby.
+- `create_and_run_propagation`: `propagator_settings.json` repeats the single-arc settings in `arc_settings.json`
+  for each flyby (`$for_each`), with its `${initial_time}`, `${start_time}`, `${end_time}`. The initial states are
+  taken from the SPICE ephemeris of JUICE in `body_list_settings.json` (`translational_with_initial_states_from_environment`).
 
 ## Deviations from the original
 - Kernels: the original replaces the standard ephemeris kernels by the two JUICE kernels
@@ -26,7 +27,7 @@ to `output/`.
   replaced by `step_size_control_blockwise_scalar_tolerance` with `block_indices` [[0, 0, 3, 1], [3, 0, 3, 1]],
   the blocks that function returns for a 6-element state (identical results).
 - `constant_mass = 5.0e3` is replaced by `constant_rigid_body_properties` with mass 5000.0 kg.
-- Acceleration models are created by `translational_from_acceleration_settings` (see the solar system
+- Acceleration models are created by `translational_with_initial_states_from_environment` (see the solar system
   example's notes): the summation order of the accelerations differs from the original, and the step-size
   control turns these last-bit differences into arc end epochs shifted by up to 1.07 s. Passing the
   original's Python settings to `translational_from_acceleration_settings` reproduces the JSON results

@@ -35,6 +35,8 @@ Functions
 
    compute_residuals_and_dependent_variables
 
+   remove_outliers
+
    observation_simulation_settings_from_dataset
 
    create_observation_dataset_from_arrays
@@ -57,6 +59,8 @@ Functions
 .. autofunction:: tudatpy.estimation.observations.set_tracking_supplementary_data_in_bodies
 
 .. autofunction:: tudatpy.estimation.observations.compute_residuals_and_dependent_variables
+
+.. autofunction:: tudatpy.estimation.observations.remove_outliers
 
 .. autofunction:: tudatpy.estimation.observations.observation_simulation_settings_from_dataset
 

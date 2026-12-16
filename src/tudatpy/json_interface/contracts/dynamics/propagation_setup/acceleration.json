@@ -5,7 +5,11 @@
   "spherical_harmonic_gravity": {
     "properties": {
       "maximum_degree": "int",
-      "maximum_order": "int"
+      "maximum_order": "int",
+      "number_of_threads": "int"
+    },
+    "optional": {
+      "number_of_threads": 1
     }
   },
   "mutual_spherical_harmonic_gravity": {
@@ -155,6 +159,27 @@
     },
     "optional": {
       "reference_epoch": 0.0
+    }
+  },
+  "marsden": {
+    "properties": {
+      "a1": "float",
+      "a2": "float",
+      "a3": "float",
+      "normalization_constant": "float",
+      "scale_distance": "float",
+      "exponent_m": "float",
+      "exponent_n": "float",
+      "exponent_k": "float",
+      "time_offset": "float"
+    },
+    "optional": {
+      "normalization_constant": 0.1112620426,
+      "scale_distance": 2.808,
+      "exponent_m": 2.15,
+      "exponent_n": 5.093,
+      "exponent_k": 4.6142,
+      "time_offset": 0.0
     }
   }
 }

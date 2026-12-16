@@ -1,0 +1,9 @@
+[
+  "initial_states",
+  {
+    "yarkovsky_parameter": {
+      "body_name": "${target_asteroid}",
+      "central_body_name": "Sun"
+    }
+  }
+]

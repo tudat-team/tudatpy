@@ -26,17 +26,14 @@ from ._contract import (
     convert_settings,
     create_settings_object,
     load_contract,
-    read_json_document,
     read_json_object,
     substitute_variables,
 )
 from ._environment import body_list_settings_context
-from ._propagator import propagator_settings_context
 
 if TYPE_CHECKING:
     from tudatpy.data_input.tracking_data import TrackingData, TrackingSupplementaryData
     from tudatpy.dynamics.environment import SystemOfBodies
-    from tudatpy.dynamics.environment_setup.ephemeris import EphemerisSettings
     from tudatpy.dynamics.parameters import EstimatableParameterSet
     from tudatpy.dynamics.simulator import DynamicsSimulator
     from tudatpy.dynamics.propagation_setup.propagator import PropagatorSettings
@@ -55,6 +52,9 @@ if TYPE_CHECKING:
     ObservationModels = list[ObservationModelSettings | list[ObservationModelSettings]]
 
 RUNNER_CONTRACT_PATH = CONTRACT_ROOT / "json_interface" / "runner.json"
+
+# Names of the ${name} values that a step calculates itself and inserts in its settings
+_STEP_VARIABLES = {"create_bodies_during_interval": ("ephemeris_start", "ephemeris_end")}
 
 _PROPAGATOR_SETTINGS_TYPE = "|".join(
     f"dynamics.propagation_setup.propagator.{name}"
@@ -128,55 +128,25 @@ def create_bodies(settings: Any) -> SystemOfBodies:
     )
 
 
-def create_propagator_settings(bodies: SystemOfBodies, settings: Any) -> PropagatorSettings:
-    """Create single-, multi- or hybrid-arc propagator settings, with models created on the given bodies."""
+def create_bodies_during_interval(
+    settings: Any, initial_time: float, final_time: float, ephemeris_buffer: float
+) -> SystemOfBodies:
+    """Create a system of bodies from a ``body_list_settings`` definition, in which ``${ephemeris_start}`` and
+    ``${ephemeris_end}`` are replaced by ``initial_time - ephemeris_buffer`` and ``final_time + ephemeris_buffer``.
+    These may be used for the epochs of any model that is only valid for a limited time, such as
+    ``interpolated_spice``, ``tabulated_from_existing`` or ``jpl_horizons`` ephemerides."""
 
-    return convert_settings(
-        settings, _PROPAGATOR_SETTINGS_TYPE, "settings", propagator_settings_context(bodies)
-    )
-
-
-def create_multi_arc_propagator_settings(
-    bodies: SystemOfBodies, arc_settings: str, arc_variables: dict[str, list[Any]]
-) -> PropagatorSettings:
-    """Create multi-arc propagator settings with one arc per entry of the lists in ``arc_variables``, from the
-    single-arc settings in the JSON file ``arc_settings``, in which ``${name}`` is replaced by entry i of
-    ``arc_variables[name]`` for arc i (for instance the initial time and state of each arc)."""
-
-    from tudatpy.dynamics.propagation_setup import propagator
-
-    numbers_of_arcs = {len(values) for values in arc_variables.values()}
-    if len(numbers_of_arcs) != 1:
-        raise JSONSettingsValidationError("The lists in 'arc_variables' must have the same length")
-    template = read_json_document(arc_settings)
-    return propagator.multi_arc(
-        [
-            create_propagator_settings(
-                bodies,
-                substitute_variables(
-                    template,
-                    {name: values[index] for name, values in arc_variables.items()},
-                    f"{arc_settings} (arc {index})",
-                    strict=True,
-                ),
-            )
-            for index in range(numbers_of_arcs.pop())
-        ]
-    )
+    epochs = {
+        "ephemeris_start": initial_time - ephemeris_buffer,
+        "ephemeris_end": final_time + ephemeris_buffer,
+    }
+    return create_bodies(substitute_variables(settings, epochs))
 
 
-def get_initial_states(
-    bodies: SystemOfBodies, bodies_to_propagate: list[str], central_bodies: list[str], epoch: float
-) -> list[float]:
-    """Return the Cartesian states of the bodies to propagate with respect to their central bodies at an epoch,
-    from the ephemerides of the bodies, in the order of a translational propagation's initial states (see
-    :func:`~tudatpy.dynamics.propagation.get_initial_state_of_bodies`)."""
+def create_propagator_settings(settings: Any) -> PropagatorSettings:
+    """Create single-, multi- or hybrid-arc propagator settings."""
 
-    from tudatpy.dynamics import propagation
-
-    return propagation.get_initial_state_of_bodies(
-        bodies_to_propagate, central_bodies, bodies, epoch
-    ).tolist()
+    return convert_settings(settings, _PROPAGATOR_SETTINGS_TYPE)
 
 
 def propagate(bodies: SystemOfBodies, propagator_settings: PropagatorSettings) -> DynamicsSimulator:
@@ -214,33 +184,32 @@ def perturb_parameters(parameters: EstimatableParameterSet, offsets: list[float]
 
 
 def create_observation_models(
-    settings: Any,
-    observations: ObservationDataset | None = None,
-    observable_type: ObservableType | None = None,
+    settings: Any, observations: ObservationDataset | None = None
 ) -> list[ObservationModelSettings]:
-    """Create a list of observation model settings. If ``observations`` and ``observable_type`` are given, each
-    entry of ``settings`` is created for every link of that observable type in the observation dataset, with the
-    factory's ``link_ends`` taken from the data, so that the links are not written in the setup."""
+    """Create a list of observation model settings, from a list of definitions with their ``link_ends``, or from an
+    object with one definition without ``link_ends`` per observable type (such as ``"angular_position_type"``). The
+    latter are created for every link of that observable type in ``observations``, so that the links are not
+    written in the setup; observable types without observations are skipped."""
 
-    if (observations is None) != (observable_type is None):
-        raise JSONSettingsValidationError(
-            "Give both or neither of 'observations' and 'observable_type'"
-        )
-    if observations is None:
+    from tudatpy.estimation.observable_models_setup.model_settings import ObservableType
+
+    observable_types = ObservableType.__members__
+    if not isinstance(settings, dict) or not settings.keys() <= observable_types.keys():
         return _convert_list(settings, _MODEL_SETTINGS_TYPE, "settings")
-    models = []
-    for link_definition in observations.link_definitions_for_observable(observable_type):
-        for index, model in enumerate(settings if isinstance(settings, list) else [settings]):
-            factory_name = next(iter(model)) if isinstance(model, dict) else model
-            models.append(
-                convert_settings(
-                    model,
-                    _MODEL_SETTINGS_TYPE,
-                    f"settings[{index}]",
-                    {factory_name: {"link_ends": link_definition}},
-                )
-            )
-    return models
+    if observations is None:
+        raise JSONSettingsValidationError(
+            "Observation models given per observable type require 'observations'"
+        )
+    return [
+        convert_settings(
+            model,
+            _MODEL_SETTINGS_TYPE,
+            f"settings.{name}",
+            {next(iter(model)) if isinstance(model, dict) else model: {"link_ends": link_ends}},
+        )
+        for name, model in settings.items()
+        for link_ends in observations.link_definitions_for_observable(observable_types[name])
+    ]
 
 
 def create_estimator(
@@ -343,74 +312,6 @@ def create_observation_dataset(
     )
 
 
-def compress_doppler_data(
-    observations: ObservationDataset,
-    bodies: SystemOfBodies,
-    count_time: float,
-    minimum_number_of_observations: int = 10,
-    max_arc_gap: float = 300.0,
-) -> ObservationDataset:
-    """Return an observation dataset with the DSN averaged Doppler observations compressed to the given count time
-    (see :func:`~tudatpy.estimation.observations.create_count_time_compressed_doppler_dataset`); the other
-    observations are copied."""
-
-    from tudatpy.estimation.observations import create_count_time_compressed_doppler_dataset
-
-    return create_count_time_compressed_doppler_dataset(
-        observations, bodies, count_time, minimum_number_of_observations, max_arc_gap
-    )
-
-
-def read_dsn_amc_zenith_delays(
-    file_names: dict[str, list[str]],
-) -> dict[str, dict[float, list[float]]]:
-    """Read the valid zenith [dry, wet] path delays [m] of DSN Advanced Media Calibration (AMC) files, given per
-    station (see :func:`~tudatpy.data_input.environment_data.get_valid_dsn_amc_zenith_delays`), for instance for
-    :func:`~tudatpy.estimation.observable_models_setup.light_time_corrections.measured_tropospheric_light_time_correction`.
-    """
-
-    from tudatpy.data_input.environment_data import (
-        get_valid_dsn_amc_zenith_delays,
-        read_dsn_amc_file,
-    )
-
-    return {
-        station: {
-            time: delays.flatten().tolist()
-            for file_name in station_file_names
-            for time, delays in get_valid_dsn_amc_zenith_delays(
-                read_dsn_amc_file(file_name)
-            ).items()
-        }
-        for station, station_file_names in file_names.items()
-    }
-
-
-def get_ephemeris_state(
-    ephemeris_settings: EphemerisSettings, body: str, epoch: float
-) -> list[float]:
-    """Return the Cartesian state of a body at an epoch from an ephemeris created from the given ephemeris settings
-    (see :func:`~tudatpy.dynamics.environment_setup.create_body_ephemeris`), for instance from a TLE (``sgp4``) or
-    from SPICE (``direct_spice``)."""
-
-    from tudatpy.dynamics import environment_setup
-
-    return (
-        environment_setup.create_body_ephemeris(ephemeris_settings, body)
-        .cartesian_state(epoch)
-        .tolist()
-    )
-
-
-def get_regular_epochs(start_epoch: float, end_epoch: float, step: float) -> list[float]:
-    """Return the epochs from ``start_epoch`` up to, but not including, ``end_epoch`` with a constant step, for
-    instance as the times of simulated observations."""
-
-    import numpy as np
-
-    return np.arange(start_epoch, end_epoch, step).tolist()
-
-
 def set_observation_weights(
     observations: ObservationDataset, weights: dict[ObservableType, float]
 ) -> None:
@@ -431,32 +332,24 @@ def reject_outliers(
     sigma_limit: float,
     excluded_link_ends: dict[LinkEndType, list[LinkEndId]] = {},
 ) -> None:
-    """Compute the residuals of an observation dataset with the given observation models and bodies, and remove
-    the observations with a residual component larger than ``sigma_limit`` times its standard deviation (see
-    :meth:`~tudatpy.estimation.observations.ObservationDataset.reject_observations`). Observations with one of
-    the ``excluded_link_ends`` (given per link end type) are not checked."""
+    """Remove the observations with a residual component larger than ``sigma_limit`` times its standard deviation,
+    with the residuals for the given observation models and bodies (see
+    :func:`~tudatpy.estimation.observations.remove_outliers`). Observations with one of the
+    ``excluded_link_ends`` (given per link end type) are not checked."""
 
-    from tudatpy.estimation.observations import (
-        ObservationSelectionCondition,
-        compute_residuals_and_dependent_variables,
-    )
+    from tudatpy.estimation.observations import ObservationSelectionCondition, remove_outliers
     from tudatpy.estimation.observations_setup import observations_simulation_settings
 
-    compute_residuals_and_dependent_variables(
-        observations,
-        observations_simulation_settings.create_observation_simulators(
-            _flatten(observation_models), bodies
-        ),
-        bodies,
-    )
     condition = ObservationSelectionCondition.all()
     for link_end_type, link_end_ids in excluded_link_ends.items():
         for link_end_id in link_end_ids:
             condition = condition & ~ObservationSelectionCondition.link_end(
                 link_end_type, link_end_id
             )
-    observations.reject_observations(condition, sigma_limit)
-    observations.delete_rejected_observations()
+    simulators = observations_simulation_settings.create_observation_simulators(
+        _flatten(observation_models), bodies
+    )
+    remove_outliers(observations, simulators, bodies, sigma_limit, condition)
 
 
 def estimate(
@@ -480,6 +373,120 @@ def estimate(
         outlier_rejection_settings,
         reintegrate_variational_equations,
     )
+
+
+def create_and_run_propagation(
+    bodies: SystemOfBodies, propagator_settings: Any
+) -> DynamicsSimulator:
+    """Propagate the dynamics from settings only, combining :func:`create_propagator_settings` and
+    :func:`propagate`."""
+
+    return propagate(
+        bodies,
+        create_propagator_settings(propagator_settings),
+    )
+
+
+def create_and_run_observation_simulation(
+    bodies: SystemOfBodies,
+    observation_model_settings: Any,
+    simulation_settings: Any,
+    gaussian_noise: dict[ObservableType, float] = {},
+) -> ObservationDataset:
+    """Simulate an observation dataset from settings only, with the ephemerides of the bodies, combining
+    :func:`create_observation_models` and :func:`simulate_observations`. To simulate observations of a propagated
+    orbit, first propagate the dynamics with ``set_integrated_result`` in the propagator's processing settings.
+    """
+
+    return simulate_observations(
+        bodies,
+        simulation_settings,
+        observation_models=create_observation_models(observation_model_settings),
+        gaussian_noise=gaussian_noise,
+    )
+
+
+def create_and_run_estimation(
+    bodies: SystemOfBodies,
+    observations: ObservationDataset,
+    propagator_settings: Any,
+    parameter_settings: Any,
+    observation_model_settings: Any,
+    prefit_filter_settings: Any = None,
+    maximum_iterations: int = 5,
+    apriori_sigmas: list[float] = [],
+    outlier_rejection_settings: OutlierRejectionSettings | None = None,
+    reintegrate_variational_equations: bool = True,
+) -> EstimationOutput:
+    """Perform an estimation from settings only, combining :func:`create_propagator_settings`,
+    :func:`create_parameters`, :func:`create_observation_models`, :func:`create_estimator` and :func:`estimate`.
+    If ``prefit_filter_settings`` is given, a definition of :func:`reject_outliers` without its ``observations``,
+    ``bodies`` and ``observation_models``, outliers are first removed from ``observations``, with the residuals of
+    the initial orbit: the one propagated with the a priori parameters. Use the separate steps if their other
+    results are needed by another step."""
+
+    observation_models = create_observation_models(observation_model_settings, observations)
+    created_propagator_settings = create_propagator_settings(propagator_settings)
+    parameters = create_parameters(bodies, created_propagator_settings, parameter_settings)
+    estimator = create_estimator(
+        bodies, parameters, created_propagator_settings, observation_models
+    )
+    if prefit_filter_settings is not None:
+        supplied = {
+            "observations": observations,
+            "bodies": bodies,
+            "observation_models": observation_models,
+        }
+        convert_settings(
+            prefit_filter_settings,
+            "json_interface.runner",
+            "prefit_filter_settings",
+            {"reject_outliers": supplied},
+        )
+    return estimate(
+        estimator,
+        observations,
+        maximum_iterations,
+        apriori_sigmas,
+        outlier_rejection_settings,
+        reintegrate_variational_equations,
+    )
+
+
+def create_and_run_self_consistent_estimation(
+    bodies: SystemOfBodies,
+    propagator_settings: Any,
+    parameter_settings: Any,
+    observation_model_settings: Any,
+    simulation_settings: Any,
+    gaussian_noise: dict[ObservableType, float] = {},
+    observation_weights: dict[ObservableType, float] = {},
+    parameter_offsets: list[float] = [],
+    maximum_iterations: int = 5,
+    apriori_sigmas: list[float] = [],
+) -> tuple[ObservationDataset, EstimationOutput]:
+    """Simulate observations and estimate the parameters from them with the same models, from settings only. Returns
+    the simulated observations and the estimation output. The observations are those of the orbit propagated with
+    the a priori parameters, with ``gaussian_noise`` (see :func:`simulate_observations`). If ``parameter_offsets``
+    are given, the estimation starts from the a priori parameters plus these offsets (see
+    :func:`perturb_parameters`). ``observation_weights`` are the weights per observable type (see
+    :func:`set_observation_weights`)."""
+
+    created_propagator_settings = create_propagator_settings(propagator_settings)
+    parameters = create_parameters(bodies, created_propagator_settings, parameter_settings)
+    estimator = create_estimator(
+        bodies,
+        parameters,
+        created_propagator_settings,
+        create_observation_models(observation_model_settings),
+    )
+    observations = simulate_observations(
+        bodies, simulation_settings, estimator, gaussian_noise=gaussian_noise
+    )
+    set_observation_weights(observations, observation_weights)
+    if parameter_offsets:
+        perturb_parameters(parameters, parameter_offsets)
+    return observations, estimate(estimator, observations, maximum_iterations, apriori_sigmas)
 
 
 def save_results(workspace: dict[str, Any], objects: list[str], directory: str = ".") -> None:
@@ -563,6 +570,9 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
         )
         if isinstance(name, str)
     }
+    for step in steps:
+        if isinstance(step, dict):
+            outputs.update(*(_STEP_VARIABLES.get(name, ()) for name in step))
     clashes = outputs & variables.keys()
     if clashes:
         raise JSONSettingsValidationError(
@@ -613,8 +623,9 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
                 dict(arguments or {}),
                 {
                     name: value.tolist() if hasattr(value, "tolist") else value
-                    for name, value in workspace.items()
-                },
+                    for name, value in (variables | workspace).items()
+                }
+                | {name: f"${{{name}}}" for name in _STEP_VARIABLES.get(step_name, ())},
                 f"{path}.{step_name}",
                 strict=True,
             )

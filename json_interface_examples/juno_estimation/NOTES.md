@@ -14,18 +14,19 @@ type `(float[2],float){float}`.
 
 ## Files
 
-- `setup.json`: steps (kernels, initial states, bodies, ODF data, compression to 60 s, 2 mHz weights, AWVR zenith
-  delays, spin bias, hybrid propagator, parameters, estimator, prefit outlier rejection, estimation with 5
+- `setup.json`: steps (kernels, bodies, ODF data, compression to 60 s, 2 mHz weights, spin bias,
+  hybrid propagator, parameters, estimator, prefit outlier rejection, estimation with 5
   iterations, results in `output/`). Its variables are
   the arc epochs (TDB, seconds since J2000): perijoves 3 and 6 at 2016-12-11 17:04:48.848 and
   2017-05-19 06:01:56.130 (`pj03_epoch`, `pj06_epoch`); Juno arcs from 14 h before perijove to 2 h after the end of
   the observation window (`*_arc_start`, `*_arc_end`; window ends 2016-12-11 23:43:15.346 and
   2017-05-19 12:30:22.575: one Doppler count before the reception of the first thruster event after perijove,
   GRV_JUGR_2011217_2026172_V01.SFF); barycenter arc from 1 day before the PJ03 window (12 h before perijove) to
-  1 day after the PJ06 window end; interpolated SPICE ephemerides over the barycenter arc plus 1 day
-  (`ephemeris_start`, `ephemeris_end`).
+  1 day after the PJ06 window end. The interpolated SPICE ephemerides cover the barycenter arc plus 1 day on each
+  side (`ephemeris_buffer` of `create_bodies_during_interval`, which gives `${ephemeris_start}`, `${ephemeris_end}`).
 - `body_list_settings.json`, `bodies/`: as run 61 (interpolated SPICE, 300 s; Jupiter and moons w.r.t.
-  `Jupiter_barycenter`; empty tabulated ephemerides for the propagated barycenter and Juno). Juno X/X turnaround
+  `Jupiter_barycenter`), but with SPICE ephemerides instead of empty ones for the propagated barycenter (interpolated) and
+  Juno (one arc): they give the initial states, and the propagation replaces them. Juno X/X turnaround
   ratio 880/749.
 - `bodies/jupiter_gravity_field.json`: Serra et al. (2019) ORBIT14 field, normalized to degree and order 24
   (`normalize_spherical_harmonic_coefficients` of the unnormalized values): J2-J12 = 14696.575, -0.048, -586.608,
@@ -43,26 +44,26 @@ type `(float[2],float){float}`.
   k22 100 / 3 times 0.027.
 - `propagator_settings.json` (hybrid arc; the Juno arcs from the template `juno_arc.json`), `juno_accelerations.json`,
   `moon_mutual_gravity.json`, `barycenter_accelerations.json`, `juno_integrator.json`, `parameter_settings.json`,
-  `observation_models.json`.
+  `observation_models.json`, `observation_weights.json`, `prefit_filter.json`.
 - `steps.py`, `steps.json`: the custom step `get_spin_doppler_biases`.
 
 ## Steps without pre-processing
 
-- `get_ephemeris_state`: initial states of the Juno arcs (Juno w.r.t. Jupiter at perijove) and of the barycenter arc
-  (Jupiter barycenter w.r.t. the SSB), from SPICE.
+- `translational_with_initial_states_from_environment` (in `propagator_settings.json` and `juno_arc.json`): initial states of the Juno arcs (Juno w.r.t. Jupiter at
+  perijove) and of the barycenter arc (Jupiter barycenter w.r.t. the SSB), from the SPICE ephemerides of the bodies.
 - `read_odf_data` (two readers, one per perijove): the X-band Doppler of the four ODF files within the observation
   windows (`observable_types`, `frequency_bands`, `epoch_start`, `epoch_end`; the window bounds above converted to
   UTC: 534704620.665 s to 534771727.163 s and 548402446.945 s to 548468953.39 s). With `frequency_bands`, the reader
   also keeps only the X-band ramps: DSS-25 transmits X and Ka band, and its ramp table holds both (with all ramps,
-  the X-band prefit residuals of DSS-25 are 2e10 Hz).
-- `compress_doppler_data`: the 1 s (DSS-25) and 5 s (DSS-43) counts compressed to 60 s counts (1262 counts).
-- `read_dsn_amc_zenith_delays`: the valid AWVR zenith delays of the DSS-25 AMC files, for the measured tropospheric
-  correction (TRO files for DSS-43).
+  the X-band prefit residuals of DSS-25 are 2e10 Hz). With `doppler_count_time`, the 1 s (DSS-25) and 5 s (DSS-43)
+  counts are compressed to 60 s counts (1262 counts) in `create_observation_dataset`.
+- `read_dsn_amc_zenith_delays` (in `observation_models.json`): the valid AWVR zenith delays of the DSS-25 AMC files,
+  for the measured tropospheric correction (TRO files for DSS-43).
 - `get_spin_doppler_biases` (custom step, `steps.py`): the X-band Doppler bias of Juno's spin per arc, minus
   (1 + 880/749) times the spin rate (from the SPICE attitude, central differences over 0.1 s) averaged over the counts
   of the arc: -71.690 mHz (PJ03), -71.804 mHz (PJ06). A custom step because it is specific to Juno.
-- `reject_outliers` after creating the estimator (whose propagation from the SPICE states gives the prefit orbit):
-  counts with a prefit residual above 0.5 Hz (250 times the 2 mHz uncertainty) are removed: 1 count (DSS-43).
+- `prefit_filter.json` (`create_and_run_estimation`): counts with a residual above 0.5 Hz (250 times the 2 mHz
+  uncertainty) for the orbit propagated from the SPICE states are removed: 1 count (DSS-43).
 
 ## Manual pre-processing (`preprocess.py`)
 

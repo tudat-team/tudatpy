@@ -1,5 +1,5 @@
 {
-  "tabulated_simulation_settings_list": {
+  "linspaced_simulation_settings_list": {
     "link_ends_per_observable": {
       "position_observable_type": [
         {
@@ -48,7 +48,9 @@
         }
       ]
     },
-    "simulation_times": "${observation_times}",
+    "start_time": "${start_epoch}",
+    "end_time": 1113944400.0,
+    "number_of_observations": 11104,
     "reference_link_end_type": "observed_body"
   }
 }

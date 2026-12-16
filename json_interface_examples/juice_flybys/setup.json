@@ -24,18 +24,10 @@
       }
     },
     {
-      "create_multi_arc_propagator_settings": {
-        "output": "propagator_settings",
-        "bodies": "bodies",
-        "arc_settings": "arc_settings.json",
-        "arc_variables": "${flyby_arcs}"
-      }
-    },
-    {
-      "propagate": {
+      "create_and_run_propagation": {
         "output": "propagation",
         "bodies": "bodies",
-        "propagator_settings": "propagator_settings"
+        "propagator_settings": {"$ref": "propagator_settings.json"}
       }
     },
     {

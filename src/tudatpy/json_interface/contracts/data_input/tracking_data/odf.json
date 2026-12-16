@@ -8,7 +8,8 @@
       "observable_types": "string[]",
       "frequency_bands": "string[]",
       "epoch_start": "float",
-      "epoch_end": "float"
+      "epoch_end": "float",
+      "doppler_count_time": "float"
     },
     "optional": {
       "earth_name": "Earth",
@@ -16,7 +17,8 @@
       "observable_types": null,
       "frequency_bands": null,
       "epoch_start": null,
-      "epoch_end": null
+      "epoch_end": null,
+      "doppler_count_time": null
     }
   }
 }

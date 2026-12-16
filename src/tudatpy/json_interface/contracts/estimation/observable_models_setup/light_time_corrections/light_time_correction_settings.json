@@ -32,7 +32,7 @@
   },
   "measured_tropospheric_light_time_correction": {
     "properties": {
-      "zenith_delays_per_station": "float[]{float}{string}",
+      "zenith_delays_per_station": "data_input.environment_data.zenith_delays|float[]{float}{string}",
       "fallback_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings",
       "maximum_interpolation_gap": "float",
       "use_measured_dry_delay": "bool",

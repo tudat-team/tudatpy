@@ -12,10 +12,10 @@
           "body_name": "JUICE",
           "use_default_settings": false,
           "ephemeris_settings": {
-            "tabulated": {
-              "body_state_history": {},
-              "frame_origin": "Jupiter",
-              "frame_orientation": "J2000"
+            "direct_spice": {
+              "frame_origin": "Ganymede",
+              "frame_orientation": "J2000",
+              "body_name_to_use": "-28"
             }
           },
           "rigid_body_settings": {"constant_rigid_body_properties": {"mass": 5000.0}},

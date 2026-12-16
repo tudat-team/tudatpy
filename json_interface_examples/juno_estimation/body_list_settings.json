@@ -14,7 +14,13 @@
         "body_settings": {
           "body_name": "Jupiter_barycenter",
           "use_default_settings": false,
-          "ephemeris_settings": {"tabulated": {"body_state_history": {}, "frame_origin": "SSB", "frame_orientation": "J2000"}},
+          "ephemeris_settings": {
+            "interpolated_spice": {
+              "initial_time": "${ephemeris_start}",
+              "final_time": "${ephemeris_end}",
+              "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000"
+            }
+          },
           "gravity_field_settings": {"central_spice": {"body_name_to_use": "JUPITER_BARYCENTER"}}
         }
       },

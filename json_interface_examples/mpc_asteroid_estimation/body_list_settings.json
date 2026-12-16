@@ -17,13 +17,13 @@
       "Saturn": {"body_settings": {"body_name": "Saturn", "use_default_settings": true}},
       "Uranus": {"body_settings": {"body_name": "Uranus", "use_default_settings": true}},
       "Neptune": {"body_settings": {"body_name": "Neptune", "use_default_settings": true}},
-      "${target}": {
+      "${target_asteroid}": {
         "body_settings": {
-          "body_name": "${target}",
+          "body_name": "${target_asteroid}",
           "use_default_settings": false,
           "ephemeris_settings": {
             "jpl_horizons": {
-              "horizons_query": "${target};",
+              "horizons_query": "${target_asteroid};",
               "horizons_location": "500@0",
               "frame_origin": "SSB",
               "frame_orientation": "J2000",

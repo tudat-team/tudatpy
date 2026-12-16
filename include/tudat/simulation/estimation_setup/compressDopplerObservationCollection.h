@@ -9,6 +9,9 @@
  *
  */
 
+#ifndef TUDAT_COMPRESS_DOPPLER_OBSERVATION_COLLECTION_H
+#define TUDAT_COMPRESS_DOPPLER_OBSERVATION_COLLECTION_H
+
 #include <functional>
 #include <memory>
 
@@ -394,3 +397,5 @@ std::shared_ptr< observation_models::ObservationCollection< ObservationScalarTyp
 }
 }  // namespace observation_models
 }  // namespace tudat
+
+#endif  // TUDAT_COMPRESS_DOPPLER_OBSERVATION_COLLECTION_H

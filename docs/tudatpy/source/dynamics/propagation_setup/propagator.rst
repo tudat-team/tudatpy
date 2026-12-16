@@ -46,13 +46,19 @@ Functions
 
    translational_from_acceleration_settings
 
+   translational_with_initial_states_from_environment
+
    rotational
 
    rotational_from_torque_settings
 
+   rotational_with_initial_states_from_environment
+
    mass
 
    mass_from_mass_rate_settings
+
+   mass_with_initial_states_from_environment
 
    propagation_print_settings
 
@@ -98,13 +104,19 @@ Functions
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.translational_from_acceleration_settings
 
+.. autofunction:: tudatpy.dynamics.propagation_setup.propagator.translational_with_initial_states_from_environment
+
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.rotational
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.rotational_from_torque_settings
 
+.. autofunction:: tudatpy.dynamics.propagation_setup.propagator.rotational_with_initial_states_from_environment
+
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.mass
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.mass_from_mass_rate_settings
+
+.. autofunction:: tudatpy.dynamics.propagation_setup.propagator.mass_with_initial_states_from_environment
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.propagation_print_settings
 

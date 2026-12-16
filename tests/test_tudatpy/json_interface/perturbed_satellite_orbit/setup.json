@@ -10,7 +10,6 @@
     {
       "create_propagator_settings": {
         "output": "propagator_settings",
-        "bodies": "bodies",
         "settings": {"$ref": "propagator_settings.json"}
       }
     },

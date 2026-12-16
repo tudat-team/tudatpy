@@ -1,0 +1,18 @@
+{
+  "angular_position_type": {
+    "angular_position": {
+      "light_time_correction_settings": {"$ref": "light_time_corrections.json"}
+    }
+  },
+  "n_way_range_type": {
+    "n_way_range": {
+      "light_time_correction_settings": {"$ref": "light_time_corrections.json"},
+      "time_scale_for_observable": "utc_scale"
+    }
+  },
+  "doppler_measured_frequency_type": {
+    "doppler_measured_frequency": {
+      "light_time_correction_settings": {"$ref": "light_time_corrections.json"}
+    }
+  }
+}
