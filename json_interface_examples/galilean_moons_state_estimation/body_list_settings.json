@@ -1,130 +1,97 @@
 {
-  "body_list_settings": {
-    "body_settings": {
+  "body_list_settings_from_defaults": {
+    "default_bodies": ["Io", "Europa", "Ganymede", "Callisto", "Jupiter", "Saturn", "Sun"],
+    "default_overrides": {
       "Io": {
-        "body_settings": {
-          "body_name": "Io",
-          "use_default_settings": true,
-          "ephemeris_settings": {
-            "tabulated_from_existing": {
-              "ephemeris_settings": {
-                "direct_spice": {
-                  "frame_origin": "SSB",
-                  "frame_orientation": "ECLIPJ2000"
-                }
-              },
-              "start_time": "${start_epoch}",
-              "end_time": "${end_epoch}",
-              "time_step": 300.0
-            }
-          },
-          "rotation_model_settings": {
-            "synchronous": {
-              "central_body_name": "Jupiter",
-              "base_frame": "ECLIPJ2000",
-              "target_frame": "IAU_Io"
-            }
+        "ephemeris_settings": {
+          "tabulated_from_existing": {
+            "ephemeris_settings": {
+              "direct_spice": {
+                "frame_origin": "SSB",
+                "frame_orientation": "ECLIPJ2000"
+              }
+            },
+            "start_time": "${start_epoch}",
+            "end_time": "${end_epoch}",
+            "time_step": 300.0
+          }
+        },
+        "rotation_model_settings": {
+          "synchronous": {
+            "central_body_name": "Jupiter",
+            "base_frame": "ECLIPJ2000",
+            "target_frame": "IAU_Io"
           }
         }
       },
       "Europa": {
-        "body_settings": {
-          "body_name": "Europa",
-          "use_default_settings": true,
-          "ephemeris_settings": {
-            "tabulated_from_existing": {
-              "ephemeris_settings": {
-                "direct_spice": {
-                  "frame_origin": "SSB",
-                  "frame_orientation": "ECLIPJ2000"
-                }
-              },
-              "start_time": "${start_epoch}",
-              "end_time": "${end_epoch}",
-              "time_step": 300.0
-            }
-          },
-          "rotation_model_settings": {
-            "synchronous": {
-              "central_body_name": "Jupiter",
-              "base_frame": "ECLIPJ2000",
-              "target_frame": "IAU_Europa"
-            }
+        "ephemeris_settings": {
+          "tabulated_from_existing": {
+            "ephemeris_settings": {
+              "direct_spice": {
+                "frame_origin": "SSB",
+                "frame_orientation": "ECLIPJ2000"
+              }
+            },
+            "start_time": "${start_epoch}",
+            "end_time": "${end_epoch}",
+            "time_step": 300.0
+          }
+        },
+        "rotation_model_settings": {
+          "synchronous": {
+            "central_body_name": "Jupiter",
+            "base_frame": "ECLIPJ2000",
+            "target_frame": "IAU_Europa"
           }
         }
       },
       "Ganymede": {
-        "body_settings": {
-          "body_name": "Ganymede",
-          "use_default_settings": true,
-          "ephemeris_settings": {
-            "tabulated_from_existing": {
-              "ephemeris_settings": {
-                "direct_spice": {
-                  "frame_origin": "SSB",
-                  "frame_orientation": "ECLIPJ2000"
-                }
-              },
-              "start_time": "${start_epoch}",
-              "end_time": "${end_epoch}",
-              "time_step": 300.0
-            }
-          },
-          "rotation_model_settings": {
-            "synchronous": {
-              "central_body_name": "Jupiter",
-              "base_frame": "ECLIPJ2000",
-              "target_frame": "IAU_Ganymede"
-            }
+        "ephemeris_settings": {
+          "tabulated_from_existing": {
+            "ephemeris_settings": {
+              "direct_spice": {
+                "frame_origin": "SSB",
+                "frame_orientation": "ECLIPJ2000"
+              }
+            },
+            "start_time": "${start_epoch}",
+            "end_time": "${end_epoch}",
+            "time_step": 300.0
+          }
+        },
+        "rotation_model_settings": {
+          "synchronous": {
+            "central_body_name": "Jupiter",
+            "base_frame": "ECLIPJ2000",
+            "target_frame": "IAU_Ganymede"
           }
         }
       },
       "Callisto": {
-        "body_settings": {
-          "body_name": "Callisto",
-          "use_default_settings": true,
-          "ephemeris_settings": {
-            "tabulated_from_existing": {
-              "ephemeris_settings": {
-                "direct_spice": {
-                  "frame_origin": "SSB",
-                  "frame_orientation": "ECLIPJ2000"
-                }
-              },
-              "start_time": "${start_epoch}",
-              "end_time": "${end_epoch}",
-              "time_step": 300.0
-            }
-          },
-          "rotation_model_settings": {
-            "synchronous": {
-              "central_body_name": "Jupiter",
-              "base_frame": "ECLIPJ2000",
-              "target_frame": "IAU_Callisto"
-            }
+        "ephemeris_settings": {
+          "tabulated_from_existing": {
+            "ephemeris_settings": {
+              "direct_spice": {
+                "frame_origin": "SSB",
+                "frame_orientation": "ECLIPJ2000"
+              }
+            },
+            "start_time": "${start_epoch}",
+            "end_time": "${end_epoch}",
+            "time_step": 300.0
           }
-        }
-      },
-      "Jupiter": {
-        "body_settings": {
-          "body_name": "Jupiter",
-          "use_default_settings": true
-        }
-      },
-      "Saturn": {
-        "body_settings": {
-          "body_name": "Saturn",
-          "use_default_settings": true
-        }
-      },
-      "Sun": {
-        "body_settings": {
-          "body_name": "Sun",
-          "use_default_settings": true
+        },
+        "rotation_model_settings": {
+          "synchronous": {
+            "central_body_name": "Jupiter",
+            "base_frame": "ECLIPJ2000",
+            "target_frame": "IAU_Callisto"
+          }
         }
       }
     },
-    "global_frame_origin": "Jupiter",
-    "global_frame_orientation": "ECLIPJ2000"
+    "global_frame_origin": "${global_frame_origin}",
+    "global_frame_orientation": "${global_frame_orientation}"
   }
 }

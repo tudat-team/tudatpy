@@ -34,6 +34,7 @@ from tudatpy.kernel.dynamics.environment_setup import (
     get_ground_station_list,
     add_camera,
 )
+from ._body_list_settings import body_list_settings_from_defaults
 from . import (
     aerodynamic_coefficients,
     atmosphere,

@@ -1393,6 +1393,48 @@ EstimatableParameterSettings
 
      )doc" );
 
+    m.def( "zonal_block_indices",
+           &tep::getZonalBlockIndices,
+           py::arg( "minimum_degree" ),
+           py::arg( "maximum_degree" ),
+           py::arg( "additional_indices" ) = std::vector< std::pair< int, int > >( ),
+           R"doc(
+
+ Function for creating the list of degrees and orders of a body's zonal gravity field coefficients.
+
+ The list contains the zonal coefficients (order 0) from the minimum to the maximum degree, and can be used as ``block_indices`` in
+ :func:`~tudatpy.dynamics.parameters_setup.spherical_harmonics_c_coefficients_block`. Other coefficients can be added after the zonal coefficients.
+
+
+ Parameters
+ ----------
+ minimum_degree : int
+     Minimum degree of the zonal coefficients.
+ maximum_degree : int
+     Maximum degree of the zonal coefficients.
+ additional_indices : List[ tuple[int, int] ], default = []
+     Degree and order of other coefficients, which are added after the zonal coefficients.
+
+ Returns
+ -------
+ List[ tuple[int, int] ]
+     Degree and order of each coefficient.
+
+ Examples
+ --------
+
+ In the following example, the zonal coefficients of Jupiter from degree 2 to 24, followed by the cosine coefficients of degree/order 2/1 and 2/2, are set up as parameter:
+
+ .. code-block:: python
+
+        from tudatpy.dynamics import parameters_setup
+
+        sh_parameter = parameters_setup.spherical_harmonics_c_coefficients_block(
+            "Jupiter", parameters_setup.zonal_block_indices(2, 24, [(2, 1), (2, 2)])
+        )
+
+     )doc" );
+
     m.def( "spherical_harmonics_s_coefficients",
            py::overload_cast< const std::string, const int, const int, const int, const int >( &tep::sphericalHarmonicsSineBlock ),
            py::arg( "body" ),

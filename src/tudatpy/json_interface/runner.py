@@ -3,7 +3,7 @@
 A setup document has the form ``{"steps": [{"step_name": {...}}, ...]}``. Each step
 is a one-key object, like a settings factory, whose allowed inputs are defined in
 the contract ``contracts/json_interface/runner.json``. A step may store its result
-under the name given by ``output``; later steps refer to that result by name.
+under the name given by ``output``; later steps refer to it as ``${name}``.
 Several objects of the same kind may therefore coexist, for instance one system of
 bodies for simulating observations and another for the estimation. Relative file
 paths in the setup are resolved relative to the setup file, as for ``$ref`` objects.
@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Any
 from ._contract import (
     CONTRACT_ROOT,
     DEFAULT_TYPE_MODULE_NAMES,
-    OBJECTS_CONTEXT_KEY,
     JSONSettingsValidationError,
     convert_settings,
     create_settings_object,
@@ -30,6 +29,7 @@ from ._contract import (
     substitute_variables,
 )
 from ._environment import body_list_settings_context
+from .validator import validate_setup
 
 if TYPE_CHECKING:
     from tudatpy.data_input.tracking_data import TrackingData, TrackingSupplementaryData
@@ -48,37 +48,19 @@ if TYPE_CHECKING:
         ObservationModelSettings,
     )
     from tudatpy.estimation.observations import ObservationDataset
+    from tudatpy.estimation.observations_setup.observations_simulation_settings import (
+        ObservationSimulationSettings,
+    )
 
     ObservationModels = list[ObservationModelSettings | list[ObservationModelSettings]]
 
 RUNNER_CONTRACT_PATH = CONTRACT_ROOT / "json_interface" / "runner.json"
 
-# Names of the ${name} values that a step calculates itself and inserts in its settings
-_STEP_VARIABLES = {"create_bodies_during_interval": ("ephemeris_start", "ephemeris_end")}
-
-_PROPAGATOR_SETTINGS_TYPE = "|".join(
-    f"dynamics.propagation_setup.propagator.{name}"
-    for name in (
-        "single_arc_propagator_settings",
-        "multi_arc_propagator_settings",
-        "hybrid_arc_propagator_settings",
-    )
-)
 _PARAMETER_SETTINGS_TYPE = (
     "dynamics.parameters_setup.estimatable_parameter_settings"
     "|dynamics.parameters_setup.estimatable_parameter_settings_list"
 )
 _MODEL_SETTINGS_TYPE = "estimation.observable_models_setup.model_settings"
-_SIMULATION_SETTINGS_TYPE = (
-    "estimation.observations_setup.observations_simulation_settings.observation_simulation_settings"
-    "|estimation.observations_setup.observations_simulation_settings.observation_simulation_settings_list"
-)
-# Every contract below data_input/tracking_data defines readers that return
-# tracking data, so a reader may be taken from any of them.
-_TRACKING_DATA_TYPE = "|".join(
-    "data_input.tracking_data." + path.stem
-    for path in sorted((CONTRACT_ROOT / "data_input" / "tracking_data").glob("*.json"))
-)
 
 
 def _flatten(items: list[Any]) -> list[Any]:
@@ -128,25 +110,10 @@ def create_bodies(settings: Any) -> SystemOfBodies:
     )
 
 
-def create_bodies_during_interval(
-    settings: Any, initial_time: float, final_time: float, ephemeris_buffer: float
-) -> SystemOfBodies:
-    """Create a system of bodies from a ``body_list_settings`` definition, in which ``${ephemeris_start}`` and
-    ``${ephemeris_end}`` are replaced by ``initial_time - ephemeris_buffer`` and ``final_time + ephemeris_buffer``.
-    These may be used for the epochs of any model that is only valid for a limited time, such as
-    ``interpolated_spice``, ``tabulated_from_existing`` or ``jpl_horizons`` ephemerides."""
+def create_propagator_settings(settings: PropagatorSettings) -> PropagatorSettings:
+    """Store single-, multi- or hybrid-arc propagator settings in the workspace."""
 
-    epochs = {
-        "ephemeris_start": initial_time - ephemeris_buffer,
-        "ephemeris_end": final_time + ephemeris_buffer,
-    }
-    return create_bodies(substitute_variables(settings, epochs))
-
-
-def create_propagator_settings(settings: Any) -> PropagatorSettings:
-    """Create single-, multi- or hybrid-arc propagator settings."""
-
-    return convert_settings(settings, _PROPAGATOR_SETTINGS_TYPE)
+    return settings
 
 
 def propagate(bodies: SystemOfBodies, propagator_settings: PropagatorSettings) -> DynamicsSimulator:
@@ -229,7 +196,7 @@ def create_estimator(
 
 def simulate_observations(
     bodies: SystemOfBodies,
-    settings: Any,
+    settings: list[ObservationSimulationSettings | list[ObservationSimulationSettings]],
     estimator: Estimator | None = None,
     observation_models: ObservationModels | None = None,
     gaussian_noise: dict[ObservableType, float] = {},
@@ -250,7 +217,7 @@ def simulate_observations(
         )
     else:
         observation_simulators = estimator.observation_simulators
-    simulation_settings = _convert_list(settings, _SIMULATION_SETTINGS_TYPE, "settings")
+    simulation_settings = _flatten(settings)
     for observable_type, noise_amplitude in gaussian_noise.items():
         random_noise.add_gaussian_noise_to_observable(
             simulation_settings, noise_amplitude, observable_type
@@ -261,15 +228,15 @@ def simulate_observations(
 
 
 def read_tracking_data(
-    tracking_data: Any,
+    tracking_data: list[Any],
 ) -> tuple[list[TrackingData], list[TrackingSupplementaryData]]:
     """Read tracking data with one or more tracking-data readers, without a system of bodies. Returns the tracking
-    data and the supplementary data that the readers provide (for
+    data and the supplementary data that the readers, whose output is ``tracking_data``, provide (for
     :func:`~tudatpy.json_interface.runner.create_observation_dataset`)."""
 
     data = []
     supplementary_data = []
-    for reader_output in _convert_list(tracking_data, _TRACKING_DATA_TYPE, "tracking_data"):
+    for reader_output in tracking_data:
         # Readers return tracking data, or a tuple of tracking data and supplementary data
         if isinstance(reader_output, tuple):
             reader_output, supplementary = reader_output
@@ -299,17 +266,22 @@ def create_observation_dataset(
     tracking_data: list[TrackingData | list[TrackingData]],
     supplementary_data: list[TrackingSupplementaryData | list[TrackingSupplementaryData]] = [],
     apply_corrections: bool = False,
+    observation_weights: dict[ObservableType, float] = {},
 ) -> ObservationDataset:
     """Store the supplementary data in the bodies and create an observation dataset from the tracking data (see
-    :func:`~tudatpy.estimation.observations.create_observation_dataset_from_tracking_data`)."""
+    :func:`~tudatpy.estimation.observations.create_observation_dataset_from_tracking_data`). The
+    ``observation_weights`` replace the weights from the tracking data for the observable types that they contain
+    (see :func:`set_observation_weights`)."""
 
     from tudatpy.estimation import observations
 
     if supplementary_data:
         observations.set_tracking_supplementary_data_in_bodies(bodies, _flatten(supplementary_data))
-    return observations.create_observation_dataset_from_tracking_data(
+    dataset = observations.create_observation_dataset_from_tracking_data(
         _flatten(tracking_data), bodies, apply_corrections
     )
+    set_observation_weights(dataset, observation_weights)
+    return dataset
 
 
 def set_observation_weights(
@@ -376,21 +348,18 @@ def estimate(
 
 
 def create_and_run_propagation(
-    bodies: SystemOfBodies, propagator_settings: Any
+    bodies: SystemOfBodies, propagator_settings: PropagatorSettings
 ) -> DynamicsSimulator:
     """Propagate the dynamics from settings only, combining :func:`create_propagator_settings` and
     :func:`propagate`."""
 
-    return propagate(
-        bodies,
-        create_propagator_settings(propagator_settings),
-    )
+    return propagate(bodies, propagator_settings)
 
 
 def create_and_run_observation_simulation(
     bodies: SystemOfBodies,
-    observation_model_settings: Any,
-    simulation_settings: Any,
+    observation_model_settings: ObservationModels,
+    simulation_settings: list[ObservationSimulationSettings | list[ObservationSimulationSettings]],
     gaussian_noise: dict[ObservableType, float] = {},
 ) -> ObservationDataset:
     """Simulate an observation dataset from settings only, with the ephemerides of the bodies, combining
@@ -401,7 +370,7 @@ def create_and_run_observation_simulation(
     return simulate_observations(
         bodies,
         simulation_settings,
-        observation_models=create_observation_models(observation_model_settings),
+        observation_models=observation_model_settings,
         gaussian_noise=gaussian_noise,
     )
 
@@ -409,7 +378,7 @@ def create_and_run_observation_simulation(
 def create_and_run_estimation(
     bodies: SystemOfBodies,
     observations: ObservationDataset,
-    propagator_settings: Any,
+    propagator_settings: PropagatorSettings,
     parameter_settings: Any,
     observation_model_settings: Any,
     prefit_filter_settings: Any = None,
@@ -426,11 +395,8 @@ def create_and_run_estimation(
     results are needed by another step."""
 
     observation_models = create_observation_models(observation_model_settings, observations)
-    created_propagator_settings = create_propagator_settings(propagator_settings)
-    parameters = create_parameters(bodies, created_propagator_settings, parameter_settings)
-    estimator = create_estimator(
-        bodies, parameters, created_propagator_settings, observation_models
-    )
+    parameters = create_parameters(bodies, propagator_settings, parameter_settings)
+    estimator = create_estimator(bodies, parameters, propagator_settings, observation_models)
     if prefit_filter_settings is not None:
         supplied = {
             "observations": observations,
@@ -455,10 +421,10 @@ def create_and_run_estimation(
 
 def create_and_run_self_consistent_estimation(
     bodies: SystemOfBodies,
-    propagator_settings: Any,
+    propagator_settings: PropagatorSettings,
     parameter_settings: Any,
-    observation_model_settings: Any,
-    simulation_settings: Any,
+    observation_model_settings: ObservationModels,
+    simulation_settings: list[ObservationSimulationSettings | list[ObservationSimulationSettings]],
     gaussian_noise: dict[ObservableType, float] = {},
     observation_weights: dict[ObservableType, float] = {},
     parameter_offsets: list[float] = [],
@@ -472,13 +438,9 @@ def create_and_run_self_consistent_estimation(
     :func:`perturb_parameters`). ``observation_weights`` are the weights per observable type (see
     :func:`set_observation_weights`)."""
 
-    created_propagator_settings = create_propagator_settings(propagator_settings)
-    parameters = create_parameters(bodies, created_propagator_settings, parameter_settings)
+    parameters = create_parameters(bodies, propagator_settings, parameter_settings)
     estimator = create_estimator(
-        bodies,
-        parameters,
-        created_propagator_settings,
-        create_observation_models(observation_model_settings),
+        bodies, parameters, propagator_settings, observation_model_settings
     )
     observations = simulate_observations(
         bodies, simulation_settings, estimator, gaussian_noise=gaussian_noise
@@ -489,16 +451,13 @@ def create_and_run_self_consistent_estimation(
     return observations, estimate(estimator, observations, maximum_iterations, apriori_sigmas)
 
 
-def save_results(workspace: dict[str, Any], objects: list[str], directory: str = ".") -> None:
-    """Write the named results of earlier steps to files: ``<name>.tudat`` in Tudat's binary format where
-    available, ``<name>.pkl`` otherwise; for a dynamics simulator, its propagation results are written.
-    ``workspace`` holds the results of all earlier steps and is supplied by the runner."""
+def save_results(objects: dict[str, Any], directory: str = ".") -> None:
+    """Write objects to files, given by file name: ``<name>.tudat`` in Tudat's binary format where available,
+    ``<name>.pkl`` otherwise; for a dynamics simulator, its propagation results are written."""
 
     Path(directory).mkdir(parents=True, exist_ok=True)
-    for name in objects:
-        if name not in workspace:
-            raise JSONSettingsValidationError(f"No earlier step has the output {name!r}")
-        value = getattr(workspace[name], "propagation_results", workspace[name])
+    for name, saved_object in objects.items():
+        value = getattr(saved_object, "propagation_results", saved_object)
         if hasattr(value, "save_to_binary"):
             value.save_to_binary(str(Path(directory) / name))
         else:
@@ -532,141 +491,69 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
     Raises
     ------
     JSONSettingsValidationError
-        If the setup or a step definition is invalid, or a step refers to a
-        result that no earlier step created.
+        If the setup, or a file that it refers to, is invalid; all problems are
+        listed before the first step runs (see
+        :func:`~tudatpy.json_interface.validate_setup`).
     """
 
     setup_path = Path(setup_path).resolve()
+    validate_setup(setup_path)
     document = read_json_object(setup_path, "setup")
-    custom_steps = document.get("custom_steps")
-    if (
-        not document.keys() <= {"variables", "custom_steps", "steps"}
-        or not isinstance(document.get("steps"), list)
-        or not isinstance(document.get("variables", {}), dict)
-        or custom_steps is not None
-        and (
-            not isinstance(custom_steps, dict)
-            or custom_steps.keys() != {"module", "contract"}
-            or not all(isinstance(value, str) for value in custom_steps.values())
-        )
-    ):
-        raise JSONSettingsValidationError(
-            "setup must contain a 'steps' array and optionally a 'variables' object and a "
-            "'custom_steps' object with the file names 'module' and 'contract'"
-        )
     variables = document.get("variables", {})
     steps = substitute_variables(document["steps"], variables, "setup.steps")
-    # Names of step results, which ${name} may also refer to: they are inserted when the step using them runs.
-    outputs = {
-        name
-        for step in steps
-        if isinstance(step, dict)
-        for arguments in step.values()
-        if isinstance(arguments, dict)
-        for name in (
-            arguments.get("output")
-            if isinstance(arguments.get("output"), list)
-            else [arguments.get("output")]
-        )
-        if isinstance(name, str)
-    }
-    for step in steps:
-        if isinstance(step, dict):
-            outputs.update(*(_STEP_VARIABLES.get(name, ()) for name in step))
-    clashes = outputs & variables.keys()
-    if clashes:
-        raise JSONSettingsValidationError(
-            f"setup uses {sorted(clashes)} both as variables and as step outputs"
-        )
-    # Any other ${name} is undefined
-    substitute_variables(
-        steps, {name: f"${{{name}}}" for name in outputs}, "setup.steps", strict=True
-    )
 
     runner_module = import_module(__name__)
     type_modules = tuple(import_module(name) for name in DEFAULT_TYPE_MODULE_NAMES)
     contract = load_contract(RUNNER_CONTRACT_PATH, runner_module, type_modules)
     # Module and contract of each step
     step_sources = dict.fromkeys(contract, (runner_module, contract))
-    if custom_steps is not None:
+    if "custom_steps" in document:
+        custom_steps = document["custom_steps"]
         spec = spec_from_file_location("custom_steps", setup_path.parent / custom_steps["module"])
         custom_module = module_from_spec(spec)
         spec.loader.exec_module(custom_module)
         custom_contract = load_contract(
             setup_path.parent / custom_steps["contract"], custom_module, type_modules
         )
-        clashes = custom_contract.keys() & contract.keys()
-        if clashes:
-            raise JSONSettingsValidationError(
-                f"custom steps {sorted(clashes)} have the names of built-in steps"
-            )
         step_sources.update(dict.fromkeys(custom_contract, (custom_module, custom_contract)))
     workspace: dict[str, Any] = {}
-    context = {OBJECTS_CONTEXT_KEY: workspace, "save_results": {"workspace": workspace}}
 
     current_directory = os.getcwd()
     os.chdir(setup_path.parent)
     try:
         for index, step in enumerate(steps):
+            ((step_name, arguments),) = ({step: {}} if isinstance(step, str) else step).items()
             path = f"setup.steps[{index}]"
-            if isinstance(step, str):
-                step = {step: {}}
-            if (
-                not isinstance(step, dict)
-                or len(step) != 1
-                or not isinstance(next(iter(step.values())) or {}, dict)
-            ):
-                raise JSONSettingsValidationError(f"{path} must contain exactly one step")
-            ((step_name, arguments),) = step.items()
-            # The output name belongs to the runner, not to the step function.
+            step_module, step_contract = step_sources[step_name]
             arguments = substitute_variables(
                 dict(arguments or {}),
                 {
                     name: value.tolist() if hasattr(value, "tolist") else value
                     for name, value in (variables | workspace).items()
-                }
-                | {name: f"${{{name}}}" for name in _STEP_VARIABLES.get(step_name, ())},
+                },
                 f"{path}.{step_name}",
                 strict=True,
             )
-            # A step returning several results may name them in a list (null discards a result)
+            # The output name belongs to the runner, not to the step function. A step returning several
+            # results names them in a list (null discards a result).
             output = arguments.pop("output", None)
-            names = output if isinstance(output, list) else [output]
-            if any(
-                name is not None and (not isinstance(name, str) or name in workspace)
-                for name in names
-            ):
-                raise JSONSettingsValidationError(
-                    f"{path}.{step_name}.output must contain new names, got {output!r}"
-                )
-            step_module, step_contract = step_sources.get(step_name, (runner_module, contract))
             try:
                 result = create_settings_object(
-                    {step_name: arguments},
-                    step_contract,
-                    step_module,
-                    type_modules,
-                    path,
-                    factory_context=context,
+                    {step_name: arguments}, step_contract, step_module, type_modules, path
                 )
             except JSONSettingsValidationError as error:
                 if str(error).startswith(path):
                     raise
                 raise JSONSettingsValidationError(f"{path}.{step_name}: {error}") from error
-            if isinstance(output, list):
-                if not isinstance(result, (tuple, list)) or len(result) != len(output):
-                    raise JSONSettingsValidationError(
-                        f"{path}.{step_name} does not return the {len(output)} results named in its output"
-                    )
-                workspace.update(
-                    {name: value for name, value in zip(output, result) if name is not None}
+            if not isinstance(output, list):
+                output, result = [output], [result]
+            elif len(result) != len(output):
+                raise JSONSettingsValidationError(
+                    f"{path}.{step_name} does not return the {len(output)} results named in its output"
                 )
-            elif output is not None:
-                if result is None:
-                    raise JSONSettingsValidationError(
-                        f"{path}.{step_name} has no result to store as {output!r}"
-                    )
-                workspace[output] = result
+            workspace.update(
+                {name: value for name, value in zip(output, result) if name is not None}
+            )
     finally:
         os.chdir(current_directory)
     return workspace

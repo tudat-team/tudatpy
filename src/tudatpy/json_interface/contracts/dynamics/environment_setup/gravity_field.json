@@ -33,7 +33,7 @@
       "gravitational_constant": "float"
     },
     "optional": {
-      "gravitational_constant": 6.67259e-11
+      "gravitational_constant": 6.6743e-11
     }
   },
   "sh_triaxial_ellipsoid_from_gravitational_parameter": {
@@ -80,7 +80,7 @@
       "gravitational_constant": "float"
     },
     "optional": {
-      "gravitational_constant": 6.67259e-11
+      "gravitational_constant": 6.6743e-11
     }
   },
   "polyhedron_from_density": {
@@ -92,7 +92,7 @@
       "gravitational_constant": "float"
     },
     "optional": {
-      "gravitational_constant": 6.67259e-11
+      "gravitational_constant": 6.6743e-11
     }
   },
   "ring_model": {

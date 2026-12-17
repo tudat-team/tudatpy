@@ -1,5 +1,7 @@
 {
   "variables": {
+    "global_frame_origin": "Earth",
+    "global_frame_orientation": "J2000",
     "initial_time": -10.0,
     "final_time": 259210.0
   },
@@ -14,7 +16,7 @@
     {
       "create_and_run_self_consistent_estimation": {
         "output": ["observations", "estimation_output"],
-        "bodies": "bodies",
+        "bodies": "${bodies}",
         "propagator_settings": {"$ref": "propagator_settings.json"},
         "parameter_settings": {"$ref": "parameter_settings.json"},
         "observation_model_settings": {"$ref": "observation_models.json"},
@@ -27,7 +29,10 @@
     },
     {
       "save_results": {
-        "objects": ["observations", "estimation_output"],
+        "objects": {
+          "observations": "${observations}",
+          "estimation_output": "${estimation_output}"
+        },
         "directory": "output"
       }
     }

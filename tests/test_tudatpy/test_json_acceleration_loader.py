@@ -140,7 +140,7 @@ def test_all_contract_entries_are_in_api_docs():
     contract_root = repository_root / "src/tudatpy/json_interface/contracts"
     docs_root = repository_root / "docs/tudatpy/source"
     pattern = re.compile(
-        r"^\.\. autofunction:: (tudatpy\.(?:dynamics|estimation|math|astro|data_input|json_interface)\.[\w.]+)$",
+        r"^\.\. auto(?:function|class):: (tudatpy\.(?:dynamics|estimation|math|astro|data_input|json_interface)\.[\w.]+)$",
         re.MULTILINE,
     )
     documented = {
@@ -520,12 +520,14 @@ def test_untyped_inputs_are_flagged_unsupported_and_coma_is_excluded():
     Returns
     -------
     None
-        The test asserts that every ``any`` property is explicitly unsupported
-        and that Coma factories are absent from the JSON contracts.
+        The test asserts that every ``any`` property of a Tudat factory is explicitly
+        unsupported and that Coma factories are absent from the JSON contracts.
     """
 
     contract_root = CONTRACT_ROOT
     for path in contract_root.rglob("*.json"):
+        if path.parent.name == "json_interface":
+            continue  # runner steps, which may save any object
         for entry in json.loads(path.read_text(encoding="utf-8")).values():
             unsupported = set(entry.get("unsupported", []))
             any_properties = {

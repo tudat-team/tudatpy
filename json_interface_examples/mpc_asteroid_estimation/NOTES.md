@@ -23,10 +23,9 @@ JPL Horizons); the estimation output goes to `output/`. No pre-processing:
   since J2000), VFCC17 weights and star-catalog corrections, as `BatchMPC` in the original.
 - `get_tracking_data_interval` gives the propagation epochs: first observation minus 31 days
   and last observation plus 31 days (TDB).
-- `create_bodies_during_interval` extends this interval by 1 day (`ephemeris_buffer`) on each side:
-  `${ephemeris_start}` and `${ephemeris_end}` in `body_list_settings.json`, used for the target's
-  Horizons ephemeris, which then contains the initial epoch (the Horizons table starts at a
-  rounded epoch).
+- The target's Horizons ephemeris in `body_list_settings.json` covers this interval plus 1 day
+  (`buffer_time`) on each side, so that it contains the initial epoch (the Horizons table starts at
+  a rounded epoch).
 - `create_and_run_estimation` creates everything the estimation needs and runs it:
   - the initial guess is taken from the target's Horizons ephemeris (body settings,
     `jpl_horizons`), with `translational_with_initial_states_from_environment` in `propagator_settings.json`;

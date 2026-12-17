@@ -31,8 +31,6 @@ the settings are combined into models, not from JSON.
 |---|---|
 | `tudatpy.dynamics.environment.SystemOfBodies` (required) | `dynamics.parameters_setup.initial_states.bodies` |
 | Propagator settings (required) | `dynamics.parameters_setup.initial_states.propagator_settings` |
-| Workspace: results of earlier steps, by name (required) | `json_interface.runner.save_results.workspace` |
-| `tudatpy.dynamics.environment.SystemOfBodies` (optional) | `dynamics.propagation_setup.propagator.translational_from_acceleration_settings.bodies`; `rotational_from_torque_settings.bodies`; `mass_from_mass_rate_settings.bodies` |
 
 ## Factories without a contract
 

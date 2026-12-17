@@ -1,14 +1,10 @@
 {
-  "body_settings": {
-    "body_name": "Neptune",
-    "use_default_settings": true,
-    "ephemeris_settings": {
-      "interpolated_spice": {
-        "initial_time": "${ephemeris_start}",
-        "final_time": "${ephemeris_end}",
-        "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000", "body_name_to_use": "Neptune_barycenter"
-      }
-    },
-    "gravity_field_settings": {"central_spice": {"body_name_to_use": "NEPTUNE_BARYCENTER"}}
-  }
+  "ephemeris_settings": {
+    "interpolated_spice": {
+      "initial_time": "${ephemeris_start}",
+      "final_time": "${ephemeris_end}",
+      "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000", "body_name_to_use": "Neptune_barycenter"
+    }
+  },
+  "gravity_field_settings": {"central_spice": {"body_name_to_use": "NEPTUNE_BARYCENTER"}}
 }

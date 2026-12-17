@@ -19,13 +19,15 @@
       "frame_origin": "string",
       "frame_orientation": "string",
       "interpolator_settings": "math.interpolators.interpolator_settings",
-      "body_name_to_use": "string"
+      "body_name_to_use": "string",
+      "buffer_time": "float"
     },
     "optional": {
       "frame_origin": "SSB",
       "frame_orientation": "ECLIPJ2000",
       "interpolator_settings": null,
-      "body_name_to_use": ""
+      "body_name_to_use": "",
+      "buffer_time": 0.0
     }
   },
   "approximate_jpl_model": {

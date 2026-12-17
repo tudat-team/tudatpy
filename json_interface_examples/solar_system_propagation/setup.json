@@ -1,5 +1,7 @@
 {
   "variables": {
+    "global_frame_origin": "SSB",
+    "global_frame_orientation": "ECLIPJ2000",
     "bodies_to_propagate": ["Moon", "Earth", "Mars", "Venus", "Mercury", "Sun"],
     "central_bodies_barycentric": ["SSB", "SSB", "SSB", "SSB", "SSB", "SSB"],
     "central_bodies_hierarchical": ["Earth", "Sun", "Sun", "Sun", "Sun", "SSB"],
@@ -16,20 +18,23 @@
     {
       "create_and_run_propagation": {
         "output": "results_barycentric",
-        "bodies": "bodies",
+        "bodies": "${bodies}",
         "propagator_settings": {"$ref": "propagator_settings_barycentric.json"}
       }
     },
     {
       "create_and_run_propagation": {
         "output": "results_hierarchical",
-        "bodies": "bodies",
+        "bodies": "${bodies}",
         "propagator_settings": {"$ref": "propagator_settings_hierarchical.json"}
       }
     },
     {
       "save_results": {
-        "objects": ["results_barycentric", "results_hierarchical"],
+        "objects": {
+          "results_barycentric": "${results_barycentric}",
+          "results_hierarchical": "${results_hierarchical}"
+        },
         "directory": "output"
       }
     }

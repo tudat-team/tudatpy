@@ -77,6 +77,8 @@ Functions
 
    spherical_harmonics_c_coefficients_block
 
+   zonal_block_indices
+
    spherical_harmonics_s_coefficients_block
 
    yarkovsky_parameter
@@ -251,6 +253,8 @@ Functions
 .. autofunction:: tudatpy.dynamics.parameters_setup.spherical_harmonics_s_coefficients
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.spherical_harmonics_c_coefficients_block
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.zonal_block_indices
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.spherical_harmonics_s_coefficients_block
 

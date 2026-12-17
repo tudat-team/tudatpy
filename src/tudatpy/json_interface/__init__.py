@@ -8,7 +8,12 @@ from ._propagator import (
     load_translational_propagator_settings,
 )
 from .runner import RUNNER_CONTRACT_PATH, run_setup
-from .validator import find_settings_problems, validate_settings, validate_settings_file
+from .validator import (
+    find_settings_problems,
+    validate_settings,
+    validate_settings_file,
+    validate_setup,
+)
 from ._contract import (
     CONTRACT_ROOT,
     JSONSettingsValidationError,
@@ -33,6 +38,7 @@ __all__ = [
     "find_settings_problems",
     "validate_settings",
     "validate_settings_file",
+    "validate_setup",
     "validate_all_contracts",
     "validate_contract_against_module",
 ]

@@ -164,7 +164,7 @@
   "spherical_harmonics_c_coefficients_block": {
     "properties": {
       "body": "string",
-      "block_indices": "int[2][]"
+      "block_indices": "dynamics.parameters_setup.block_indices|int[2][]"
     }
   },
   "spherical_harmonics_s_coefficients": {

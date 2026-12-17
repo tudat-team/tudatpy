@@ -11,48 +11,66 @@
   },
   "create_bodies": {
     "properties": {
-      "settings": "json_object"
-    }
-  },
-  "create_bodies_during_interval": {
-    "properties": {
-      "settings": "json_object",
-      "initial_time": "float",
-      "final_time": "float",
-      "ephemeris_buffer": "float"
+      "settings": "dynamics.environment_setup.body_list_settings"
+    },
+    "returns": {
+      "bodies": "SystemOfBodies"
+    },
+    "supplied": {
+      "settings": ["base_frame_origin", "base_frame_orientation"]
     }
   },
   "create_propagator_settings": {
     "properties": {
-      "settings": "json_object"
+      "settings": "dynamics.propagation_setup.propagator.single_arc_propagator_settings|dynamics.propagation_setup.propagator.multi_arc_propagator_settings|dynamics.propagation_setup.propagator.hybrid_arc_propagator_settings"
+    },
+    "returns": {
+      "propagator_settings": "PropagatorSettings"
     }
   },
   "propagate": {
     "properties": {
       "bodies": "SystemOfBodies",
       "propagator_settings": "PropagatorSettings"
-    }
+    },
+    "returns": {
+      "simulator": "DynamicsSimulator"
+    },
+    "modifies": ["bodies"]
   },
   "create_parameters": {
     "properties": {
       "bodies": "SystemOfBodies",
       "propagator_settings": "PropagatorSettings",
-      "settings": "json_object"
+      "settings": "(dynamics.parameters_setup.estimatable_parameter_settings|dynamics.parameters_setup.estimatable_parameter_settings_list)[]"
+    },
+    "returns": {
+      "parameters": "EstimatableParameterSet"
+    },
+    "supplied": {
+      "settings": ["bodies", "propagator_settings"]
     }
   },
   "perturb_parameters": {
     "properties": {
       "parameters": "EstimatableParameterSet",
       "offsets": "float[]"
-    }
+    },
+    "modifies": ["parameters"]
   },
   "create_observation_models": {
     "properties": {
-      "settings": "json_object",
+      "settings": "estimation.observable_models_setup.model_settings[]|estimation.observable_models_setup.model_settings{ObservableType}",
       "observations": "ObservationDataset"
     },
     "optional": {
       "observations": null
+    },
+    "returns": {
+      "observation_models": "ObservationModelSettings[]"
+    },
+    "supplied": {
+      "settings{}": ["link_ends"]
     }
   },
   "create_estimator": {
@@ -61,12 +79,16 @@
       "parameters": "EstimatableParameterSet",
       "propagator_settings": "PropagatorSettings",
       "observation_models": "ObservationModelSettings[]"
-    }
+    },
+    "returns": {
+      "estimator": "Estimator"
+    },
+    "modifies": ["bodies"]
   },
   "simulate_observations": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "settings": "json_object",
+      "settings": "(estimation.observations_setup.observations_simulation_settings.observation_simulation_settings|estimation.observations_setup.observations_simulation_settings.observation_simulation_settings_list)[]",
       "estimator": "Estimator",
       "observation_models": "ObservationModelSettings[]",
       "gaussian_noise": "float{ObservableType}"
@@ -75,11 +97,18 @@
       "estimator": null,
       "observation_models": null,
       "gaussian_noise": {}
+    },
+    "returns": {
+      "observations": "ObservationDataset"
     }
   },
   "read_tracking_data": {
     "properties": {
-      "tracking_data": "json_object"
+      "tracking_data": "(data_input.tracking_data.ades|data_input.tracking_data.gaia|data_input.tracking_data.jpl_radar|data_input.tracking_data.mpc|data_input.tracking_data.obs_80_cols|data_input.tracking_data.odf)[]"
+    },
+    "returns": {
+      "tracking_data": "TrackingData[]",
+      "supplementary_data": "TrackingSupplementaryData[]"
     }
   },
   "get_tracking_data_interval": {
@@ -89,6 +118,11 @@
     },
     "optional": {
       "buffer": 0.0
+    },
+    "returns": {
+      "interval_start": "float",
+      "interval_middle": "float",
+      "interval_end": "float"
     }
   },
   "create_observation_dataset": {
@@ -96,18 +130,25 @@
       "bodies": "SystemOfBodies",
       "tracking_data": "TrackingData[]",
       "supplementary_data": "TrackingSupplementaryData[]",
-      "apply_corrections": "bool"
+      "apply_corrections": "bool",
+      "observation_weights": "float{ObservableType}"
     },
     "optional": {
       "supplementary_data": [],
-      "apply_corrections": false
-    }
+      "apply_corrections": false,
+      "observation_weights": {}
+    },
+    "returns": {
+      "observations": "ObservationDataset"
+    },
+    "modifies": ["bodies"]
   },
   "set_observation_weights": {
     "properties": {
       "observations": "ObservationDataset",
       "weights": "float{ObservableType}"
-    }
+    },
+    "modifies": ["observations"]
   },
   "reject_outliers": {
     "properties": {
@@ -119,7 +160,8 @@
     },
     "optional": {
       "excluded_link_ends": {}
-    }
+    },
+    "modifies": ["observations"]
   },
   "estimate": {
     "properties": {
@@ -135,33 +177,44 @@
       "apriori_sigmas": [],
       "outlier_rejection_settings": null,
       "reintegrate_variational_equations": true
-    }
+    },
+    "returns": {
+      "estimation_output": "EstimationOutput"
+    },
+    "modifies": ["estimator", "observations"]
   },
   "create_and_run_propagation": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "propagator_settings": "json_object"
-    }
+      "propagator_settings": "dynamics.propagation_setup.propagator.single_arc_propagator_settings|dynamics.propagation_setup.propagator.multi_arc_propagator_settings|dynamics.propagation_setup.propagator.hybrid_arc_propagator_settings"
+    },
+    "returns": {
+      "simulator": "DynamicsSimulator"
+    },
+    "modifies": ["bodies"]
   },
   "create_and_run_observation_simulation": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "observation_model_settings": "json_object",
-      "simulation_settings": "json_object",
+      "observation_model_settings": "estimation.observable_models_setup.model_settings[]",
+      "simulation_settings": "(estimation.observations_setup.observations_simulation_settings.observation_simulation_settings|estimation.observations_setup.observations_simulation_settings.observation_simulation_settings_list)[]",
       "gaussian_noise": "float{ObservableType}"
     },
     "optional": {
       "gaussian_noise": {}
+    },
+    "returns": {
+      "observations": "ObservationDataset"
     }
   },
   "create_and_run_estimation": {
     "properties": {
       "bodies": "SystemOfBodies",
       "observations": "ObservationDataset",
-      "propagator_settings": "json_object",
-      "parameter_settings": "json_object",
-      "observation_model_settings": "json_object",
-      "prefit_filter_settings": "json_object",
+      "propagator_settings": "dynamics.propagation_setup.propagator.single_arc_propagator_settings|dynamics.propagation_setup.propagator.multi_arc_propagator_settings|dynamics.propagation_setup.propagator.hybrid_arc_propagator_settings",
+      "parameter_settings": "(dynamics.parameters_setup.estimatable_parameter_settings|dynamics.parameters_setup.estimatable_parameter_settings_list)[]",
+      "observation_model_settings": "estimation.observable_models_setup.model_settings[]|estimation.observable_models_setup.model_settings{ObservableType}",
+      "prefit_filter_settings": "json_interface.runner",
       "maximum_iterations": "int",
       "apriori_sigmas": "float[]",
       "outlier_rejection_settings": "estimation.estimation_analysis.outlier_rejection_settings",
@@ -173,15 +226,24 @@
       "apriori_sigmas": [],
       "outlier_rejection_settings": null,
       "reintegrate_variational_equations": true
+    },
+    "returns": {
+      "estimation_output": "EstimationOutput"
+    },
+    "modifies": ["bodies", "observations"],
+    "supplied": {
+      "parameter_settings": ["bodies", "propagator_settings"],
+      "observation_model_settings{}": ["link_ends"],
+      "prefit_filter_settings": ["observations", "bodies", "observation_models"]
     }
   },
   "create_and_run_self_consistent_estimation": {
     "properties": {
       "bodies": "SystemOfBodies",
-      "propagator_settings": "json_object",
-      "parameter_settings": "json_object",
-      "observation_model_settings": "json_object",
-      "simulation_settings": "json_object",
+      "propagator_settings": "dynamics.propagation_setup.propagator.single_arc_propagator_settings|dynamics.propagation_setup.propagator.multi_arc_propagator_settings|dynamics.propagation_setup.propagator.hybrid_arc_propagator_settings",
+      "parameter_settings": "(dynamics.parameters_setup.estimatable_parameter_settings|dynamics.parameters_setup.estimatable_parameter_settings_list)[]",
+      "observation_model_settings": "estimation.observable_models_setup.model_settings[]",
+      "simulation_settings": "(estimation.observations_setup.observations_simulation_settings.observation_simulation_settings|estimation.observations_setup.observations_simulation_settings.observation_simulation_settings_list)[]",
       "gaussian_noise": "float{ObservableType}",
       "observation_weights": "float{ObservableType}",
       "parameter_offsets": "float[]",
@@ -194,19 +256,23 @@
       "parameter_offsets": [],
       "maximum_iterations": 5,
       "apriori_sigmas": []
+    },
+    "returns": {
+      "observations": "ObservationDataset",
+      "estimation_output": "EstimationOutput"
+    },
+    "modifies": ["bodies"],
+    "supplied": {
+      "parameter_settings": ["bodies", "propagator_settings"]
     }
   },
   "save_results": {
     "properties": {
-      "workspace": "any",
-      "objects": "string[]",
+      "objects": "any{string}",
       "directory": "string"
     },
     "optional": {
       "directory": "."
-    },
-    "unsupported": [
-      "workspace"
-    ]
+    }
   }
 }

@@ -10,6 +10,19 @@
       "space_time_settings": null
     }
   },
+  "body_list_settings_from_defaults": {
+    "properties": {
+      "default_bodies": "string[]",
+      "global_frame_origin": "string",
+      "global_frame_orientation": "string",
+      "default_overrides": "dynamics.environment_setup.BodySettings{}",
+      "other_bodies": "dynamics.environment_setup.BodySettings{}"
+    },
+    "optional": {
+      "default_overrides": {},
+      "other_bodies": {}
+    }
+  },
   "get_default_body_settings": {
     "properties": {
       "bodies": "string[]",

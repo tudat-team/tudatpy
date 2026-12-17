@@ -50,6 +50,18 @@ inline std::vector< std::pair< int, int > > getSphericalHarmonicBlockIndices( co
     return blockIndices;
 }
 
+//! Function to retrieve the degree/order of the zonal spherical harmonic coefficients for a given range of degrees
+/*!
+ * Function to retrieve the degree/order of the zonal (order 0) spherical harmonic coefficients for a given range of degrees
+ * \param minimumDegree Minimum degree of the zonal coefficients
+ * \param maximumDegree Maximum degree of the zonal coefficients
+ * \param additionalIndices Degree/order of other coefficients, added after the zonal coefficients
+ * \return List of pairs containing (degree,order) of the coefficients.
+ */
+std::vector< std::pair< int, int > > getZonalBlockIndices( const int minimumDegree,
+                                                           const int maximumDegree,
+                                                           const std::vector< std::pair< int, int > >& additionalIndices = {} );
+
 //! Class for providing settings spherical harmonic coefficient(s) parameter
 class SphericalHarmonicEstimatableParameterSettings : public EstimatableParameterSettings
 {

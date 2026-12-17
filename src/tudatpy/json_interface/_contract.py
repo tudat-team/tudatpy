@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import math
 import re
@@ -38,22 +39,30 @@ class ContractEntry:
     unsupported : frozenset[str]
         Declared factory inputs that remain part of the shared data model but
         cannot currently be supplied through the JSON interface.
+    converted_by_step : frozenset[str]
+        For a runner step: settings to which the step adds inputs itself (those in
+        the ``supplied`` section of the contract). The step gets these as JSON.
     """
 
     properties: dict[str, str]
     optional: dict[str, Any]
     unsupported: frozenset[str]
+    converted_by_step: frozenset[str] = frozenset()
 
 
 _TYPE_PATTERN = re.compile(
     r"^(?P<base>[A-Za-z_][A-Za-z0-9_.]*)(?P<containers>(?:\[\d*\]|\{(?:[A-Za-z_]\w*)?\})*)$"
 )
 _CONTAINER_PATTERN = re.compile(r"\[(?P<size>\d*)\]|\{(?P<key>\w*)\}")
-# Key of the runtime context that holds objects created at run time by name, for properties typed with a
-# tudatpy class name (such as "SystemOfBodies"); such properties are written in JSON as the object's name.
-OBJECTS_CONTEXT_KEY = "@objects"
 _VARIABLE_PATTERN = re.compile(r"\$\{(\w+)\}")
-_BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "json_object", "string"}
+_BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "string"}
+# Sections of a contract entry. The last three are for runner steps: the results by name, the inputs that the step
+# changes, and the inputs that it adds to given settings.
+_CONTRACT_SECTIONS = {"properties", "optional", "unsupported"} | {
+    "returns",
+    "modifies",
+    "supplied",
+}
 CONTRACT_ROOT = Path(__file__).parent / "contracts"
 DEFAULT_TYPE_MODULE_NAMES = (
     "tudatpy.dynamics",
@@ -331,6 +340,13 @@ def _parse_type(type_name: Any, path: str) -> tuple[str, list[int | None | str]]
     return tuple_base or match.group("base"), containers
 
 
+def is_class_contract(type_name: str) -> bool:
+    """Return whether a dotted type is the contract of a class, such as ``dynamics.environment_setup.BodySettings``.
+    Its value is an object with members of that class by name, instead of a call to a factory."""
+
+    return "." in type_name and type_name.rsplit(".", 1)[-1][0].isupper()
+
+
 def _find_named_type(type_name: str, type_modules: tuple[ModuleType, ...]) -> Any:
     """Find the enum or other type with a given name in the modules and their submodules."""
 
@@ -379,11 +395,16 @@ def _convert_scalar(
     """Check and convert a value without containers: a built-in type, enum member, tuple or settings factory."""
 
     if value is None:
-        if type_name in {"any", "json_object", "null"}:
+        if type_name in {"any", "null"}:
             return None
         raise JSONSettingsValidationError(f"{path} must not be null")
     if type_name.startswith("("):
         entry_types = _split_top_level(type_name[1:-1], ",")
+        if len(entry_types) == 1:
+            # Parentheses around one type only group it, as in "(A|B)[]"
+            return _convert_value(
+                value, entry_types[0], path, type_modules, contract_root, factory_context
+            )
         if not isinstance(value, list) or len(value) != len(entry_types):
             raise JSONSettingsValidationError(
                 f"{path} must be an array with {len(entry_types)} entries for {type_name}"
@@ -399,7 +420,7 @@ def _convert_scalar(
             )
             for index, (item, entry_type) in enumerate(zip(value, entry_types))
         )
-    if type_name in {"any", "json_object"}:
+    if type_name == "any":
         return value
     if type_name == "null":
         raise JSONSettingsValidationError(f"{path} must be null")
@@ -446,6 +467,25 @@ def _convert_scalar(
         contract_path = contract_root.joinpath(*type_name.split(".")).with_suffix(".json")
         factory_module = import_module(module_name_from_contract(contract_path))
         contract = load_contract(contract_path, factory_module, type_modules)
+        if is_class_contract(type_name):
+            members = contract[contract_path.stem].properties
+            unknown = expect_object(value, path).keys() - members.keys()
+            if unknown:
+                raise JSONSettingsValidationError(
+                    f"{path} contains undeclared properties: {', '.join(sorted(unknown))}"
+                )
+            return {
+                name: _convert_value(
+                    item,
+                    members[name],
+                    f"{path}.{name}",
+                    type_modules,
+                    contract_root,
+                    factory_context,
+                )
+                for name, item in value.items()
+                if item is not None
+            }
         return create_settings_object(
             value,
             contract,
@@ -458,20 +498,13 @@ def _convert_scalar(
 
     named_type = _find_named_type(type_name, type_modules)
     if not hasattr(named_type, "__members__"):
-        # A class, such as a system of bodies. In settings, the object is inserted by ${name}; in a step, the
-        # string names an object in the workspace. A named list must contain objects of that class only.
-        if isinstance(value, named_type):
-            return value
-        objects = (factory_context or {}).get(OBJECTS_CONTEXT_KEY, {})
-        if not isinstance(value, str) or value not in objects:
-            raise JSONSettingsValidationError(
-                f"{path} must name an object of type {type_name} created earlier, got {value!r}"
-            )
-        named_object = objects[value]
-        items = named_object if isinstance(named_object, list) else [named_object]
+        # A class, such as a system of bodies: ${name} has been replaced by the object, or by a list of them
+        items = value if isinstance(value, list) else [value]
         if not all(isinstance(item, named_type) for item in items):
-            raise JSONSettingsValidationError(f"{path}: {value!r} is not of type {type_name}")
-        return named_object
+            raise JSONSettingsValidationError(
+                f"{path} must be an object of type {type_name} from the workspace, given as ${{name}}"
+            )
+        return value
     if not isinstance(value, str):
         raise JSONSettingsValidationError(f"{path} must name a {type_name} member as a string")
     try:
@@ -623,7 +656,7 @@ def load_contract(
     for factory_name, raw_entry in document.items():
         entry_path = f"contract.{factory_name}"
         entry = expect_object(raw_entry, entry_path)
-        unknown_sections = entry.keys() - {"properties", "optional", "unsupported"}
+        unknown_sections = entry.keys() - _CONTRACT_SECTIONS
         if unknown_sections:
             names = ", ".join(sorted(unknown_sections))
             raise JSONSettingsValidationError(f"{entry_path} contains undeclared sections: {names}")
@@ -697,13 +730,38 @@ def load_contract(
                 f"Factory {factory_name!r} is not exposed by {factory_module.__name__}"
             )
 
-        contract[factory_name] = ContractEntry(typed_properties, optional, frozenset(unsupported))
+        contract[factory_name] = ContractEntry(
+            typed_properties,
+            optional,
+            frozenset(unsupported),
+            # "name{}" stands for the settings given per key
+            frozenset(name.removesuffix("{}") for name in entry.get("supplied", {})),
+        )
 
     return contract
 
 
-def _first_signature(factory: Any, factory_name: str) -> tuple[set[str], set[str]]:
-    """Return the names of all arguments, and of those with a default, of the first overload of a factory."""
+_UNKNOWN_DEFAULT = object()
+
+
+def _default_from_text(text: str) -> Any:
+    """Return a default value written in a pybind signature, with an enum member as its name, if it can be read."""
+
+    enum_member = re.fullmatch(r"<\w+\.(\w+): -?\d+>", text)
+    if enum_member is not None:
+        return enum_member.group(1)
+    try:
+        default = ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        return _UNKNOWN_DEFAULT
+    # "..." stands for a default that is not written out; JSON writes tuples as lists
+    if default is ...:
+        return _UNKNOWN_DEFAULT
+    return list(default) if isinstance(default, tuple) else default
+
+
+def _first_signature(factory: Any, factory_name: str) -> tuple[set[str], dict[str, Any]]:
+    """Return the names of all arguments of the first overload of a factory, and the default values by name."""
 
     try:
         parameters = signature(factory).parameters.values()
@@ -739,7 +797,8 @@ def _first_signature(factory: Any, factory_name: str) -> tuple[set[str], set[str
                 start = index + 1
         declarations.append(match.group(1)[start:])
 
-        parsed: list[tuple[str, bool]] = []
+        names: set[str] = set()
+        defaults: dict[str, Any] = {}
         for declaration in declarations:
             declaration = declaration.strip()
             if declaration in {"", "*", "/"}:
@@ -750,23 +809,21 @@ def _first_signature(factory: Any, factory_name: str) -> tuple[set[str], set[str
                     f"Cannot parse the exposed signature of factory {factory_name!r}"
                 )
 
+            names.add(name_match.group())
             depth = 0
-            has_default = False
-            for character in declaration:
+            for index, character in enumerate(declaration):
                 if character in "([{<":
                     depth += 1
                 elif character in ")]}>" and depth:
                     depth -= 1
                 elif character == "=" and depth == 0:
-                    has_default = True
+                    text = declaration[index + 1 :].strip()
+                    defaults[name_match.group()] = _default_from_text(text)
                     break
-            parsed.append((name_match.group(), has_default))
-        names = {name for name, _ in parsed}
-        optional = {name for name, has_default in parsed if has_default}
-        return names, optional
+        return names, defaults
 
-    names: set[str] = set()
-    optional: set[str] = set()
+    names = set()
+    defaults = {}
     for parameter in parameters:
         if parameter.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
             raise JSONSettingsValidationError(
@@ -778,8 +835,9 @@ def _first_signature(factory: Any, factory_name: str) -> tuple[set[str], set[str
             )
         names.add(parameter.name)
         if parameter.default is not Parameter.empty:
-            optional.add(parameter.name)
-    return names, optional
+            # An enum member is compared by its name, as in the contract
+            defaults[parameter.name] = getattr(parameter.default, "name", parameter.default)
+    return names, defaults
 
 
 def validate_contract_against_module(
@@ -810,8 +868,8 @@ def validate_contract_against_module(
     Raises
     ------
     JSONSettingsValidationError
-        If contract properties or optional markers differ from the first exposed
-        factory signature, or structural contract validation fails.
+        If contract properties, optional markers or default values differ from the
+        first exposed factory signature, or structural contract validation fails.
     ModuleNotFoundError
         If a requested module cannot be imported.
     """
@@ -825,9 +883,16 @@ def validate_contract_against_module(
     contract = load_contract(contract_path, factory_module, type_modules)
 
     for factory_name, entry in contract.items():
-        exposed, exposed_optional = _first_signature(
-            getattr(factory_module, factory_name), factory_name
-        )
+        factory = getattr(factory_module, factory_name)
+        if isinstance(factory, type):
+            unknown = entry.properties.keys() - set(dir(factory))
+            if unknown:
+                raise JSONSettingsValidationError(
+                    f"Class {factory_name!r} has no members {sorted(unknown)}"
+                )
+            continue
+        exposed, defaults = _first_signature(factory, factory_name)
+        exposed_optional = defaults.keys()
         contracted = set(entry.properties)
         required = exposed - exposed_optional
         if not required <= contracted or not contracted <= exposed:
@@ -843,6 +908,13 @@ def validate_contract_against_module(
                 f"contract-only {sorted(set(entry.optional) - contracted_optional)}, "
                 f"module-only {sorted(contracted_optional - set(entry.optional))}"
             )
+        for name, default in entry.optional.items():
+            # A null default in the contract leaves the default to Tudat
+            if default is not None and defaults[name] not in (default, _UNKNOWN_DEFAULT):
+                raise JSONSettingsValidationError(
+                    f"Factory {factory_name!r}: the default of {name!r} is {default!r} in the "
+                    f"contract, but {defaults[name]!r} in the module"
+                )
 
     return len(contract)
 
@@ -887,9 +959,8 @@ def validate_all_contracts(contract_root: str | Path = CONTRACT_ROOT) -> int:
 
 
 def enum_members_from_tudat() -> dict[str, list[str]]:
-    """Return the members of the enums named in the contracts of the model definitions (all contracts except
-    those of the runner), from Tudat: the content of ``enums.json``, which the validator uses to check settings
-    without Tudat.
+    """Return the members of the enums named in the contracts, from Tudat: the content of ``enums.json``, which
+    the validator uses to check settings without Tudat.
 
     Returns
     -------
@@ -902,8 +973,6 @@ def enum_members_from_tudat() -> dict[str, list[str]]:
     type_modules = tuple(import_module(name) for name in DEFAULT_TYPE_MODULE_NAMES)
     names: set[str] = set()
     for contract_path in CONTRACT_ROOT.rglob("*.json"):
-        if contract_path.parent == CONTRACT_ROOT / "json_interface":
-            continue
         for entry in read_json_object(contract_path, "contract").values():
             unsupported = set(entry.get("unsupported", []))
             for property_name, type_expression in entry["properties"].items():
@@ -1027,13 +1096,17 @@ def create_settings_object(
     # consequently delegate to the Tudat factory default.
     values = {**entry.optional, **arguments}
     converted_arguments = {
-        name: _convert_value(
-            value,
-            entry.properties[name],
-            f"{path}.{factory_name}.{name}",
-            type_modules,
-            contract_root,
-            factory_context,
+        name: (
+            value
+            if name in entry.converted_by_step
+            else _convert_value(
+                value,
+                entry.properties[name],
+                f"{path}.{factory_name}.{name}",
+                type_modules,
+                contract_root,
+                factory_context,
+            )
         )
         for name, value in values.items()
         if name not in entry.unsupported

@@ -51,23 +51,33 @@ Running a setup
 
 A self-contained setup is a JSON document ``{"steps": [...]}``, run by
 :func:`~tudatpy.json_interface.run_setup`. Each step is a one-key object naming
-one of the step functions below, with its properties as arguments; the contract
-``contracts/json_interface/runner.json`` defines the allowed inputs of each step.
-A step's ``output`` property names its result, and later steps refer to that
-result by name (these inputs are typed with the tudatpy class in the contract,
-such as ``SystemOfBodies``, and the loader checks the class of the named
-result), so that, for instance, separate systems of bodies can be used to
-simulate observations and to estimate. Relative file paths are resolved relative
-to the setup file.
+one of the step functions below, with its properties as arguments. A step's
+``output`` property names its result, which later steps refer to as ``${name}``
+(for instance ``"bodies": "${bodies}"``), so that, for instance, separate systems of
+bodies can be used to simulate observations and to estimate. A step with several
+results names them in a list, in which ``null`` discards a result. Relative file paths
+are resolved relative to the setup file.
+
+The contract ``contracts/json_interface/runner.json`` defines each step:
+``properties`` and ``optional`` hold its inputs, their types and defaults, ``returns``
+its results by name, and ``modifies`` the inputs that the step changes, such as the
+bodies, whose ephemerides are replaced by the propagated orbit. ``supplied`` lists inputs
+of the given settings that the step adds itself, and that are therefore not in the file
+(for ``"name{}"``: only if the settings are given per key).
+
+The contract of a class, such as ``contracts/dynamics/environment_setup/BodySettings.json``,
+lists the members of that class that can be given by name, for instance the models of each
+body in :func:`~tudatpy.dynamics.environment_setup.body_list_settings_from_defaults`.
+
+Before the first step runs, :func:`~tudatpy.json_interface.validate_setup` checks the
+complete setup with all its files, and reports all problems together.
 
 A setup may define ``"variables"``; each ``${name}`` in the setup (and in the
 files it includes) is replaced by the variable's value. ``${name}`` may also
-refer to the result of an earlier step by its ``output`` name, for instance the
-epochs from :func:`~tudatpy.json_interface.runner.get_tracking_data_interval`;
+refer to the result of an earlier step by its ``output`` name: an object such as the
+bodies, or values such as the epochs from :func:`~tudatpy.json_interface.runner.get_tracking_data_interval`;
 it is inserted when the step that uses it runs. A name may not be both a
-variable and an output. In the settings of
-:func:`~tudatpy.json_interface.runner.create_bodies_during_interval`,
-``${ephemeris_start}`` and ``${ephemeris_end}`` are the epochs calculated by that step.
+variable and an output.
 
 In place of a list, ``{"$for_each": entries, "settings": ...}`` gives the settings
 once for each entry, for instance for each arc of a multi-arc propagation. Each entry
@@ -97,13 +107,15 @@ take. Use them sparingly: built-in steps keep a setup readable by others.
        {
          "create_and_run_propagation": {
            "output": "propagation",
-           "bodies": "bodies",
+           "bodies": "${bodies}",
            "propagator_settings": {"$ref": "propagator_settings.json"}
          }
        },
        {
          "save_results": {
-           "objects": ["propagation"],
+           "objects": {
+             "propagation": "${propagation}"
+           },
            "directory": "output"
          }
        }
@@ -112,11 +124,11 @@ take. Use them sparingly: built-in steps keep a setup readable by others.
 
 .. autofunction:: tudatpy.json_interface.run_setup
 
+.. autofunction:: tudatpy.json_interface.validate_setup
+
 .. autofunction:: tudatpy.json_interface.runner.load_spice_kernels
 
 .. autofunction:: tudatpy.json_interface.runner.create_bodies
-
-.. autofunction:: tudatpy.json_interface.runner.create_bodies_during_interval
 
 .. autofunction:: tudatpy.json_interface.runner.create_propagator_settings
 

@@ -16,8 +16,8 @@
     {
       "propagate": {
         "output": "propagation",
-        "bodies": "bodies",
-        "propagator_settings": "propagator_settings"
+        "bodies": "${bodies}",
+        "propagator_settings": "${propagator_settings}"
       }
     }
   ]

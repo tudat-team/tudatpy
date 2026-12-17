@@ -47,6 +47,8 @@ Functions
 
    body_list_settings
 
+   body_list_settings_from_defaults
+
    get_default_body_settings
 
    get_default_body_settings_time_limited
@@ -99,6 +101,8 @@ Functions
 .. autofunction:: tudatpy.dynamics.environment_setup.body_settings
 
 .. autofunction:: tudatpy.dynamics.environment_setup.body_list_settings
+
+.. autofunction:: tudatpy.dynamics.environment_setup.body_list_settings_from_defaults
 
 .. autofunction:: tudatpy.dynamics.environment_setup.get_default_body_settings
 

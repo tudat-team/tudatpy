@@ -1,5 +1,7 @@
 {
   "variables": {
+    "global_frame_origin": "SSB",
+    "global_frame_orientation": "J2000",
     "target_asteroid": "16",
     "observation_start": -43200.0,
     "observation_end": 836136000.0
@@ -46,33 +48,30 @@
     {
       "get_tracking_data_interval": {
         "output": ["arc_start", "initial_time", "arc_end"],
-        "tracking_data": "tracking_data",
+        "tracking_data": "${tracking_data}",
         "buffer": 5356800.0
       }
     },
     {
-      "create_bodies_during_interval": {
+      "create_bodies": {
         "output": "bodies",
-        "settings": {"$ref": "body_list_settings.json"},
-        "initial_time": "${arc_start}",
-        "final_time": "${arc_end}",
-        "ephemeris_buffer": 31557600.0
+        "settings": {"$ref": "body_list_settings.json"}
       }
     },
     {
       "create_observation_dataset": {
         "output": "observations",
-        "bodies": "bodies",
-        "tracking_data": "tracking_data",
-        "supplementary_data": "supplementary_data",
+        "bodies": "${bodies}",
+        "tracking_data": "${tracking_data}",
+        "supplementary_data": "${supplementary_data}",
         "apply_corrections": true
       }
     },
     {
       "create_and_run_estimation": {
         "output": "estimation_output",
-        "bodies": "bodies",
-        "observations": "observations",
+        "bodies": "${bodies}",
+        "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings.json"},
         "parameter_settings": {"$ref": "parameter_settings.json"},
         "observation_model_settings": {"$ref": "observation_models.json"},
@@ -84,7 +83,10 @@
     },
     {
       "save_results": {
-        "objects": ["estimation_output", "observations"],
+        "objects": {
+          "estimation_output": "${estimation_output}",
+          "observations": "${observations}"
+        },
         "directory": "output"
       }
     }

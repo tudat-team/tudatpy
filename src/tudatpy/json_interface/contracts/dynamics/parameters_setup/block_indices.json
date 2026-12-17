@@ -1,0 +1,12 @@
+{
+  "zonal_block_indices": {
+    "properties": {
+      "minimum_degree": "int",
+      "maximum_degree": "int",
+      "additional_indices": "int[2][]"
+    },
+    "optional": {
+      "additional_indices": []
+    }
+  }
+}

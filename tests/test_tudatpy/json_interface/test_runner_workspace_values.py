@@ -39,7 +39,7 @@ def test_initial_states_from_environment(tmp_path):
         }
 
     def propagation_step(output, settings):
-        inputs = {"output": output, "bodies": "bodies", "propagator_settings": settings}
+        inputs = {"output": output, "bodies": "${bodies}", "propagator_settings": settings}
         return {"create_and_run_propagation": inputs}
 
     body_list_settings = {
@@ -74,54 +74,6 @@ def test_initial_states_from_environment(tmp_path):
         assert np.array_equal(result.state_history[epoch], expected)
 
 
-def test_bodies_during_interval(tmp_path):
-    """The epochs calculated by create_bodies_during_interval can be used in any ephemeris settings."""
-
-    def body_settings(start, end):
-        ephemeris = {"initial_time": start, "final_time": end, "time_step": 3600.0}
-        moon = {"body_name": "Moon", "use_default_settings": False}
-        moon["ephemeris_settings"] = {"interpolated_spice": ephemeris}
-        return {
-            "body_list_settings": {
-                "body_settings": {"Moon": {"body_settings": moon}},
-                "global_frame_origin": "SSB",
-                "global_frame_orientation": "ECLIPJ2000",
-            }
-        }
-
-    setup = {
-        "variables": {"initial_time": 0.0, "final_time": 86400.0},
-        "steps": [
-            "load_spice_kernels",
-            {
-                "create_bodies_during_interval": {
-                    "output": "bodies",
-                    "settings": body_settings("${ephemeris_start}", "${ephemeris_end}"),
-                    "initial_time": "${initial_time}",
-                    "final_time": "${final_time}",
-                    "ephemeris_buffer": 43200.0,
-                }
-            },
-            {
-                "create_bodies": {
-                    "output": "expected_bodies",
-                    "settings": body_settings(-43200.0, 129600.0),
-                }
-            },
-        ],
-    }
-    workspace = run_setup(_write_setup(tmp_path, setup))
-    states = [
-        workspace[name].get("Moon").ephemeris.cartesian_state(1234.0)
-        for name in ("bodies", "expected_bodies")
-    ]
-    assert np.array_equal(*states)
-
-    setup["variables"]["ephemeris_start"] = 0.0
-    with pytest.raises(JSONSettingsValidationError, match="both as variables and as step outputs"):
-        run_setup(_write_setup(tmp_path, setup))
-
-
 def test_name_used_as_variable_and_output(tmp_path):
     """A name that is both a variable and a step output is rejected before any step runs."""
 
@@ -129,5 +81,5 @@ def test_name_used_as_variable_and_output(tmp_path):
         "variables": {"bodies": 1.0},
         "steps": [{"create_bodies": {"output": "bodies", "settings": {}}}],
     }
-    with pytest.raises(JSONSettingsValidationError, match="both as variables and as step outputs"):
+    with pytest.raises(JSONSettingsValidationError, match="output must be a new name"):
         run_setup(_write_setup(tmp_path, setup))

@@ -1,6 +1,11 @@
 {
-  "body_list_settings": {
-    "body_settings": {
+  "body_list_settings_from_defaults": {
+    "default_bodies": [
+      "Sun", "Mercury", "Venus", "Earth", "Moon", "Mars",
+      "Saturn", "Uranus", "Neptune", "Jupiter", "Io", "Europa",
+      "Ganymede", "Callisto", "Amalthea"
+    ],
+    "default_overrides": {
       "Sun": {"$ref": "bodies/sun.json"},
       "Mercury": {"$ref": "bodies/mercury.json"},
       "Venus": {"$ref": "bodies/venus.json"},
@@ -10,29 +15,27 @@
       "Saturn": {"$ref": "bodies/saturn.json"},
       "Uranus": {"$ref": "bodies/uranus.json"},
       "Neptune": {"$ref": "bodies/neptune.json"},
-      "Jupiter_barycenter": {
-        "body_settings": {
-          "body_name": "Jupiter_barycenter",
-          "use_default_settings": false,
-          "ephemeris_settings": {
-            "interpolated_spice": {
-              "initial_time": "${ephemeris_start}",
-              "final_time": "${ephemeris_end}",
-              "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000"
-            }
-          },
-          "gravity_field_settings": {"central_spice": {"body_name_to_use": "JUPITER_BARYCENTER"}}
-        }
-      },
       "Jupiter": {"$ref": "bodies/jupiter.json"},
       "Io": {"$ref": "bodies/io.json"},
       "Europa": {"$ref": "bodies/europa.json"},
       "Ganymede": {"$ref": "bodies/ganymede.json"},
       "Callisto": {"$ref": "bodies/callisto.json"},
-      "Amalthea": {"$ref": "bodies/amalthea.json"},
+      "Amalthea": {"$ref": "bodies/amalthea.json"}
+    },
+    "other_bodies": {
+      "Jupiter_barycenter": {
+        "ephemeris_settings": {
+          "interpolated_spice": {
+            "initial_time": "${ephemeris_start}",
+            "final_time": "${ephemeris_end}",
+            "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000"
+          }
+        },
+        "gravity_field_settings": {"central_spice": {"body_name_to_use": "JUPITER_BARYCENTER"}}
+      },
       "Juno": {"$ref": "bodies/juno.json"}
     },
-    "global_frame_origin": "SSB",
-    "global_frame_orientation": "J2000"
+    "global_frame_origin": "${global_frame_origin}",
+    "global_frame_orientation": "${global_frame_orientation}"
   }
 }

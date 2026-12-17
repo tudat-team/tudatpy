@@ -23,8 +23,8 @@ if `gaia_<target_asteroid>_fpr.parquet` is not there; about 70 s for 16). No pre
   `read_gaia_astrometry_data` as before.
 - `get_tracking_data_interval`, on all tracking data: the estimation epoch (middle of the observations) and the
   propagation interval (two months of 31 days before and after).
-- `create_bodies_during_interval` extends this interval by one Julian year (`ephemeris_buffer`) on each side for the
-  interpolated SPICE ephemerides of the perturbing asteroids (`${ephemeris_start}`, `${ephemeris_end}`).
+- The interpolated SPICE ephemerides of the perturbing asteroids (`bodies/perturbing_asteroid.json`) cover this
+  interval plus one Julian year (`buffer_time`) on each side.
 - `translational_with_initial_states_from_environment` (in `propagator_settings.json`): the initial guess, from the target's Horizons
   ephemeris (body settings, `jpl_horizons`).
 - `create_and_run_estimation`: with `prefit_filter.json`, observations with a residual above 5 sigma for the initial

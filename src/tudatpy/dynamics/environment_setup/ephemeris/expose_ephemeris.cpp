@@ -1145,6 +1145,7 @@ void expose_ephemeris_setup( py::module& m )
            py::arg( "frame_orientation" ) = "ECLIPJ2000",
            py::arg_v( "interpolator_settings", std::make_shared< ti::LagrangeInterpolatorSettings >( 6 ), "..." ),
            py::arg( "body_name_to_use" ) = "",
+           py::arg( "buffer_time" ) = 0.0,
            R"doc(
 
  Function for creating ephemeris model settings using interpolated Spice data.
@@ -1173,6 +1174,8 @@ void expose_ephemeris_setup( py::module& m )
      Settings to be used for the state interpolation.
  body_name_to_use : str, default = ""
      Body from which Spice ephemeris is to be created.
+ buffer_time : float, default = 0.0
+     Time [s] by which the interval is extended before ``initial_time`` and after ``final_time``.
  Returns
  -------
  InterpolatedSpiceEphemerisSettings

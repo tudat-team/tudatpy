@@ -124,6 +124,15 @@ def add_horizons_batch_ephemerides(
     batch._names = names
 
 
+def _shift_epoch(
+    epoch: Union[datetime.datetime, float], shift: float
+) -> Union[datetime.datetime, float]:
+    """Add a number of seconds to an epoch."""
+    if isinstance(epoch, datetime.datetime):
+        return epoch + datetime.timedelta(seconds=shift)
+    return epoch + shift
+
+
 def jpl_horizons(
     horizons_query: str,
     horizons_location: str,
@@ -136,8 +145,18 @@ def jpl_horizons(
     epoch_list: Union[list, None] = None,
     extended_query: bool = False,
     aberations: str = "geometric",
+    buffer_time: float = 0.0,
 ):
-    """Factory function for ephemeris model settings from JPL Horizons vectors."""
+    """Factory function for ephemeris model settings from JPL Horizons vectors.
+
+    The interval from ``epoch_start`` to ``epoch_end`` is extended by ``buffer_time`` (in seconds) on both sides.
+    """
+    if buffer_time != 0.0:
+        if epoch_start is None or epoch_end is None:
+            raise ValueError("buffer_time requires epoch_start and epoch_end")
+        epoch_start = _shift_epoch(epoch_start, -buffer_time)
+        epoch_end = _shift_epoch(epoch_end, buffer_time)
+
     query = _HorizonsQuery(
         query_id=horizons_query,
         location=horizons_location,

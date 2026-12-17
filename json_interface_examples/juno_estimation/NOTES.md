@@ -23,7 +23,7 @@ type `(float[2],float){float}`.
   2017-05-19 12:30:22.575: one Doppler count before the reception of the first thruster event after perijove,
   GRV_JUGR_2011217_2026172_V01.SFF); barycenter arc from 1 day before the PJ03 window (12 h before perijove) to
   1 day after the PJ06 window end. The interpolated SPICE ephemerides cover the barycenter arc plus 1 day on each
-  side (`ephemeris_buffer` of `create_bodies_during_interval`, which gives `${ephemeris_start}`, `${ephemeris_end}`).
+  side (`ephemeris_start`, `ephemeris_end`).
 - `body_list_settings.json`, `bodies/`: as run 61 (interpolated SPICE, 300 s; Jupiter and moons w.r.t.
   `Jupiter_barycenter`), but with SPICE ephemerides instead of empty ones for the propagated barycenter (interpolated) and
   Juno (one arc): they give the initial states, and the propagation replaces them. Juno X/X turnaround
@@ -85,7 +85,7 @@ resources: no reader fetches them.
    (`VehicleSystems.set_reference_point` is runtime-only).
 7. Spin effect as a fixed arc-wise Doppler bias (see above), not a per-count correction.
 8. Earth gravity `central_spice` (only its GM is used; the default field's frame is not the ITRS of `gcrs_to_itrs`).
-9. Interpolated SPICE over the barycenter arc plus one day. Direct SPICE (the `body_settings` defaults) must not be
+9. Interpolated SPICE over the barycenter arc plus one day. Direct SPICE (the default) must not be
    used for the Earth: evaluated at double-precision epochs it adds 2 mHz of white noise to the Doppler.
 
 ## Results (best iteration 3 of 0-4, Doppler RMS 1.73 mHz for 1261 counts)

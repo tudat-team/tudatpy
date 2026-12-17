@@ -19,6 +19,7 @@ Run with `run_setup("setup.json")`; the observations and the estimation output a
   rad/s). The mean motions are 203.49, 101.37, 50.32 and 21.57 deg/day (Io, Europa, Ganymede, Callisto; day of
   86400 s).
 - `observation_models.json`, `observation_simulation_settings.json`: Cartesian-position models and epochs.
+  Both use the link ends of the four moons from `link_definitions.json`.
 
 ## Steps without pre-processing
 - `translational_with_initial_states_from_environment` (in `propagator_settings.json`): the initial states of the moons w.r.t. Jupiter, from

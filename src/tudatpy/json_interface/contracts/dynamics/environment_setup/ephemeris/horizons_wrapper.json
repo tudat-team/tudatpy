@@ -11,7 +11,8 @@
       "epoch_step": "string|null",
       "epoch_list": "float[]|null",
       "extended_query": "bool",
-      "aberations": "string"
+      "aberations": "string",
+      "buffer_time": "float"
     },
     "optional": {
       "frame_orientation": "ECLIPJ2000",
@@ -21,7 +22,8 @@
       "epoch_step": null,
       "epoch_list": null,
       "extended_query": false,
-      "aberations": "geometric"
+      "aberations": "geometric",
+      "buffer_time": 0.0
     }
   }
 }

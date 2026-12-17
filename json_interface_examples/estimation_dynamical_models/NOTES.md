@@ -5,8 +5,8 @@ JSON version of the tudatpy example `estimation/estimation_dynamical_models.py`:
 model that includes Phobos and Deimos and estimated (MEX initial state, Mars gravitational parameter) with a model
 without them.
 
-Run: copy `ORMM_T19_031222180906_00052.BSP` (in tudatpy-examples, `estimation/`) to this folder (once), then
-`run_setup("setup.json")`; results go to `output/`.
+Run: `python preprocess.py` once in this directory (download of the kernel `ORMM_T19_031222180906_00052.BSP` from
+tudatpy-examples), then `run_setup("setup.json")`; results go to `output/`.
 
 ## Two models in one setup
 - `create_and_run_propagation` propagates MEX with the simulation model (`propagator_settings_simulation.json`). As in

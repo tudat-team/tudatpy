@@ -1,4 +1,8 @@
 {
+  "variables": {
+    "global_frame_origin": "Jupiter",
+    "global_frame_orientation": "J2000"
+  },
   "custom_steps": {"module": "steps.py", "contract": "steps.json"},
   "steps": [
     {
@@ -26,13 +30,15 @@
     {
       "create_and_run_propagation": {
         "output": "propagation",
-        "bodies": "bodies",
+        "bodies": "${bodies}",
         "propagator_settings": {"$ref": "propagator_settings.json"}
       }
     },
     {
       "save_results": {
-        "objects": ["propagation"],
+        "objects": {
+          "propagation": "${propagation}"
+        },
         "directory": "output"
       }
     }

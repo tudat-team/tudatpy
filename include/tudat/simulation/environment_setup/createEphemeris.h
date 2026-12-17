@@ -1023,10 +1023,16 @@ inline std::shared_ptr< EphemerisSettings > interpolatedSpiceEphemerisSettings(
         std::string frameOrientation = "ECLIPJ2000",
         std::shared_ptr< interpolators::InterpolatorSettings > interpolatorSettings =
                 std::make_shared< interpolators::LagrangeInterpolatorSettings >( 6 ),
-        const std::string bodyNameOverride = "" )
+        const std::string bodyNameOverride = "",
+        const double bufferTime = 0.0 )
 {
-    return std::make_shared< InterpolatedSpiceEphemerisSettings >(
-            initialTime, finalTime, timeStep, frameOrigin, frameOrientation, interpolatorSettings, bodyNameOverride );
+    return std::make_shared< InterpolatedSpiceEphemerisSettings >( initialTime - bufferTime,
+                                                                   finalTime + bufferTime,
+                                                                   timeStep,
+                                                                   frameOrigin,
+                                                                   frameOrientation,
+                                                                   interpolatorSettings,
+                                                                   bodyNameOverride );
 }
 
 //! @get_docstring(tabulatedEphemerisSettings)

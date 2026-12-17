@@ -4,6 +4,9 @@
       "observations": "ObservationDataset",
       "arc_start_times": "float[]",
       "turnaround_ratio": "float"
+    },
+    "returns": {
+      "biases": "float[][]"
     }
   }
 }

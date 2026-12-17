@@ -7,6 +7,9 @@
       "end_epoch": "float",
       "maximum_distance": "float",
       "arc_half_length": "float"
+    },
+    "returns": {
+      "arcs": "float{}[]"
     }
   }
 }

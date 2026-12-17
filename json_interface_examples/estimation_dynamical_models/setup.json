@@ -1,5 +1,7 @@
 {
   "variables": {
+    "global_frame_origin": "Mars",
+    "global_frame_orientation": "ECLIPJ2000",
     "start_epoch": 126230400.0,
     "end_epoch": 127094400.0
   },
@@ -17,14 +19,14 @@
     },
     {
       "create_and_run_propagation": {
-        "bodies": "bodies_simulation",
+        "bodies": "${bodies_simulation}",
         "propagator_settings": {"$ref": "propagator_settings_simulation.json"}
       }
     },
     {
       "create_and_run_observation_simulation": {
         "output": "observations",
-        "bodies": "bodies_simulation",
+        "bodies": "${bodies_simulation}",
         "observation_model_settings": {"$ref": "observation_models.json"},
         "simulation_settings": {"$ref": "observation_simulation_settings.json"},
         "gaussian_noise": {"$ref": "gaussian_noise.json"}
@@ -38,15 +40,15 @@
     },
     {
       "set_observation_weights": {
-        "observations": "observations",
+        "observations": "${observations}",
         "weights": {"$ref": "observation_weights.json"}
       }
     },
     {
       "create_and_run_estimation": {
         "output": "estimation_output",
-        "bodies": "bodies_estimation",
-        "observations": "observations",
+        "bodies": "${bodies_estimation}",
+        "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings_estimation.json"},
         "parameter_settings": {"$ref": "parameter_settings.json"},
         "observation_model_settings": {"$ref": "observation_models.json"}
@@ -54,7 +56,10 @@
     },
     {
       "save_results": {
-        "objects": ["observations", "estimation_output"],
+        "objects": {
+          "observations": "${observations}",
+          "estimation_output": "${estimation_output}"
+        },
         "directory": "output"
       }
     }

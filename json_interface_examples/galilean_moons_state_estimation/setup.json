@@ -1,5 +1,7 @@
 {
   "variables": {
+    "global_frame_origin": "Jupiter",
+    "global_frame_orientation": "ECLIPJ2000",
     "start_epoch": 994032000.0,
     "end_epoch": 1113955200.0
   },
@@ -14,7 +16,7 @@
     {
       "create_and_run_observation_simulation": {
         "output": "observations",
-        "bodies": "bodies",
+        "bodies": "${bodies}",
         "observation_model_settings": {"$ref": "observation_models.json"},
         "simulation_settings": {"$ref": "observation_simulation_settings.json"}
       }
@@ -22,8 +24,8 @@
     {
       "create_and_run_estimation": {
         "output": "estimation_output",
-        "bodies": "bodies",
-        "observations": "observations",
+        "bodies": "${bodies}",
+        "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings.json"},
         "parameter_settings": "initial_states",
         "observation_model_settings": {"$ref": "observation_models.json"}
@@ -31,7 +33,10 @@
     },
     {
       "save_results": {
-        "objects": ["observations", "estimation_output"],
+        "objects": {
+          "observations": "${observations}",
+          "estimation_output": "${estimation_output}"
+        },
         "directory": "output"
       }
     }

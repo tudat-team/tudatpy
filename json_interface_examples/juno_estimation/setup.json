@@ -1,5 +1,7 @@
 {
   "variables": {
+    "global_frame_origin": "SSB",
+    "global_frame_orientation": "J2000",
     "pj03_epoch": 534747888.848,
     "pj03_arc_start": 534697488.848,
     "pj03_arc_end": 534778995.346,
@@ -7,7 +9,9 @@
     "pj06_arc_start": 548395316.13,
     "pj06_arc_end": 548476222.575,
     "barycenter_arc_start": 534618288.848,
-    "barycenter_arc_end": 548555422.575
+    "barycenter_arc_end": 548555422.575,
+    "ephemeris_start": 534531888.848,
+    "ephemeris_end": 548641822.575
   },
   "custom_steps": {"module": "steps.py", "contract": "steps.json"},
   "steps": [
@@ -41,12 +45,9 @@
       }
     },
     {
-      "create_bodies_during_interval": {
+      "create_bodies": {
         "output": "bodies",
-        "settings": {"$ref": "body_list_settings.json"},
-        "initial_time": "${barycenter_arc_start}",
-        "final_time": "${barycenter_arc_end}",
-        "ephemeris_buffer": 86400.0
+        "settings": {"$ref": "body_list_settings.json"}
       }
     },
     {
@@ -89,22 +90,17 @@
     {
       "create_observation_dataset": {
         "output": "observations",
-        "bodies": "bodies",
-        "tracking_data": "tracking_data",
-        "supplementary_data": "supplementary_data",
-        "apply_corrections": false
-      }
-    },
-    {
-      "set_observation_weights": {
-        "observations": "observations",
-        "weights": {"$ref": "observation_weights.json"}
+        "bodies": "${bodies}",
+        "tracking_data": "${tracking_data}",
+        "supplementary_data": "${supplementary_data}",
+        "apply_corrections": false,
+        "observation_weights": {"$ref": "observation_weights.json"}
       }
     },
     {
       "get_spin_doppler_biases": {
         "output": "spin_biases",
-        "observations": "observations",
+        "observations": "${observations}",
         "arc_start_times": ["${pj03_arc_start}", "${pj06_arc_start}"],
         "turnaround_ratio": 1.1748998664886516
       }
@@ -112,8 +108,8 @@
     {
       "create_and_run_estimation": {
         "output": "estimation_output",
-        "bodies": "bodies",
-        "observations": "observations",
+        "bodies": "${bodies}",
+        "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings.json"},
         "parameter_settings": {"$ref": "parameter_settings.json"},
         "observation_model_settings": {"$ref": "observation_models.json"},
@@ -124,7 +120,10 @@
     },
     {
       "save_results": {
-        "objects": ["observations", "estimation_output"],
+        "objects": {
+          "observations": "${observations}",
+          "estimation_output": "${estimation_output}"
+        },
         "directory": "output"
       }
     }

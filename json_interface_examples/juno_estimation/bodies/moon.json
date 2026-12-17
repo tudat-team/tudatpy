@@ -1,8 +1,9 @@
 {
-  "get_default_single_body_settings_time_limited": {
-    "body_name": "Moon",
-    "initial_time": "${ephemeris_start}",
-    "final_time": "${ephemeris_end}",
-    "base_frame_orientation": "J2000"
+  "ephemeris_settings": {
+    "interpolated_spice": {
+      "initial_time": "${ephemeris_start}",
+      "final_time": "${ephemeris_end}",
+      "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000"
+    }
   }
 }
