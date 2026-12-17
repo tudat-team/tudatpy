@@ -1,4 +1,7 @@
 {
+  "initial_states_from_propagator_settings": {
+    "properties": {}
+  },
   "constant_drag_coefficient": {
     "properties": {
       "body": "string"
@@ -255,13 +258,13 @@
   },
   "absolute_observation_bias": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "observable_type": "ObservableType"
     }
   },
   "arcwise_absolute_observation_bias": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "observable_type": "ObservableType",
       "arc_start_times": "float[]",
       "time_link_end": "LinkEndType"
@@ -284,13 +287,13 @@
   },
   "relative_observation_bias": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "observable_type": "ObservableType"
     }
   },
   "arcwise_relative_observation_bias": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "observable_type": "ObservableType",
       "arc_start_times": "float[]",
       "time_link_end": "LinkEndType"

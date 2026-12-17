@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ._contract import load_settings
+from ._contract import CONTRACT_ROOT, load_settings
 
 if TYPE_CHECKING:
     from tudatpy.dynamics.environment import SystemOfBodies
 
 SINGLE_ARC_PROPAGATOR_CONTRACT_PATH = (
-    Path(__file__).parent
-    / "contracts"
+    CONTRACT_ROOT
     / "dynamics"
     / "propagation_setup"
     / "propagator"

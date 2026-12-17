@@ -3,18 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
-from ._contract import JSONSettingsValidationError, load_settings
+from ._contract import CONTRACT_ROOT, JSONSettingsValidationError, load_settings
 
-ACCELERATION_CONTRACT_PATH = (
-    Path(__file__).parent / "contracts" / "dynamics" / "propagation_setup" / "acceleration.json"
-)
+ACCELERATION_CONTRACT_PATH = CONTRACT_ROOT / "dynamics" / "propagation_setup" / "acceleration.json"
 
 
 def load_acceleration_settings(
     settings_path: str | Path,
     contract_path: str | Path = ACCELERATION_CONTRACT_PATH,
+    workspace: Mapping[str, Any] | None = None,
 ) -> dict[str, dict[str, list[Any]]]:
     """Create a Tudat acceleration-settings mapping from a JSON document.
 
@@ -30,6 +29,8 @@ def load_acceleration_settings(
     contract_path : str or pathlib.Path, optional
         Contract used to validate and convert every acceleration definition.
         The packaged acceleration contract is used by default.
+    workspace : Mapping[str, Any] or None, optional
+        Values to which the document refers as ``${name}``, by name.
 
     Returns
     -------
@@ -51,7 +52,7 @@ def load_acceleration_settings(
     # contract. The generic recursive loader can therefore construct the full
     # tree; this wrapper only fixes the appropriate contract and public return
     # shape for callers.
-    converted = load_settings(settings_path, contract_path)
+    converted = load_settings(settings_path, contract_path, workspace=workspace)
 
     # The generic converter preserves the user's singleton shorthand. Tudat's
     # selected-acceleration map always requires lists, so normalize only this

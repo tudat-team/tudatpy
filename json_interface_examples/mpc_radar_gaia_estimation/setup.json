@@ -61,6 +61,13 @@
     {
       "create_observation_dataset": {
         "output": "observations",
+        "add_to_workspace": {
+          "link_definitions": {
+            "angular_position_type": "angular_position_links",
+            "n_way_range_type": "range_links",
+            "doppler_measured_frequency_type": "doppler_links"
+          }
+        },
         "bodies": "${bodies}",
         "tracking_data": "${tracking_data}",
         "supplementary_data": "${supplementary_data}",
@@ -70,6 +77,9 @@
     {
       "create_and_run_estimation": {
         "output": "estimation_output",
+        "add_to_workspace": {
+          "observation_model_settings": "observation_models"
+        },
         "bodies": "${bodies}",
         "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings.json"},

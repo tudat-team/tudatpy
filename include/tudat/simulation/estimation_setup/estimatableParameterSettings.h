@@ -25,6 +25,21 @@ namespace tudat
 namespace estimatable_parameters
 {
 
+//! Class for providing settings to estimate the initial states of all propagated bodies
+/*!
+ *  Class for providing settings to estimate the initial states of all propagated bodies. The type of each initial state, and the
+ *  bodies and arcs to which it applies, follow from the propagator settings with which the parameters are created (see
+ *  createParametersToEstimate).
+ */
+class PropagatedInitialStatesParameterSettings : public EstimatableParameterSettings
+{
+public:
+    PropagatedInitialStatesParameterSettings( ): EstimatableParameterSettings( "", initial_body_state ) {}
+};
+
+//! Function to create settings to estimate the initial states of all propagated bodies, as defined by the propagator settings
+std::shared_ptr< EstimatableParameterSettings > initialStatesFromPropagatorSettings( );
+
 //! Function to retrieve full list of degree/order of spherical harmonic coeficients for given range of degrees and orders
 /*!
  * Function to retrieve full list of degree/order of spherical harmonic coeficients for given range of degrees and orders

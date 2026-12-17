@@ -16,6 +16,12 @@ namespace tudat
 namespace estimatable_parameters
 {
 
+//! Function to create settings to estimate the initial states of all propagated bodies, as defined by the propagator settings
+std::shared_ptr< EstimatableParameterSettings > initialStatesFromPropagatorSettings( )
+{
+    return std::make_shared< PropagatedInitialStatesParameterSettings >( );
+}
+
 //! Function to retrieve the degree/order of the zonal spherical harmonic coefficients for a given range of degrees
 std::vector< std::pair< int, int > > getZonalBlockIndices( const int minimumDegree,
                                                            const int maximumDegree,

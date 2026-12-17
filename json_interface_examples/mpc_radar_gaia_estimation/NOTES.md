@@ -30,7 +30,8 @@ if `gaia_<target_asteroid>_fpr.parquet` is not there; about 70 s for 16). No pre
 - `create_and_run_estimation`: with `prefit_filter.json`, observations with a residual above 5 sigma for the initial
   orbit are removed first, except those of Gaia (`excluded_link_ends`).
 - `observation_models.json`: the models per observable type (angular position, range in UTC, Doppler), created for
-  each link in the data; none for an observable without data.
+  each link in the data, which `create_observation_dataset` adds to the workspace (`angular_position_links`,
+  `range_links`, `doppler_links`); none for an observable without data.
 - Earth GM: 3.986004415e14 m^3/s^2 (the default Earth field) times (1 - L_B) / (1 - L_G), with
   L_B = 1.550519768e-8 and L_G = 6.969290134e-10 (TT to TDB, IERS Conventions 2010, Sec. 1.2), written as the value
   398600435597417.56 m^3/s^2.

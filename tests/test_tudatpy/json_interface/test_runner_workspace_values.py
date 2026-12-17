@@ -6,7 +6,11 @@ import numpy as np
 import pytest
 
 from tudatpy.dynamics import propagation
-from tudatpy.json_interface import JSONSettingsValidationError, run_setup
+from tudatpy.json_interface import (
+    JSONSettingsValidationError,
+    load_body_list_settings,
+    run_setup,
+)
 
 
 def _write_setup(directory, setup):
@@ -83,3 +87,20 @@ def test_name_used_as_variable_and_output(tmp_path):
     }
     with pytest.raises(JSONSettingsValidationError, match="output must be a new name"):
         run_setup(_write_setup(tmp_path, setup))
+
+
+def test_variables_in_load_functions(tmp_path):
+    """The functions loading one settings file insert the given values; a name without a value is an error."""
+
+    settings = {
+        "body_list_settings_from_defaults": {
+            "default_bodies": ["Earth"],
+            "global_frame_origin": "${origin}",
+            "global_frame_orientation": "J2000",
+        }
+    }
+    path = tmp_path / "body_list_settings.json"
+    path.write_text(json.dumps(settings))
+    assert load_body_list_settings(path, workspace={"origin": "Earth"}).frame_origin == "Earth"
+    with pytest.raises(JSONSettingsValidationError, match="undefined variable 'origin'"):
+        load_body_list_settings(path)

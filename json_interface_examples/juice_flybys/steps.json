@@ -9,7 +9,7 @@
       "arc_half_length": "float"
     },
     "returns": {
-      "arcs": "float{}[]"
+      "arcs": [{"initial_time": "float", "start_time": "float", "end_time": "float"}]
     }
   }
 }

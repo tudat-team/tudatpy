@@ -13,7 +13,7 @@ A string ``${name}`` stands for a value that is only inserted later and is accep
 repeated with ``$for_each`` are checked once, as a list with one entry.
 
 For a complete setup (:func:`validate_setup`), the steps are checked as well: their names and inputs, and whether
-every ``${name}`` is a variable or the result of an earlier step, of the right type.
+every ``${name}`` is in the workspace at that point, with the right type.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import re
 from functools import cache
 from itertools import zip_longest
 from pathlib import Path
-from typing import Any, Collection
+from typing import Any, Iterator
 
 from ._contract import (
     CONTRACT_ROOT,
@@ -36,7 +36,7 @@ from ._contract import (
     substitute_variables,
 )
 
-ENUMS_PATH = Path(__file__).parent / "enums.json"
+ENUMS_PATH = CONTRACT_ROOT.parent / "enums.json"
 
 
 def validate_setup(setup_path: str | Path) -> None:
@@ -82,9 +82,7 @@ def validate_setup(setup_path: str | Path) -> None:
     )
 
 
-def validate_settings_file(
-    settings_path: str | Path, type_expression: str, supplied: Collection[str] = ()
-) -> None:
+def validate_settings_file(settings_path: str | Path, type_expression: str) -> None:
     """Check a JSON settings file, with its ``$ref`` files, against a contract type.
 
     Parameters
@@ -94,10 +92,6 @@ def validate_settings_file(
     type_expression : str
         Contract type of the settings, such as ``"dynamics.environment_setup.body_list_settings"`` or
         ``"dynamics.propagation_setup.acceleration[]{}{}"`` for acceleration settings by body.
-    supplied : Collection[str], optional
-        Properties of the outer settings factories that are supplied when the settings are created, and are
-        therefore not required in the file (for instance the ``link_ends`` of observation models created for
-        each link in the data).
 
     Raises
     ------
@@ -105,17 +99,15 @@ def validate_settings_file(
         If the file cannot be read as JSON, or listing all problems found in the settings.
     """
 
-    validate_settings(read_json_document(settings_path), type_expression, "settings", supplied)
+    validate_settings(read_json_document(settings_path), type_expression)
 
 
-def validate_settings(
-    value: Any, type_expression: str, path: str = "settings", supplied: Collection[str] = ()
-) -> None:
+def validate_settings(value: Any, type_expression: str, path: str = "settings") -> None:
     """Check a JSON value, with ``$ref`` objects resolved, against a contract type, and raise a
     :class:`JSONSettingsValidationError` listing all problems found; see :func:`validate_settings_file`.
     ``path`` is the location of the value used in the messages."""
 
-    _raise_problems(find_settings_problems(value, type_expression, path, supplied))
+    _raise_problems(find_settings_problems(value, type_expression, path))
 
 
 def _raise_problems(problems: list[str]) -> None:
@@ -126,13 +118,11 @@ def _raise_problems(problems: list[str]) -> None:
         )
 
 
-def find_settings_problems(
-    value: Any, type_expression: str, path: str = "settings", supplied: Collection[str] = ()
-) -> list[str]:
+def find_settings_problems(value: Any, type_expression: str, path: str = "settings") -> list[str]:
     """Return all problems of a JSON value, with ``$ref`` objects resolved, against a contract type, each as a
     message starting with its location; see :func:`validate_settings_file`."""
 
-    return _check_value(value, type_expression, path, frozenset(supplied))
+    return _check_value(value, type_expression, path)
 
 
 def enum_names_in(type_expression: str) -> set[str]:
@@ -146,6 +136,10 @@ def enum_names_in(type_expression: str) -> set[str]:
 @cache
 def _read(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _text(value: Any) -> str:
+    return json.dumps(value, default=str)
 
 
 def _is_number(value: Any) -> bool:
@@ -165,13 +159,40 @@ _CHECKS = {
 }
 
 
+class _Result:
+    """Stands for the result of a step, by its name and its type in the contract (None if that is not known)."""
+
+    def __init__(self, name: str, type_expression: str | None):
+        self.name, self.type_expression = name, type_expression
+
+    def __str__(self) -> str:
+        return f"$<{self.name}>"
+
+
+class _ResultList(_Result):
+    """Stands for a result that is a list, with one item when it is used in ``$for_each``."""
+
+    def __iter__(self) -> Iterator[_Result]:
+        return iter([_result(self.name, self.type_expression and self.type_expression[:-2])])
+
+
+def _result(name: str, type_expression: Any) -> Any:
+    """Return what stands for a result. ``[{"start_time": "float"}]`` in the contract is a list of objects with
+    these values, for use in ``$for_each``."""
+
+    if isinstance(type_expression, list):
+        return [{key: _Result(key, value) for key, value in type_expression[0].items()}]
+    may_be_list = type_expression is None or type_expression.endswith("[]")
+    return (_ResultList if may_be_list else _Result)(name, type_expression)
+
+
 def _check_steps(
     steps: list[Any], variables: dict[str, Any], contract: dict[str, Any]
 ) -> list[str]:
     """Return the problems of all steps, with the variables already inserted."""
 
     problems: list[str] = []
-    results: dict[str, str | None] = {}  # Type of each result so far, None if it is not known
+    results: dict[str, Any] = {}  # Stand-in for each result so far
     for index, step in enumerate(steps):
         path = f"steps[{index}]"
         step = {step: {}} if isinstance(step, str) else step
@@ -183,25 +204,49 @@ def _check_steps(
         if not isinstance(inputs, dict):
             problems.append(f"{path} must be an object")
             continue
-        outputs = inputs.get("output", [])
+        outputs, added = inputs.get("output", []), inputs.get("add_to_workspace", {})
         outputs = outputs if isinstance(outputs, list) else [outputs]
-        inputs = {key: value for key, value in inputs.items() if key != "output"}
+        inputs = {k: v for k, v in inputs.items() if k not in {"output", "add_to_workspace"}}
         if entry is None:
             problems.append(f"{path} is not a step")
             entry = {"properties": dict.fromkeys(inputs, "any")}
-        problems += [
-            f"{path} uses ${{{used}}}, which is not a variable or the result of an earlier step"
-            for used in sorted(_names_used(inputs) - results.keys())
-        ]
-        problems += _check_inputs(inputs, entry, path)
-        for key, value in inputs.items():
-            used = _VARIABLE_PATTERN.fullmatch(value) if isinstance(value, str) else None
-            given = results.get(used.group(1)) if used else None
-            accepted = re.findall(r"[\w.]+", entry["properties"].get(key, "any"))
-            if given and "any" not in accepted and re.match(r"\w+", given).group() not in accepted:
-                problems.append(
-                    f"{path}.{key} must be of type {accepted[0]}, but {value} is {given}"
+        allowed = entry.get("workspace_variables", {})
+        if not isinstance(added, dict) or not added.keys() <= allowed.keys():
+            problems.append(
+                f"{path}.add_to_workspace must be an object with names for any of: "
+                f"{', '.join(allowed) or 'nothing (this step cannot add variables)'}"
+            )
+            added = {}
+
+        # In the order of the contract: an input can use those that were added to the workspace before it
+        properties = entry.get("properties", {})
+        for name in sorted(inputs, key=[*properties, *inputs].index):
+            try:
+                inputs[name] = substitute_variables(inputs[name], results, f"{path}.{name}")
+            except JSONSettingsValidationError as error:
+                problems.append(str(error))
+            else:
+                problems += [
+                    f"{path}.{name} uses ${{{used}}}, which is not in the workspace at that point"
+                    for used in sorted(_names_used(inputs[name]))
+                ]
+            if name in added:
+                variable_path = f"{path}.add_to_workspace.{name}"
+                problems += _add_result(
+                    results, variables, added[name], allowed[name], variable_path
                 )
+        problems += _check_inputs(inputs, entry, path)
+        for name in added.keys() - properties.keys():
+            # One variable for each key, such as an observable type
+            variable_path = f"{path}.add_to_workspace.{name}"
+            variable_type, key_type = allowed[name][:-1].rsplit("{", 1)
+            if not isinstance(added[name], dict):
+                problems.append(f"{variable_path} must give a name for each {key_type}")
+                continue
+            for key, variable in added[name].items():
+                key_path = f"{variable_path}.{key}"
+                problems += _check_key(key, key_type, key_path)
+                problems += _add_result(results, variables, variable, variable_type, key_path)
 
         returned = entry.get("returns")
         if outputs and returned is not None and len(outputs) != len(returned):
@@ -210,17 +255,27 @@ def _check_steps(
                 f"names {len(outputs)}"
             )
         for output, type_expression in zip_longest(outputs, (returned or {}).values()):
-            if output is None:
-                continue
-            if not isinstance(output, str) or output in results or output in variables:
-                problems.append(f"{path}.output must be a new name, got {output!r}")
-            else:
-                results[output] = type_expression
+            if output is not None:
+                problems += _add_result(
+                    results, variables, output, type_expression, f"{path}.output"
+                )
     return problems
 
 
+def _add_result(
+    results: dict[str, Any], variables: dict[str, Any], name: Any, type_expression: Any, path: str
+) -> list[str]:
+    """Add what stands for a new workspace variable, and return the problems of its name."""
+
+    if not isinstance(name, str) or name in results or name in variables:
+        return [f"{path} must be a new name, got {name!r}"]
+    results[name] = _result(name, type_expression)
+    return []
+
+
 def _names_used(value: Any) -> set[str]:
-    """Return the names of all ``${name}`` in a JSON value."""
+    """Return the names of all ``${name}`` in a JSON value, except those in the settings of a ``$for_each`` whose
+    entries are not known."""
 
     if isinstance(value, str):
         return set(_VARIABLE_PATTERN.findall(value))
@@ -229,25 +284,23 @@ def _names_used(value: Any) -> set[str]:
     if not isinstance(value, dict):
         return set()
     if "$for_each" in value:
-        # The settings also use the names in the entries, which may be the result of a step
-        entries = value["$for_each"]
-        if isinstance(entries, str):
-            return _names_used(entries)
-        names = {name for entry in entries for name in entry}
-        return _names_used(entries) | (_names_used(value.get("settings")) - names)
+        return _names_used(value["$for_each"])
     return set().union(*map(_names_used, value), *map(_names_used, value.values()))
 
 
-def _check_value(value: Any, type_expression: str, path: str, supplied=frozenset()) -> list[str]:
+def _check_value(value: Any, type_expression: str, path: str) -> list[str]:
+    if isinstance(value, _Result):
+        given, accepted = value.type_expression, re.findall(r"[\w.]+", type_expression)
+        if not given or "any" in accepted or re.match(r"\w+", given).group() in accepted:
+            return []
+        return [f"{path} must be of type {accepted[0]}, but ${{{value.name}}} is {given}"]
     if isinstance(value, str) and _VARIABLE_PATTERN.fullmatch(value):
         return []
     if isinstance(value, dict) and "$for_each" in value:
         value = [value.get("settings")]
     alternatives = _split_top_level(type_expression, "|")
     if len(alternatives) > 1:
-        problems = [
-            _check_value(value, alternative, path, supplied) for alternative in alternatives
-        ]
+        problems = [_check_value(value, alternative, path) for alternative in alternatives]
         # Report the problems of the alternative that the value matches at its own level (such as the
         # contract containing its factory), if any; they are then all inside the value.
         matching = [found for found in problems if not any(p.startswith(f"{path} ") for p in found)]
@@ -257,32 +310,34 @@ def _check_value(value: Any, type_expression: str, path: str, supplied=frozenset
 
     base_type, containers = _parse_type(type_expression, path)
     if not containers:
-        return _check_scalar(value, base_type, path, supplied)
+        return _check_scalar(value, base_type, path)
     outer = containers[-1]
     inner_type = type_expression[: type_expression.rfind("{" if isinstance(outer, str) else "[")]
     if isinstance(outer, str):
         if not isinstance(value, dict):
-            return [f"{path} must be an object, got {json.dumps(value)}"]
+            return [f"{path} must be an object, got {_text(value)}"]
         return [
             problem
             for key, item in value.items()
             for problem in _check_key(key, outer, f"{path}.{key}")
-            + _check_value(item, inner_type, f"{path}.{key}", supplied)
+            + _check_value(item, inner_type, f"{path}.{key}")
         ]
     if not isinstance(value, list):
         # A variable-length array with one entry may be given as that entry
         if outer is None:
-            return _check_value(value, inner_type, path, supplied)
-        return [f"{path} must be an array, got {json.dumps(value)}"]
+            return _check_value(value, inner_type, path)
+        return [f"{path} must be an array, got {_text(value)}"]
     problems = [f"{path} must contain {outer} elements, got {len(value)}"]
     problems = problems if outer not in (None, len(value)) else []
     for index, item in enumerate(value):
-        problems += _check_value(item, inner_type, f"{path}[{index}]", supplied)
+        if isinstance(item, dict) and "$for_each" in item:
+            item = item.get("settings")  # Several items of this list
+        problems += _check_value(item, inner_type, f"{path}[{index}]")
     return problems
 
 
 def _check_key(key: str, key_type: str, path: str) -> list[str]:
-    if _VARIABLE_PATTERN.search(key):
+    if _VARIABLE_PATTERN.search(key) or "$<" in key:
         return []
     try:
         # Keys are strings in JSON; numeric keys are written as numbers
@@ -292,33 +347,33 @@ def _check_key(key: str, key_type: str, path: str) -> list[str]:
     return _check_scalar(key, key_type, f"{path} (key)")
 
 
-def _check_scalar(value: Any, type_name: str, path: str, supplied=frozenset()) -> list[str]:
+def _check_scalar(value: Any, type_name: str, path: str) -> list[str]:
     if type_name in _CHECKS:
         if _CHECKS[type_name](value):
             return []
-        return [f"{path} must be of type {type_name}, got {json.dumps(value)}"]
+        return [f"{path} must be of type {type_name}, got {_text(value)}"]
     if type_name.startswith("("):
         entry_types = _split_top_level(type_name[1:-1], ",")
         if len(entry_types) == 1:
             # Parentheses around one type only group it, as in "(A|B)[]"
-            return _check_value(value, entry_types[0], path, supplied)
+            return _check_value(value, entry_types[0], path)
         if not isinstance(value, list) or len(value) != len(entry_types):
             return [f"{path} must be an array with {len(entry_types)} entries for {type_name}"]
         return [
             problem
             for index, (item, entry_type) in enumerate(zip(value, entry_types))
-            for problem in _check_value(item, entry_type, f"{path}[{index}]", supplied)
+            for problem in _check_value(item, entry_type, f"{path}[{index}]")
         ]
     if is_class_contract(type_name):
         if not isinstance(value, dict):
-            return [f"{path} must be an object, got {json.dumps(value)}"]
+            return [f"{path} must be an object, got {_text(value)}"]
         contract_path = CONTRACT_ROOT.joinpath(*type_name.split(".")).with_suffix(".json")
         members = _read(contract_path)[contract_path.stem]["properties"]
         return _check_inputs(
             value, {"properties": members, "optional": dict.fromkeys(members)}, path
         )
     if "." in type_name:
-        return _check_factory(value, type_name, path, supplied)
+        return _check_factory(value, type_name, path)
     if type_name not in _read(ENUMS_PATH):
         return [
             f"{path} must be an object of type {type_name} from the workspace, given as ${{name}}"
@@ -328,9 +383,7 @@ def _check_scalar(value: Any, type_name: str, path: str, supplied=frozenset()) -
     return []
 
 
-def _check_factory(
-    definition: Any, type_name: str, path: str, supplied: frozenset[str]
-) -> list[str]:
+def _check_factory(definition: Any, type_name: str, path: str) -> list[str]:
     contract = _read(CONTRACT_ROOT.joinpath(*type_name.split(".")).with_suffix(".json"))
     if isinstance(definition, str):
         definition = {definition: {}}
@@ -342,17 +395,15 @@ def _check_factory(
     arguments, entry, path = arguments or {}, contract[factory_name], f"{path}.{factory_name}"
     if not isinstance(arguments, dict):
         return [f"{path} must be an object"]
-    return _check_inputs(arguments, entry, path, supplied)
+    return _check_inputs(arguments, entry, path)
 
 
-def _check_inputs(
-    arguments: dict[str, Any], entry: dict[str, Any], path: str, supplied=frozenset()
-) -> list[str]:
+def _check_inputs(arguments: dict[str, Any], entry: dict[str, Any], path: str) -> list[str]:
     """Return the problems of the inputs of a settings factory or step with the given contract entry."""
 
-    properties, optional = entry["properties"], entry.get("optional", {})
+    properties, optional = entry.get("properties", {}), entry.get("optional", {})
     unsupported = set(entry.get("unsupported", []))
-    required = properties.keys() - optional.keys() - supplied
+    required = properties.keys() - optional.keys()
     checks = {
         "contains undeclared properties": arguments.keys() - properties.keys(),
         "contains properties that cannot be given in JSON": arguments.keys() & unsupported,
@@ -362,14 +413,10 @@ def _check_inputs(
     problems = [
         f"{path} {check}: {', '.join(sorted(names))}" for check, names in checks.items() if names
     ]
-    supplied_by_step = entry.get("supplied", {})
     for name, value in arguments.items():
         # Null may be given for an input that is null by default
         may_be_null = name in optional and optional[name] is None
         if name not in properties or value is None and may_be_null:
             continue
-        # Only the outer factories have properties supplied when they are created
-        inner = supplied_by_step.get(name, [])
-        inner = inner + supplied_by_step.get(f"{name}{{}}", []) * isinstance(value, dict)
-        problems += _check_value(value, properties[name], f"{path}.{name}", frozenset(inner))
+        problems += _check_value(value, properties[name], f"{path}.{name}")
     return problems

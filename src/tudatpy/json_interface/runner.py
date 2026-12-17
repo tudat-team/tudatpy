@@ -16,25 +16,26 @@ import pickle
 from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from ._contract import (
     CONTRACT_ROOT,
     DEFAULT_TYPE_MODULE_NAMES,
     JSONSettingsValidationError,
+    compare_contract_with_module,
     convert_settings,
-    create_settings_object,
     load_contract,
     read_json_object,
     substitute_variables,
 )
-from ._environment import body_list_settings_context
 from .validator import validate_setup
 
 if TYPE_CHECKING:
     from tudatpy.data_input.tracking_data import TrackingData, TrackingSupplementaryData
     from tudatpy.dynamics.environment import SystemOfBodies
+    from tudatpy.dynamics.environment_setup import BodyListSettings
     from tudatpy.dynamics.parameters import EstimatableParameterSet
+    from tudatpy.dynamics.parameters_setup import EstimatableParameterSettings
     from tudatpy.dynamics.simulator import DynamicsSimulator
     from tudatpy.dynamics.propagation_setup.propagator import PropagatorSettings
     from tudatpy.estimation.estimation_analysis import (
@@ -42,7 +43,11 @@ if TYPE_CHECKING:
         Estimator,
         OutlierRejectionSettings,
     )
-    from tudatpy.estimation.observable_models_setup.links import LinkEndId, LinkEndType
+    from tudatpy.estimation.observable_models_setup.links import (
+        LinkDefinition,
+        LinkEndId,
+        LinkEndType,
+    )
     from tudatpy.estimation.observable_models_setup.model_settings import (
         ObservableType,
         ObservationModelSettings,
@@ -53,14 +58,9 @@ if TYPE_CHECKING:
     )
 
     ObservationModels = list[ObservationModelSettings | list[ObservationModelSettings]]
+    ParameterSettings = list[EstimatableParameterSettings | list[EstimatableParameterSettings]]
 
 RUNNER_CONTRACT_PATH = CONTRACT_ROOT / "json_interface" / "runner.json"
-
-_PARAMETER_SETTINGS_TYPE = (
-    "dynamics.parameters_setup.estimatable_parameter_settings"
-    "|dynamics.parameters_setup.estimatable_parameter_settings_list"
-)
-_MODEL_SETTINGS_TYPE = "estimation.observable_models_setup.model_settings"
 
 
 def _flatten(items: list[Any]) -> list[Any]:
@@ -69,19 +69,19 @@ def _flatten(items: list[Any]) -> list[Any]:
     return [item for entry in items for item in (entry if isinstance(entry, list) else [entry])]
 
 
-def _convert_list(
-    values: Any,
-    type_expression: str,
-    path: str,
-    factory_context: dict[str, dict[str, Any]] | None = None,
-) -> list[Any]:
-    """Convert each list item, flattening items whose factory returns a list."""
+def _link_definitions(
+    observations: ObservationDataset, observable_type: str
+) -> list[LinkDefinition]:
+    """Return the link definitions of all observations of one observable type in a dataset."""
 
-    converted = []
-    for index, value in enumerate(values if isinstance(values, list) else [values]):
-        item = convert_settings(value, type_expression, f"{path}[{index}]", factory_context)
-        converted.extend(item if isinstance(item, list) else [item])
-    return converted
+    from tudatpy.estimation.observable_models_setup.model_settings import ObservableType
+
+    return observations.link_definitions_for_observable(ObservableType.__members__[observable_type])
+
+
+# Variables that a step can add to the workspace besides its inputs: for each key of the variable's type in the
+# contract, such as an observable type, the value that follows from the result of the step
+_VARIABLES_FROM_RESULT = {"link_definitions": _link_definitions}
 
 
 def load_spice_kernels(standard_kernels: bool = True, kernel_files: list[str] = []) -> None:
@@ -95,19 +95,12 @@ def load_spice_kernels(standard_kernels: bool = True, kernel_files: list[str] = 
         spice.load_kernel(kernel_file)
 
 
-def create_bodies(settings: Any) -> SystemOfBodies:
-    """Create a system of bodies from a ``body_list_settings`` definition."""
+def create_bodies(settings: BodyListSettings) -> SystemOfBodies:
+    """Create a system of bodies."""
 
     from tudatpy.dynamics import environment_setup
 
-    return environment_setup.create_system_of_bodies(
-        convert_settings(
-            settings,
-            "dynamics.environment_setup.body_list_settings",
-            "settings",
-            body_list_settings_context(settings),
-        )
-    )
+    return environment_setup.create_system_of_bodies(settings)
 
 
 def create_propagator_settings(settings: PropagatorSettings) -> PropagatorSettings:
@@ -125,19 +118,13 @@ def propagate(bodies: SystemOfBodies, propagator_settings: PropagatorSettings) -
 
 
 def create_parameters(
-    bodies: SystemOfBodies, propagator_settings: PropagatorSettings, settings: Any
+    bodies: SystemOfBodies, propagator_settings: PropagatorSettings, settings: ParameterSettings
 ) -> EstimatableParameterSet:
     """Create the set of parameters to estimate."""
 
     from tudatpy.dynamics import parameters_setup
 
-    parameter_settings = _convert_list(
-        settings,
-        _PARAMETER_SETTINGS_TYPE,
-        "settings",
-        {"initial_states": {"bodies": bodies, "propagator_settings": propagator_settings}},
-    )
-    return parameters_setup.create_parameter_set(parameter_settings, bodies, propagator_settings)
+    return parameters_setup.create_parameter_set(_flatten(settings), bodies, propagator_settings)
 
 
 def perturb_parameters(parameters: EstimatableParameterSet, offsets: list[float]) -> None:
@@ -150,33 +137,10 @@ def perturb_parameters(parameters: EstimatableParameterSet, offsets: list[float]
     parameters.parameter_vector = parameters.parameter_vector + offsets
 
 
-def create_observation_models(
-    settings: Any, observations: ObservationDataset | None = None
-) -> list[ObservationModelSettings]:
-    """Create a list of observation model settings, from a list of definitions with their ``link_ends``, or from an
-    object with one definition without ``link_ends`` per observable type (such as ``"angular_position_type"``). The
-    latter are created for every link of that observable type in ``observations``, so that the links are not
-    written in the setup; observable types without observations are skipped."""
+def create_observation_models(settings: ObservationModels) -> ObservationModels:
+    """Store observation model settings in the workspace."""
 
-    from tudatpy.estimation.observable_models_setup.model_settings import ObservableType
-
-    observable_types = ObservableType.__members__
-    if not isinstance(settings, dict) or not settings.keys() <= observable_types.keys():
-        return _convert_list(settings, _MODEL_SETTINGS_TYPE, "settings")
-    if observations is None:
-        raise JSONSettingsValidationError(
-            "Observation models given per observable type require 'observations'"
-        )
-    return [
-        convert_settings(
-            model,
-            _MODEL_SETTINGS_TYPE,
-            f"settings.{name}",
-            {next(iter(model)) if isinstance(model, dict) else model: {"link_ends": link_ends}},
-        )
-        for name, model in settings.items()
-        for link_ends in observations.link_definitions_for_observable(observable_types[name])
-    ]
+    return settings
 
 
 def create_estimator(
@@ -379,36 +343,26 @@ def create_and_run_estimation(
     bodies: SystemOfBodies,
     observations: ObservationDataset,
     propagator_settings: PropagatorSettings,
-    parameter_settings: Any,
-    observation_model_settings: Any,
-    prefit_filter_settings: Any = None,
+    parameter_settings: ParameterSettings,
+    observation_model_settings: ObservationModels,
+    prefit_filter_settings: Callable[[], None] | None = None,
     maximum_iterations: int = 5,
     apriori_sigmas: list[float] = [],
     outlier_rejection_settings: OutlierRejectionSettings | None = None,
     reintegrate_variational_equations: bool = True,
 ) -> EstimationOutput:
-    """Perform an estimation from settings only, combining :func:`create_propagator_settings`,
-    :func:`create_parameters`, :func:`create_observation_models`, :func:`create_estimator` and :func:`estimate`.
-    If ``prefit_filter_settings`` is given, a definition of :func:`reject_outliers` without its ``observations``,
-    ``bodies`` and ``observation_models``, outliers are first removed from ``observations``, with the residuals of
-    the initial orbit: the one propagated with the a priori parameters. Use the separate steps if their other
-    results are needed by another step."""
+    """Perform an estimation from settings only, combining :func:`create_parameters`, :func:`create_estimator` and
+    :func:`estimate`. ``prefit_filter_settings`` is a call of :func:`reject_outliers`, which is run after the
+    estimator is created: outliers are then removed with the residuals of the initial orbit, the one propagated with
+    the a priori parameters. Use the separate steps if their other results are needed by another step.
+    """
 
-    observation_models = create_observation_models(observation_model_settings, observations)
     parameters = create_parameters(bodies, propagator_settings, parameter_settings)
-    estimator = create_estimator(bodies, parameters, propagator_settings, observation_models)
+    estimator = create_estimator(
+        bodies, parameters, propagator_settings, observation_model_settings
+    )
     if prefit_filter_settings is not None:
-        supplied = {
-            "observations": observations,
-            "bodies": bodies,
-            "observation_models": observation_models,
-        }
-        convert_settings(
-            prefit_filter_settings,
-            "json_interface.runner",
-            "prefit_filter_settings",
-            {"reject_outliers": supplied},
-        )
+        prefit_filter_settings()
     return estimate(
         estimator,
         observations,
@@ -422,7 +376,7 @@ def create_and_run_estimation(
 def create_and_run_self_consistent_estimation(
     bodies: SystemOfBodies,
     propagator_settings: PropagatorSettings,
-    parameter_settings: Any,
+    parameter_settings: ParameterSettings,
     observation_model_settings: ObservationModels,
     simulation_settings: list[ObservationSimulationSettings | list[ObservationSimulationSettings]],
     gaussian_noise: dict[ObservableType, float] = {},
@@ -475,7 +429,8 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
         Each ``${name}`` in a string of the steps, object keys included, is
         replaced by the variable ``name``, or, if ``name`` is the ``output`` of
         a step, by that step's result when the step using it runs; a name may
-        not be both. ``variables`` is optional. ``$ref``
+        not be both. With ``add_to_workspace``, a step adds other variables that
+        its contract allows, under the names given there. ``variables`` is optional. ``$ref``
         objects are resolved relative to the file containing them, and relative
         file paths used by the steps relative to the setup file. The optional
         ``"custom_steps": {"module": "steps.py", "contract": "steps.json"}``
@@ -486,14 +441,19 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
     Returns
     -------
     dict[str, Any]
-        Workspace: the results of the steps that have an ``output`` name, by that name.
+        Workspace: the results of the steps that have an ``output`` name, by that name,
+        and the variables from ``add_to_workspace``.
 
     Raises
     ------
     JSONSettingsValidationError
         If the setup, or a file that it refers to, is invalid; all problems are
         listed before the first step runs (see
-        :func:`~tudatpy.json_interface.validate_setup`).
+        :func:`~tudatpy.json_interface.validate_setup`). Also if a step finds
+        such a problem while it runs.
+    RuntimeError
+        If a step fails for another reason. The message gives the step and the
+        original (Tudat) exception, which is also the ``__cause__``.
     """
 
     setup_path = Path(setup_path).resolve()
@@ -515,6 +475,7 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
         custom_contract = load_contract(
             setup_path.parent / custom_steps["contract"], custom_module, type_modules
         )
+        compare_contract_with_module(custom_contract, custom_module)
         step_sources.update(dict.fromkeys(custom_contract, (custom_module, custom_contract)))
     workspace: dict[str, Any] = {}
 
@@ -523,34 +484,46 @@ def run_setup(setup_path: str | Path) -> dict[str, Any]:
     try:
         for index, step in enumerate(steps):
             ((step_name, arguments),) = ({step: {}} if isinstance(step, str) else step).items()
-            path = f"setup.steps[{index}]"
+            path = f"setup.steps[{index}].{step_name}"
             step_module, step_contract = step_sources[step_name]
-            arguments = substitute_variables(
-                dict(arguments or {}),
-                {
-                    name: value.tolist() if hasattr(value, "tolist") else value
-                    for name, value in (variables | workspace).items()
-                },
-                f"{path}.{step_name}",
-                strict=True,
-            )
-            # The output name belongs to the runner, not to the step function. A step returning several
-            # results names them in a list (null discards a result).
-            output = arguments.pop("output", None)
+            entry = step_contract[step_name]
             try:
-                result = create_settings_object(
-                    {step_name: arguments}, step_contract, step_module, type_modules, path
-                )
-            except JSONSettingsValidationError as error:
-                if str(error).startswith(path):
-                    raise
-                raise JSONSettingsValidationError(f"{path}.{step_name}: {error}") from error
-            if not isinstance(output, list):
-                output, result = [output], [result]
-            elif len(result) != len(output):
-                raise JSONSettingsValidationError(
-                    f"{path}.{step_name} does not return the {len(output)} results named in its output"
-                )
+                # These belong to the runner, not to the step function
+                arguments = dict(arguments or {})
+                output = arguments.pop("output", None)
+                added = arguments.pop("add_to_workspace", {})
+                inputs = {}
+                # In the order of the contract: an input can use those that were added to the workspace before it
+                for name, type_expression in entry.properties.items():
+                    values = {
+                        key: value.tolist() if hasattr(value, "tolist") else value
+                        for key, value in (variables | workspace).items()
+                    }
+                    given = arguments.get(name, entry.optional.get(name))
+                    value = substitute_variables(given, values, f"{path}.{name}", strict=True)
+                    if value is None:
+                        continue  # The step function has the default
+                    inputs[name] = convert_settings(value, type_expression, f"{path}.{name}")
+                    if name in added:
+                        workspace[added[name]] = inputs[name]
+                result = getattr(step_module, step_name)(**inputs)
+                for name in added.keys() - entry.properties.keys():
+                    for key, variable in added[name].items():
+                        workspace[variable] = _VARIABLES_FROM_RESULT[name](result, key)
+                # A step returning several results names them in a list (null discards a result)
+                output = output if isinstance(output, list) else [output]
+                result = [result] if len(output) == 1 else result
+                if len(result) != len(output):
+                    raise JSONSettingsValidationError(
+                        f"The step does not return the {len(output)} results named in its output"
+                    )
+            except Exception as error:
+                is_json_error = isinstance(error, JSONSettingsValidationError)
+                raise (JSONSettingsValidationError if is_json_error else RuntimeError)(
+                    f"Step {index + 1} of {len(steps)} in {setup_path}, {step_name}, failed:\n"
+                    + ("" if is_json_error else f"{type(error).__name__}: ")
+                    + str(error)
+                ) from error
             workspace.update(
                 {name: value for name, value in zip(output, result) if name is not None}
             )

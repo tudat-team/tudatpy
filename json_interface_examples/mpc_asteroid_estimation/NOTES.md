@@ -29,8 +29,8 @@ JPL Horizons); the estimation output goes to `output/`. No pre-processing:
 - `create_and_run_estimation` creates everything the estimation needs and runs it:
   - the initial guess is taken from the target's Horizons ephemeris (body settings,
     `jpl_horizons`), with `translational_with_initial_states_from_environment` in `propagator_settings.json`;
-  - the observation models (`observation_models.json`, per observable type) are created for each
-    observatory in the data.
+  - the observation models (`observation_models.json`) are created for each observatory in the data:
+    `create_observation_dataset` adds the links to the workspace as `angular_position_links`.
 
 ## Deviations from the original example
 - Initial guess: Horizons state (instead of the SPICE state of `codes_300ast_20100725.bsp`,

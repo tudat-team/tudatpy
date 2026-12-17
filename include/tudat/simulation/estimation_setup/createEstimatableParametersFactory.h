@@ -3546,8 +3546,23 @@ std::shared_ptr< estimatable_parameters::EstimatableParameterSet< InitialStatePa
 
     for( unsigned int i = 0; i < parameterNames.size( ); i++ )
     {
+        // Create initial dynamical parameters of all propagated bodies.
+        if( std::dynamic_pointer_cast< PropagatedInitialStatesParameterSettings >( parameterNames.at( i ) ) != nullptr )
+        {
+            if( propagatorSettings == nullptr )
+            {
+                throw std::runtime_error(
+                        "Error when creating estimated parameters, initial states from propagator settings require propagator settings." );
+            }
+            for( const auto& initialStateSettings :
+                 getInitialStateParameterSettings< InitialStateParameterType, TimeType >( propagatorSettings, bodies ) )
+            {
+                initialDynamicalParametersToEstimate.push_back(
+                        createInitialDynamicalStateParameterToEstimate< InitialStateParameterType >( bodies, initialStateSettings ) );
+            }
+        }
         // Create initial dynamical parameters.
-        if( isParameterDynamicalPropertyInitialState( parameterNames.at( i )->parameterType_.first ) )
+        else if( isParameterDynamicalPropertyInitialState( parameterNames.at( i )->parameterType_.first ) )
         {
             initialDynamicalParametersToEstimate.push_back(
                     createInitialDynamicalStateParameterToEstimate< InitialStateParameterType >( bodies, parameterNames.at( i ) ) );

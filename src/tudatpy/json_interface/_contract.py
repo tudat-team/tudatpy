@@ -7,6 +7,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from functools import partial
 from importlib import import_module
 from inspect import Parameter, signature
 from pathlib import Path
@@ -24,6 +25,10 @@ class JSONSettingsValidationError(ValueError):
     """
 
 
+class _RejectedByTudat(JSONSettingsValidationError):
+    """Report that a Tudat function was called with inputs that agree with its contract, but raised an exception."""
+
+
 @dataclass(frozen=True)
 class ContractEntry:
     """Store the validated contract for one settings factory.
@@ -39,15 +44,11 @@ class ContractEntry:
     unsupported : frozenset[str]
         Declared factory inputs that remain part of the shared data model but
         cannot currently be supplied through the JSON interface.
-    converted_by_step : frozenset[str]
-        For a runner step: settings to which the step adds inputs itself (those in
-        the ``supplied`` section of the contract). The step gets these as JSON.
     """
 
     properties: dict[str, str]
     optional: dict[str, Any]
     unsupported: frozenset[str]
-    converted_by_step: frozenset[str] = frozenset()
 
 
 _TYPE_PATTERN = re.compile(
@@ -57,13 +58,14 @@ _CONTAINER_PATTERN = re.compile(r"\[(?P<size>\d*)\]|\{(?P<key>\w*)\}")
 _VARIABLE_PATTERN = re.compile(r"\$\{(\w+)\}")
 _BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "string"}
 # Sections of a contract entry. The last three are for runner steps: the results by name, the inputs that the step
-# changes, and the inputs that it adds to given settings.
+# changes, and the variables that it can add to the workspace.
 _CONTRACT_SECTIONS = {"properties", "optional", "unsupported"} | {
     "returns",
     "modifies",
-    "supplied",
+    "workspace_variables",
 }
-CONTRACT_ROOT = Path(__file__).parent / "contracts"
+# An editable install only links the Python files, so the contracts are found from the linked file
+CONTRACT_ROOT = Path(__file__).resolve().parent / "contracts"
 DEFAULT_TYPE_MODULE_NAMES = (
     "tudatpy.dynamics",
     "tudatpy.estimation",
@@ -136,10 +138,13 @@ def substitute_variables(
         return _VARIABLE_PATTERN.sub(replace, text)
 
     if isinstance(value, list):
-        return [
-            substitute_variables(item, variables, f"{path}[{index}]", strict)
-            for index, item in enumerate(value)
-        ]
+        items = []
+        for index, item in enumerate(value):
+            substituted = substitute_variables(item, variables, f"{path}[{index}]", strict)
+            # Settings repeated with $for_each become separate items of the list
+            repeated = isinstance(item, dict) and "$for_each" in item
+            items += substituted if repeated and isinstance(substituted, list) else [substituted]
+        return items
     if isinstance(value, dict) and "$for_each" in value:
         return _substitute_for_each(value, variables, path, strict)
     if isinstance(value, dict):
@@ -160,19 +165,35 @@ def substitute_variables(
 def _substitute_for_each(
     value: dict[str, Any], variables: dict[str, Any], path: str, strict: bool
 ) -> Any:
-    """Replace ``{"$for_each": entries, "settings": ...}`` by the list with the settings for each entry, an object
-    with the values of the ``${name}`` references in the settings. If the entries are the result of a step that
-    has not run yet, only ``variables`` are substituted."""
+    """Replace ``{"$for_each": entries, "settings": ...}`` by the list with the settings for each entry. The entries
+    are an object with a list of values for each ``${name}`` in the settings, such as ``{"link_ends": "${links}"}``,
+    or a list of objects with one value for each name. If they are the result of a step that has not run yet, only
+    ``variables`` are substituted."""
 
     if value.keys() != {"$for_each", "settings"}:
         raise JSONSettingsValidationError(f"{path} must contain only '$for_each' and 'settings'")
     entries = substitute_variables(value["$for_each"], variables, path, strict)
-    if isinstance(entries, str) and _VARIABLE_PATTERN.fullmatch(entries):
-        settings = substitute_variables(value["settings"], variables, path)
+    names = entries.keys() if isinstance(entries, dict) else set()
+    lists = entries.values() if isinstance(entries, dict) else [entries]
+    if any(isinstance(item, str) and _VARIABLE_PATTERN.fullmatch(item) for item in lists):
+        settings = value["settings"]
+        if not variables.keys() & names:
+            settings = substitute_variables(settings, variables, path)
         return {"$for_each": entries, "settings": settings}
+    if isinstance(entries, dict):
+        if not all(
+            hasattr(item, "__iter__") and not isinstance(item, (str, dict)) for item in lists
+        ):
+            raise JSONSettingsValidationError(f"{path}.$for_each must give a list for each name")
+        if len({len(item) for item in lists if isinstance(item, list)}) > 1:
+            raise JSONSettingsValidationError(f"{path}.$for_each has lists of different lengths")
+        entries = [dict(zip(names, values)) for values in zip(*lists)]
     if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
-        raise JSONSettingsValidationError(f"{path}.$for_each must be a list of objects")
-    clashes = variables.keys() & {name for entry in entries for name in entry}
+        raise JSONSettingsValidationError(
+            f"{path}.$for_each must be a list of objects; if it is the result of a step, the contract of "
+            "the step must give the names of their values in 'returns'"
+        )
+    clashes = variables.keys() & {*names, *(name for entry in entries for name in entry)}
     if clashes:
         raise JSONSettingsValidationError(
             f"{path}.$for_each uses names that are already defined: {sorted(clashes)}"
@@ -384,6 +405,40 @@ def _find_named_type(type_name: str, type_modules: tuple[ModuleType, ...]) -> An
     return next(iter(unique_matches.values()))
 
 
+def body_list_settings_context(document: Any) -> dict[str, dict[str, str]]:
+    """Return the runtime context for creating body-list settings from a JSON document.
+
+    Parameters
+    ----------
+    document : Any
+        JSON document holding one ``body_list_settings`` factory.
+
+    Returns
+    -------
+    dict[str, dict[str, str]]
+        Global frame origin and orientation for every nested ``body_settings``
+        call, or an empty context if the document does not define them.
+    """
+
+    # A default body is constructed before the enclosing BodyListSettings
+    # object exists. Its default ephemeris and rotation settings must already
+    # use the global frame declared at the body-list level. These two values are
+    # therefore injected into every nested body_settings call as context instead
+    # of duplicating them in each body JSON document.
+    arguments = document.get("body_list_settings", {}) if isinstance(document, dict) else {}
+    if isinstance(arguments, dict):
+        origin = arguments.get("global_frame_origin")
+        orientation = arguments.get("global_frame_orientation")
+        if isinstance(origin, str) and isinstance(orientation, str):
+            return {
+                "body_settings": {
+                    "base_frame_origin": origin,
+                    "base_frame_orientation": orientation,
+                }
+            }
+    return {}
+
+
 def _convert_scalar(
     value: Any,
     type_name: str,
@@ -486,6 +541,14 @@ def _convert_scalar(
                 for name, item in value.items()
                 if item is not None
             }
+        if type_name.startswith("json_interface."):
+            # A step given as input of another step, which runs it at the right moment
+            step_function, arguments = prepare_call(
+                value, contract, factory_module, type_modules, path, contract_root
+            )
+            return partial(step_function, **arguments)
+        if type_name == "dynamics.environment_setup.body_list_settings":
+            factory_context = body_list_settings_context(value)
         return create_settings_object(
             value,
             contract,
@@ -552,6 +615,8 @@ def _convert_value(
                     contract_root,
                     factory_context,
                 )
+            except _RejectedByTudat:
+                raise  # The value is of this type, so the other alternatives do not apply
             except JSONSettingsValidationError as error:
                 errors.append(str(error))
         raise JSONSettingsValidationError(
@@ -734,8 +799,6 @@ def load_contract(
             typed_properties,
             optional,
             frozenset(unsupported),
-            # "name{}" stands for the settings given per key
-            frozenset(name.removesuffix("{}") for name in entry.get("supplied", {})),
         )
 
     return contract
@@ -881,6 +944,15 @@ def validate_contract_against_module(
         import_module(name) for name in (type_module_names or default_type_modules)
     )
     contract = load_contract(contract_path, factory_module, type_modules)
+    compare_contract_with_module(contract, factory_module)
+    return len(contract)
+
+
+def compare_contract_with_module(
+    contract: dict[str, ContractEntry], factory_module: ModuleType
+) -> None:
+    """Raise a :class:`JSONSettingsValidationError` if the inputs or defaults in a contract differ from those of the
+    functions in a module."""
 
     for factory_name, entry in contract.items():
         factory = getattr(factory_module, factory_name)
@@ -915,8 +987,6 @@ def validate_contract_against_module(
                     f"Factory {factory_name!r}: the default of {name!r} is {default!r} in the "
                     f"contract, but {defaults[name]!r} in the module"
                 )
-
-    return len(contract)
 
 
 def validate_all_contracts(contract_root: str | Path = CONTRACT_ROOT) -> int:
@@ -1032,6 +1102,27 @@ def create_settings_object(
         runtime context, fails conversion, or is rejected by Tudat.
     """
 
+    factory, arguments = prepare_call(
+        definition, contract, factory_module, type_modules, path, contract_root, factory_context
+    )
+    try:
+        return factory(**arguments)
+    except (TypeError, ValueError) as error:
+        raise _RejectedByTudat(f"Tudat rejected {path}.{factory.__name__}: {error}") from error
+
+
+def prepare_call(
+    definition: Any,
+    contract: dict[str, ContractEntry],
+    factory_module: ModuleType,
+    type_modules: tuple[ModuleType, ...],
+    path: str,
+    contract_root: Path = CONTRACT_ROOT,
+    factory_context: Mapping[str, Mapping[str, Any]] | None = None,
+) -> tuple[Any, dict[str, Any]]:
+    """Return the function named in a settings definition and its converted arguments, without calling it; see
+    :func:`create_settings_object`."""
+
     # A bare factory name is shorthand for a zero-argument invocation.
     if isinstance(definition, str):
         definition = {definition: {}}
@@ -1096,17 +1187,13 @@ def create_settings_object(
     # consequently delegate to the Tudat factory default.
     values = {**entry.optional, **arguments}
     converted_arguments = {
-        name: (
-            value
-            if name in entry.converted_by_step
-            else _convert_value(
-                value,
-                entry.properties[name],
-                f"{path}.{factory_name}.{name}",
-                type_modules,
-                contract_root,
-                factory_context,
-            )
+        name: _convert_value(
+            value,
+            entry.properties[name],
+            f"{path}.{factory_name}.{name}",
+            type_modules,
+            contract_root,
+            factory_context,
         )
         for name, value in values.items()
         if name not in entry.unsupported
@@ -1119,12 +1206,7 @@ def create_settings_object(
         raise JSONSettingsValidationError(
             f"Context duplicates JSON properties for {qualified_name}: {sorted(overlap)}"
         )
-    try:
-        return factory(**converted_arguments, **context_arguments)
-    except (TypeError, ValueError) as error:
-        raise JSONSettingsValidationError(
-            f"Tudat rejected {path}.{factory_name}: {error}"
-        ) from error
+    return factory, {**converted_arguments, **context_arguments}
 
 
 def module_name_from_contract(contract_path: str | Path) -> str:
@@ -1255,7 +1337,7 @@ def load_settings(
         Runtime-only keyword arguments to inject into selected factories.
     workspace : Mapping[str, Any] or None, optional
         Values and objects, such as a system of bodies, to which the document refers
-        as ``${name}``.
+        as ``${name}``. A reference to any other name is an error.
 
     Returns
     -------
@@ -1279,8 +1361,7 @@ def load_settings(
     # bare factory-name string is the universal shorthand for invoking a
     # factory without explicitly supplied arguments.
     document = read_json_document(settings_path)
-    if workspace is not None:
-        document = substitute_variables(document, dict(workspace), "settings", strict=True)
+    document = substitute_variables(document, dict(workspace or {}), "settings", strict=True)
     return _convert_settings_tree(
         document,
         contract,
@@ -1295,7 +1376,6 @@ def convert_settings(
     value: Any,
     type_expression: str,
     path: str = "settings",
-    factory_context: dict[str, dict[str, Any]] | None = None,
 ) -> Any:
     """Convert an already-read JSON value to the type named by a contract type expression.
 
@@ -1309,8 +1389,6 @@ def convert_settings(
         ``"estimation.observable_models_setup.model_settings[]"``.
     path : str, optional
         Logical location of ``value`` used in validation errors.
-    factory_context : dict[str, dict[str, Any]] or None, optional
-        Runtime-only keyword arguments to inject into selected factories.
 
     Returns
     -------
@@ -1324,6 +1402,4 @@ def convert_settings(
     """
 
     type_modules = tuple(import_module(name) for name in DEFAULT_TYPE_MODULE_NAMES)
-    return _convert_value(
-        value, type_expression, path, type_modules, CONTRACT_ROOT, factory_context
-    )
+    return _convert_value(value, type_expression, path, type_modules)

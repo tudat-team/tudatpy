@@ -1,8 +1,4 @@
 {
-  "$for_each": {"$ref": "link_definitions.json"},
-  "settings": {
-    "cartesian_position": {
-      "link_ends": {"link_definition": "${link_definition}"}
-    }
-  }
+  "$for_each": {"link_ends": {"$ref": "link_definitions.json"}},
+  "settings": {"cartesian_position": {"link_ends": "${link_ends}"}}
 }

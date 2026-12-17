@@ -542,6 +542,37 @@ void expose_parameters_setup( py::module& m )
 
      )doc" );
 
+    m.def( "initial_states_from_propagator_settings",
+           &tep::initialStatesFromPropagatorSettings,
+           R"doc(
+
+ Function for creating parameter settings for the initial states of all propagated bodies.
+
+ Function for creating parameter settings for the same initial states as :func:`~tudatpy.dynamics.parameters_setup.initial_states`, without
+ providing the bodies and propagator settings. Which initial states are estimated (single/multi/hybrid-arc; translational/rotational/... dynamics)
+ is determined from the propagator settings that are provided to :func:`~tudatpy.dynamics.parameters_setup.create_parameter_set`.
+ This function returns a single settings object, which can be used directly in a list of parameter settings.
+
+ Returns
+ -------
+ :class:`~tudatpy.dynamics.parameters_setup.EstimatableParameterSettings`
+     Settings for the initial states of all propagated bodies.
+
+ Examples
+ --------
+ .. code-block:: python
+
+     from tudatpy.dynamics import parameters_setup
+
+     # Estimate the initial states of all propagated bodies, and the gravitational parameter of Jupiter
+     parameter_settings = [
+         parameters_setup.initial_states_from_propagator_settings(),
+         parameters_setup.gravitational_parameter("Jupiter"),
+     ]
+     parameter_set = parameters_setup.create_parameter_set(parameter_settings, bodies, propagator_settings)
+
+     )doc" );
+
     // ###############    Vehicle Model Parameters
     // ################################
 

@@ -22,16 +22,6 @@ types `{float}` and `{int}`). Tuples are written as arrays (contract type
 |---|---|
 | `tudatpy.math.interpolators.InterpolatorGenerationSettings` | `dynamics.environment_setup.rotation_model.gcrs_to_itrs.cio_interpolation_settings`; `tdb_to_tt_interpolation_settings`; `short_term_eop_interpolation_settings` |
 
-## Inputs supplied from runtime context
-
-These inputs are live objects that are supplied from the runtime context when
-the settings are combined into models, not from JSON.
-
-| Runtime input | Contract factory inputs |
-|---|---|
-| `tudatpy.dynamics.environment.SystemOfBodies` (required) | `dynamics.parameters_setup.initial_states.bodies` |
-| Propagator settings (required) | `dynamics.parameters_setup.initial_states.propagator_settings` |
-
 ## Factories without a contract
 
 Settings factories with a required Python callable (the `custom_*` factories,

@@ -61,16 +61,46 @@ are resolved relative to the setup file.
 The contract ``contracts/json_interface/runner.json`` defines each step:
 ``properties`` and ``optional`` hold its inputs, their types and defaults, ``returns``
 its results by name, and ``modifies`` the inputs that the step changes, such as the
-bodies, whose ephemerides are replaced by the propagated orbit. ``supplied`` lists inputs
-of the given settings that the step adds itself, and that are therefore not in the file
-(for ``"name{}"``: only if the settings are given per key).
+bodies, whose ephemerides are replaced by the propagated orbit.
+
+A step can also add variables to the workspace besides its results, but only if the setup asks
+for it and gives them a name. ``workspace_variables`` in the contract lists the variables that a
+step can add, with their types: inputs of the step, converted to Tudat objects, or other objects
+such as the link definitions in a data set. The ``add_to_workspace`` property of the step gives
+the names:
+
+.. code-block:: json
+
+   {
+     "create_and_run_estimation": {
+       "output": "estimation_output",
+       "add_to_workspace": {
+         "observation_model_settings": "observation_models"
+       },
+       "bodies": "${bodies}",
+       "prefit_filter_settings": {
+         "reject_outliers": {
+           "observations": "${observations}",
+           "bodies": "${bodies}",
+           "observation_models": "${observation_models}",
+           "sigma_limit": 5.0
+         }
+       }
+     }
+   }
+
+From then on, they can be used like any other variable, also by the next inputs of the same step
+(in the order of the contract). If the type has a key, such as
+``"LinkDefinition[]{ObservableType}"``, a name is given for each key:
+``{"link_definitions": {"angular_position_type": "links"}}``.
 
 The contract of a class, such as ``contracts/dynamics/environment_setup/BodySettings.json``,
 lists the members of that class that can be given by name, for instance the models of each
 body in :func:`~tudatpy.dynamics.environment_setup.body_list_settings_from_defaults`.
 
 Before the first step runs, :func:`~tudatpy.json_interface.validate_setup` checks the
-complete setup with all its files, and reports all problems together.
+complete setup with all its files, and reports all problems together. If a step fails while
+it runs, the exception gives the step and the original (Tudat) exception.
 
 A setup may define ``"variables"``; each ``${name}`` in the setup (and in the
 files it includes) is replaced by the variable's value. ``${name}`` may also
@@ -80,11 +110,14 @@ it is inserted when the step that uses it runs. A name may not be both a
 variable and an output.
 
 In place of a list, ``{"$for_each": entries, "settings": ...}`` gives the settings
-once for each entry, for instance for each arc of a multi-arc propagation. Each entry
-is an object with the values of the ``${name}`` in these settings (for instance
-``initial_time`` and ``end_time``), whose names may not be those of a variable or
-an output. The entries may be the result of an earlier step, so that their number does
-not need to be known beforehand.
+once for each entry, for instance for each link or each arc. The entries are an object with
+a list of values for each ``${name}`` in these settings, such as
+``{"link_ends": "${links}"}``, or a list of objects with one value for each name. These names
+may not be those of a variable or an output. The values may be the result of an earlier step,
+whose contract then gives their names if it is a list of objects
+(``"returns": {"arcs": [{"start_time": "float", "end_time": "float"}]}``), so that their
+number does not need to be known beforehand. In a list, the repeated settings become separate
+items of that list.
 
 Logic that is specific to one setup, and that no built-in step provides, may be
 written as custom steps: ``"custom_steps": {"module": "steps.py", "contract":

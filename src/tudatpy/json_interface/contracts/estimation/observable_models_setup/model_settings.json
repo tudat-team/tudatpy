@@ -1,7 +1,7 @@
 {
   "one_way_range": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -16,7 +16,7 @@
   },
   "two_way_range": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -42,7 +42,7 @@
   },
   "n_way_range": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -68,7 +68,7 @@
   },
   "angular_position": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -83,7 +83,7 @@
   },
   "azimuth_elevation": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -98,7 +98,7 @@
   },
   "relative_angular_position": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -111,7 +111,7 @@
   },
   "pixel_coordinates": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -126,7 +126,7 @@
   },
   "cartesian_position": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "bias_settings": "estimation.observable_models_setup.biases"
     },
     "optional": {
@@ -135,7 +135,7 @@
   },
   "relative_cartesian_position": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "bias_settings": "estimation.observable_models_setup.biases"
     },
     "optional": {
@@ -144,7 +144,7 @@
   },
   "cartesian_velocity": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "bias_settings": "estimation.observable_models_setup.biases"
     },
     "optional": {
@@ -153,7 +153,7 @@
   },
   "euler_angles_313": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "bias_settings": "estimation.observable_models_setup.biases"
     },
     "optional": {
@@ -162,7 +162,7 @@
   },
   "one_way_doppler_instantaneous": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -187,7 +187,7 @@
   },
   "two_way_doppler_instantaneous": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -202,7 +202,7 @@
   },
   "one_way_doppler_averaged": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -215,7 +215,7 @@
   },
   "two_way_doppler_averaged": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -237,7 +237,7 @@
   },
   "n_way_doppler_averaged": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -261,7 +261,7 @@
   },
   "dsn_n_way_doppler_averaged": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -276,7 +276,7 @@
   },
   "two_way_doppler_instantaneous_frequency": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -289,7 +289,7 @@
   },
   "dsn_n_way_range": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -302,7 +302,7 @@
   },
   "differenced_time_of_arrival": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "time_difference_time_scale": "TimeScales",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
@@ -317,7 +317,7 @@
   },
   "differenced_frequency_of_arrival": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "time_difference_time_scale": "TimeScales",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
@@ -332,7 +332,7 @@
   },
   "doppler_measured_frequency": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -345,7 +345,7 @@
   },
   "one_way_doppler_measured_frequency": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -358,7 +358,7 @@
   },
   "position_angle": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -371,7 +371,7 @@
   },
   "separation_distance": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -384,7 +384,7 @@
   },
   "position_angle_and_separation": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"
@@ -397,7 +397,7 @@
   },
   "one_way_open_loop_doppler": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -422,7 +422,7 @@
   },
   "two_way_open_loop_doppler": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
@@ -437,7 +437,7 @@
   },
   "one_way_closed_loop_doppler": {
     "properties": {
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings"

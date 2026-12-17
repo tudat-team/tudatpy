@@ -1,5 +1,8 @@
 {
   "reject_outliers": {
+    "observations": "${observations}",
+    "bodies": "${bodies}",
+    "observation_models": "${observation_models}",
     "sigma_limit": 250.0
   }
 }

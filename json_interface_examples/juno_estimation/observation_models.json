@@ -1,6 +1,8 @@
 {
-  "dsn_n_way_averaged_doppler_type": {
+  "$for_each": {"link_ends": "${doppler_links}"},
+  "settings": {
     "dsn_n_way_doppler_averaged": {
+      "link_ends": "${link_ends}",
       "light_time_correction_settings": [
         {
           "first_order_relativistic_light_time_correction": {

@@ -1,18 +1,30 @@
-{
-  "angular_position_type": {
-    "angular_position": {
-      "light_time_correction_settings": {"$ref": "light_time_corrections.json"}
+[
+  {
+    "$for_each": {"link_ends": "${angular_position_links}"},
+    "settings": {
+      "angular_position": {
+        "link_ends": "${link_ends}",
+        "light_time_correction_settings": {"$ref": "light_time_corrections.json"}
+      }
     }
   },
-  "n_way_range_type": {
-    "n_way_range": {
-      "light_time_correction_settings": {"$ref": "light_time_corrections.json"},
-      "time_scale_for_observable": "utc_scale"
+  {
+    "$for_each": {"link_ends": "${range_links}"},
+    "settings": {
+      "n_way_range": {
+        "link_ends": "${link_ends}",
+        "light_time_correction_settings": {"$ref": "light_time_corrections.json"},
+        "time_scale_for_observable": "utc_scale"
+      }
     }
   },
-  "doppler_measured_frequency_type": {
-    "doppler_measured_frequency": {
-      "light_time_correction_settings": {"$ref": "light_time_corrections.json"}
+  {
+    "$for_each": {"link_ends": "${doppler_links}"},
+    "settings": {
+      "doppler_measured_frequency": {
+        "link_ends": "${link_ends}",
+        "light_time_correction_settings": {"$ref": "light_time_corrections.json"}
+      }
     }
   }
-}
+]

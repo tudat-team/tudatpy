@@ -27,7 +27,7 @@
         "bodies": "${bodies}",
         "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings.json"},
-        "parameter_settings": "initial_states",
+        "parameter_settings": "initial_states_from_propagator_settings",
         "observation_model_settings": {"$ref": "observation_models.json"}
       }
     },

@@ -25,6 +25,8 @@ Functions
 
    initial_states
 
+   initial_states_from_propagator_settings
+
    constant_drag_coefficient
 
    arcwise_constant_drag_coefficient
@@ -201,6 +203,8 @@ Functions
 .. autofunction:: tudatpy.dynamics.parameters_setup.create_parameter_set
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.initial_states
+
+.. autofunction:: tudatpy.dynamics.parameters_setup.initial_states_from_propagator_settings
 
 .. autofunction:: tudatpy.dynamics.parameters_setup.constant_drag_coefficient
 

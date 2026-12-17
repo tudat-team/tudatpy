@@ -2,7 +2,7 @@
   "tabulated_simulation_settings": {
     "properties": {
       "observable_type": "ObservableType",
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "simulation_times": "float[]",
       "reference_link_end_type": "LinkEndType",
       "viability_settings": "estimation.observations_setup.viability.observation_viability_settings[]",
@@ -17,7 +17,7 @@
   "linspaced_simulation_settings": {
     "properties": {
       "observable_type": "ObservableType",
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "start_time": "float",
       "end_time": "float",
       "number_of_observations": "int",
@@ -34,7 +34,7 @@
   "continuous_arc_simulation_settings": {
     "properties": {
       "observable_type": "ObservableType",
-      "link_ends": "estimation.observable_models_setup.links.link_definition",
+      "link_ends": "LinkDefinition|estimation.observable_models_setup.links.link_definition",
       "start_time": "float",
       "end_time": "float",
       "interval_between_observations": "float",

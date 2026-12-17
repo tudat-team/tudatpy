@@ -1,5 +1,5 @@
 [
-  "initial_states",
+  "initial_states_from_propagator_settings",
   {"gravitational_parameter": {"body": "Jupiter"}},
   {
     "spherical_harmonics_c_coefficients_block": {

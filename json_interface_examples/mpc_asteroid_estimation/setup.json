@@ -38,6 +38,11 @@
     {
       "create_observation_dataset": {
         "output": "observations",
+        "add_to_workspace": {
+          "link_definitions": {
+            "angular_position_type": "angular_position_links"
+          }
+        },
         "bodies": "${bodies}",
         "tracking_data": "${tracking_data}",
         "supplementary_data": "${supplementary_data}",
@@ -50,7 +55,7 @@
         "bodies": "${bodies}",
         "observations": "${observations}",
         "propagator_settings": {"$ref": "propagator_settings.json"},
-        "parameter_settings": "initial_states",
+        "parameter_settings": "initial_states_from_propagator_settings",
         "observation_model_settings": {"$ref": "observation_models.json"},
         "maximum_iterations": 6
       }

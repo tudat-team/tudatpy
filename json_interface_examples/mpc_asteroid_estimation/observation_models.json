@@ -1,5 +1,4 @@
 {
-  "angular_position_type": {
-    "angular_position": {}
-  }
+  "$for_each": {"link_ends": "${angular_position_links}"},
+  "settings": {"angular_position": {"link_ends": "${link_ends}"}}
 }

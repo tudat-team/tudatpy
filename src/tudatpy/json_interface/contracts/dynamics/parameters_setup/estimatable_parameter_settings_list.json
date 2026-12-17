@@ -1,13 +1,12 @@
 {
   "initial_states": {
     "properties": {
-      "propagator_settings": "any",
-      "bodies": "any",
+      "propagator_settings": "PropagatorSettings",
+      "bodies": "SystemOfBodies",
       "arc_initial_times": "float[]"
     },
     "optional": {
       "arc_initial_times": []
-    },
-    "unsupported": ["propagator_settings", "bodies"]
+    }
   }
 }

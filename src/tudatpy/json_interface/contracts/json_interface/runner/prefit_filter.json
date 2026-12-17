@@ -1,0 +1,14 @@
+{
+  "reject_outliers": {
+    "properties": {
+      "observations": "ObservationDataset",
+      "bodies": "SystemOfBodies",
+      "observation_models": "ObservationModelSettings[]",
+      "sigma_limit": "float",
+      "excluded_link_ends": "estimation.observable_models_setup.links.link_end_id[]{LinkEndType}"
+    },
+    "optional": {
+      "excluded_link_ends": {}
+    }
+  }
+}
