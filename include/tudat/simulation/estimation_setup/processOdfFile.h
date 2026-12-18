@@ -707,7 +707,7 @@ private:
                 continue;
             }
 
-            observation_models::LinkEnds linkEnds = getLinkEndsFromOdfBlock( rawDataBlocks.at( i ), spacecraftName_ );
+            observation_models::LinkEnds linkEnds = observation_models::getLinkEndsFromOdfBlock( rawDataBlocks.at( i ), spacecraftName_ );
 
             // Check if observation is valid and should be processed
             if( isObservationValid( rawDataBlocks.at( i ), linkEnds, currentObservableType ) )
