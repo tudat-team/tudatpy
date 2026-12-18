@@ -17,6 +17,7 @@
 #include <boost/algorithm/string/trim.hpp>
 
 #include "tudat/io/multiDimensionalArrayReader.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -237,7 +238,7 @@ void readCoefficientsFile( const std::string fileName,
                 std::vector< double > currentDataPoints;
                 for( unsigned int i = 0; i < vectorOfIndividualStrings.size( ); i++ )
                 {
-                    currentDataPoints.push_back( std::stod( vectorOfIndividualStrings.at( i ) ) );
+                    currentDataPoints.push_back( utilities::stringToDouble( vectorOfIndividualStrings.at( i ) ) );
                 }
                 independentVariables.push_back( currentDataPoints );
             }
@@ -266,7 +267,7 @@ void readCoefficientsFile( const std::string fileName,
                     // Parse data from current line into output matrix.
                     for( unsigned int i = 0; i < vectorOfIndividualStrings.size( ); i++ )
                     {
-                        coefficientBlock( numberOfDataLinesParsed, i ) = std::stod( vectorOfIndividualStrings.at( i ) );
+                        coefficientBlock( numberOfDataLinesParsed, i ) = utilities::stringToDouble( vectorOfIndividualStrings.at( i ) );
                     }
                     numberOfDataLinesParsed++;
                 }
@@ -378,7 +379,7 @@ int getNumberOfIndependentVariablesInCoefficientFile( const std::string& fileNam
                     vectorOfIndividualStrings, line, boost::algorithm::is_any_of( "\t ;, " ), boost::algorithm::token_compress_on );
             try
             {
-                numberOfIndependentVariables = std::stod( vectorOfIndividualStrings.at( 0 ) );
+                numberOfIndependentVariables = utilities::stringToDouble( vectorOfIndividualStrings.at( 0 ) );
             }
             catch( std::runtime_error const& )
             {

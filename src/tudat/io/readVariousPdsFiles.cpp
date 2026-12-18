@@ -9,6 +9,7 @@
  */
 
 #include "tudat/io/readVariousPdsFiles.h"
+#include "tudat/basics/utilities.h"
 #include "boost/algorithm/string.hpp"
 
 namespace tudat
@@ -72,11 +73,11 @@ std::pair< std::vector< double >, std::vector< double > > grailAntennaFileReader
                         "zero." );
             }
 
-            double switchTimeTbd = std::stod( vectorOfIndividualStrings.at( 0 ) );
-            double antennaPositionNorm = std::stod( vectorOfIndividualStrings.at( 2 ) );
-            double xAxisCosinus = std::stod( vectorOfIndividualStrings.at( 3 ) );
-            double yAxisCosinus = std::stod( vectorOfIndividualStrings.at( 4 ) );
-            double zAxisCosinus = std::stod( vectorOfIndividualStrings.at( 5 ) );
+            double switchTimeTbd = utilities::stringToDouble( vectorOfIndividualStrings.at( 0 ) );
+            double antennaPositionNorm = utilities::stringToDouble( vectorOfIndividualStrings.at( 2 ) );
+            double xAxisCosinus = utilities::stringToDouble( vectorOfIndividualStrings.at( 3 ) );
+            double yAxisCosinus = utilities::stringToDouble( vectorOfIndividualStrings.at( 4 ) );
+            double zAxisCosinus = utilities::stringToDouble( vectorOfIndividualStrings.at( 5 ) );
             Eigen::Vector3d antennaPosition =
                     antennaPositionNorm * ( Eigen::Vector3d( ) << xAxisCosinus, yAxisCosinus, zAxisCosinus ).finished( );
 
@@ -170,12 +171,12 @@ std::map< double, double > grailMassLevel0FileReader( const std::string massFile
             int day = std::stoi( individualStrDate.at( 1 ) );
             int hour = std::stoi( individualStrTime.at( 0 ) );
             int minutes = std::stoi( individualStrTime.at( 1 ) );
-            double seconds = stod( individualStrTime.at( 2 ) );
+            double seconds = utilities::stringToDouble( individualStrTime.at( 2 ) );
             double timeInSecondsUtc = basic_astrodynamics::timeFromDecomposedDateTime< double >( year, month, day, hour, minutes, seconds );
 
             double timeInSecondsTdb = earth_orientation::TerrestrialTimeScaleConverter( ).getCurrentTime< double >(
                     basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, timeInSecondsUtc, Eigen::Vector3d::Zero( ) );
-            double mass = std::stod( vectorOfIndividualStrings.at( 6 ) );
+            double mass = utilities::stringToDouble( vectorOfIndividualStrings.at( 6 ) );
             massHistory[ timeInSecondsTdb ] = mass;
         }
 
@@ -263,15 +264,17 @@ std::map< double, double > grailMassLevel1FileReader( const std::string massFile
             double timeTdb;
             if( dataLevel == "1a" )
             {
-                double timeUtcScet = std::stod( vectorOfIndividualStrings.at( 0 ) ) + std::stod( vectorOfIndividualStrings.at( 1 ) );
+                double timeUtcScet = utilities::stringToDouble( vectorOfIndividualStrings.at( 0 ) ) +
+                        utilities::stringToDouble( vectorOfIndividualStrings.at( 1 ) );
                 timeTdb = earth_orientation::TerrestrialTimeScaleConverter( ).getCurrentTime< double >(
                         basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, timeUtcScet, Eigen::Vector3d::Zero( ) );
             }
             if( dataLevel == "1b" )
             {
-                timeTdb = std::stod( vectorOfIndividualStrings.at( 0 ) ) + std::stod( vectorOfIndividualStrings.at( 1 ) );
+                timeTdb = utilities::stringToDouble( vectorOfIndividualStrings.at( 0 ) ) +
+                        utilities::stringToDouble( vectorOfIndividualStrings.at( 1 ) );
             }
-            double mass = std::stod( vectorOfIndividualStrings.at( 6 ) );
+            double mass = utilities::stringToDouble( vectorOfIndividualStrings.at( 6 ) );
 
             massHistory[ timeTdb ] = mass;
         }

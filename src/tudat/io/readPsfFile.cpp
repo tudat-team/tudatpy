@@ -23,6 +23,7 @@
 #include "tudat/astro/basic_astro/dateTime.h"
 #include "tudat/io/readTrackingTxtFile.h"
 #include "tudat/math/basic/mathematicalConstants.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -102,7 +103,7 @@ OpticalImageType parseOpticalImageTypeFromPsfToken( const std::string& raw )
 
 double toDouble( const std::string& s )
 {
-    return std::stod( trimCopy( s ) );
+    return utilities::stringToDouble( trimCopy( s ) );
 }
 int toInt( const std::string& s )
 {

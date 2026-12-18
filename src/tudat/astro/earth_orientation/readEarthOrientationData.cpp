@@ -19,6 +19,7 @@
 
 #include "tudat/astro/earth_orientation/readEarthOrientationData.h"
 #include "tudat/math/basic/mathematicalConstants.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -54,7 +55,7 @@ double parseEarthOrientationNumber( const std::string& text )
     double value = TUDAT_NAN;
     try
     {
-        value = std::stod( text, &consumed );
+        value = utilities::stringToDouble( text, &consumed );
     }
     catch( const std::exception& )
     {

@@ -72,6 +72,7 @@ set(ephemerides_HEADERS
 TUDAT_ADD_LIBRARY("ephemerides"
         "${ephemerides_SOURCES}"
         "${ephemerides_HEADERS}"
+        PUBLIC_LINKS tudat_basics
 #        PUBLIC_LINKS
 #        tudat_spice_interface
 #        tudat_reference_frames

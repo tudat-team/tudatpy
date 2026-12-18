@@ -18,6 +18,7 @@
 #include "tudat/io/basicInputOutput.h"
 #include "tudat/math/basic/legendrePolynomials.h"
 #include "tudat/astro/basic_astro/polyhedronFuntions.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -204,8 +205,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
             throw std::runtime_error( "Error when reading gravity field file, requested header index exceeds file contents" );
         }
 
-        gravitationalParameter = std::stod( vectorOfIndividualStrings[ gravitationalParameterIndex ] );
-        referenceRadius = std::stod( vectorOfIndividualStrings[ referenceRadiusIndex ] );
+        gravitationalParameter = utilities::stringToDouble( vectorOfIndividualStrings[ gravitationalParameterIndex ] );
+        referenceRadius = utilities::stringToDouble( vectorOfIndividualStrings[ referenceRadiusIndex ] );
     }
     else if( ( !( gravitationalParameterIndex >= 0 ) && ( referenceRadiusIndex >= 0 ) ) ||
              ( ( gravitationalParameterIndex >= 0 ) && !( referenceRadiusIndex >= 0 ) ) )
@@ -254,8 +255,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
                 else
                 {
                     // Read current degree and orde from line.
-                    currentDegree = static_cast< int >( std::round( std::stod( vectorOfIndividualStrings[ 0 ] ) ) );
-                    currentOrder = static_cast< int >( std::round( std::stod( vectorOfIndividualStrings[ 1 ] ) ) );
+                    currentDegree = static_cast< int >( std::round( utilities::stringToDouble( vectorOfIndividualStrings[ 0 ] ) ) );
+                    currentOrder = static_cast< int >( std::round( utilities::stringToDouble( vectorOfIndividualStrings[ 1 ] ) ) );
                     // Set cosine and sine coefficients for current degree and order.
                     if( currentDegree <= maximumDegree && currentOrder <= maximumOrder )
                     {
@@ -272,8 +273,8 @@ std::pair< double, double > readGravityFieldFile( const std::string& fileName,
                             }
                             isFirstLine = false;
                         }
-                        cosineCoefficients( currentDegree, currentOrder ) = std::stod( vectorOfIndividualStrings[ 2 ] );
-                        sineCoefficients( currentDegree, currentOrder ) = std::stod( vectorOfIndividualStrings[ 3 ] );
+                        cosineCoefficients( currentDegree, currentOrder ) = utilities::stringToDouble( vectorOfIndividualStrings[ 2 ] );
+                        sineCoefficients( currentDegree, currentOrder ) = utilities::stringToDouble( vectorOfIndividualStrings[ 3 ] );
                     }
                 }
             }
@@ -347,8 +348,8 @@ std::pair< double, double > readShadrGravityFieldFile( const std::string& fileNa
             const int order = std::stoi( fields.at( 1 ) );
             if( degree <= maximumDegree && order <= maximumOrder )
             {
-                cosineCoefficients( degree, order ) = std::stod( fields.at( 2 ) );
-                sineCoefficients( degree, order ) = std::stod( fields.at( 3 ) );
+                cosineCoefficients( degree, order ) = utilities::stringToDouble( fields.at( 2 ) );
+                sineCoefficients( degree, order ) = utilities::stringToDouble( fields.at( 3 ) );
             }
         }
     }
@@ -360,7 +361,7 @@ std::pair< double, double > readShadrGravityFieldFile( const std::string& fileNa
     }
 
     // Convert gravitational parameter and reference radius from km^3/s^2 and km to SI units
-    return std::make_pair( std::stod( header.at( 1 ) ) * 1.0E9, std::stod( header.at( 0 ) ) * 1.0E3 );
+    return std::make_pair( utilities::stringToDouble( header.at( 1 ) ) * 1.0E9, utilities::stringToDouble( header.at( 0 ) ) * 1.0E3 );
 }
 
 //! Function to create a gravity field model.

@@ -117,7 +117,7 @@ void DsnWeatherData::readSingleFileWeatherData( const std::string& weatherFile )
                 // Try to convert the characters associated with the current data field to a double
                 try
                 {
-                    value = std::stod( line.substr( weatherDataCharStart.at( i ), weatherDataCharLen.at( i ) ) );
+                    value = utilities::stringToDouble( line.substr( weatherDataCharStart.at( i ), weatherDataCharLen.at( i ) ) );
                 }
                 // If that fails, set data field to NAN
                 catch( ... )
@@ -187,9 +187,9 @@ void EstrackWeatherData::readSingleWeatherDataFile( const std::string& weatherFi
                     currentSplitLine, currentLine, boost::algorithm::is_any_of( " \t" ), boost::algorithm::token_compress_on );
             std::string utcString = currentSplitLine.at( 1 );
             double utc = basic_astrodynamics::DateTime::fromIsoString( utcString ).epoch< double >( );
-            double humidity = std::stod( currentSplitLine.at( 4 ) ) / 100.0;
-            double pressure = std::stod( currentSplitLine.at( 5 ) ) * 100.0;
-            double temperature = std::stod( currentSplitLine.at( 6 ) ) + 273.15;
+            double humidity = utilities::stringToDouble( currentSplitLine.at( 4 ) ) / 100.0;
+            double pressure = utilities::stringToDouble( currentSplitLine.at( 5 ) ) * 100.0;
+            double temperature = utilities::stringToDouble( currentSplitLine.at( 6 ) ) + 273.15;
             meteoMap[ utc ] = ( Eigen::VectorXd( 3 ) << humidity, pressure, temperature ).finished( );
         }
     }

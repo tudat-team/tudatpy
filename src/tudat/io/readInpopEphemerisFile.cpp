@@ -22,6 +22,7 @@
 #include "tudat/astro/ephemerides/tabulatedEphemeris.h"
 #include "tudat/math/interpolators/chebyshevApproximation.h"
 #include "tudat/io/readInpopEphemerisFile.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -95,9 +96,9 @@ std::map< double, std::vector< Eigen::Vector6d > > readInpopStateEphemeris( cons
             {
                 for( int j = 0; j < order; ++j )
                 {
-                    currentCoefficients[ j ]( i ) = std::stod( tokens.at( j + 2 ) ) * distanceMultiplier;
+                    currentCoefficients[ j ]( i ) = utilities::stringToDouble( tokens.at( j + 2 ) ) * distanceMultiplier;
                 }
-                currentStartTime = std::stod( tokens.at( 0 ) );
+                currentStartTime = utilities::stringToDouble( tokens.at( 0 ) );
             }
         }
 
@@ -112,7 +113,7 @@ std::map< double, std::vector< Eigen::Vector6d > > readInpopStateEphemeris( cons
             {
                 for( int j = 0; j < order; ++j )
                 {
-                    currentCoefficients[ j ]( i + 3 ) = std::stod( tokens.at( j + 2 ) ) * velocityMultiplier;
+                    currentCoefficients[ j ]( i + 3 ) = utilities::stringToDouble( tokens.at( j + 2 ) ) * velocityMultiplier;
                 }
             }
         }

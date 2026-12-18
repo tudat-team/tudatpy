@@ -10,6 +10,7 @@
 
 #include "tudat/io/readIonexFile.h"
 #include "tudat/astro/basic_astro/timeConversions.h"
+#include "tudat/basics/utilities.h"
 #include <fstream>
 #include <sstream>
 #include <iomanip>
@@ -91,7 +92,7 @@ Eigen::MatrixXd parseMapBlock( std::ifstream& file,
                     boost::algorithm::trim( val );
                     if( !val.empty( ) )
                     {
-                        values.push_back( std::stod( val ) * scaleFactor );
+                        values.push_back( utilities::stringToDouble( val ) * scaleFactor );
                     }
                 }
             }

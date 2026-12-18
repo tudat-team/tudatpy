@@ -8,6 +8,10 @@
  *    http://tudat.tudelft.nl/LICENSE.
  */
 
+#include <cmath>
+#include <limits>
+#include <locale>
+
 #include "tudat/basics/utilities.h"
 
 namespace tudat
@@ -91,9 +95,9 @@ std::map< std::string, Eigen::Vector3d > getMapFromFile< std::string, Eigen::Vec
             try
             {
                 namesAndPositions[ currentSplitLine.at( 0 ) ] =
-                        Eigen::Vector3d( std::stod( currentSplitLine.at( 1 + skipNumberOfEntries ) ),
-                                         std::stod( currentSplitLine.at( 2 + skipNumberOfEntries ) ),
-                                         std::stod( currentSplitLine.at( 3 + skipNumberOfEntries ) ) );
+                        Eigen::Vector3d( utilities::stringToDouble( currentSplitLine.at( 1 + skipNumberOfEntries ) ),
+                                         utilities::stringToDouble( currentSplitLine.at( 2 + skipNumberOfEntries ) ),
+                                         utilities::stringToDouble( currentSplitLine.at( 3 + skipNumberOfEntries ) ) );
             }
             catch( ... )
             {
@@ -154,6 +158,52 @@ std::map< std::string, std::string > getMapFromFile< std::string, std::string >(
     }
 
     return namesAndPositions;
+}
+
+//! Function to read a double from a string, always with a point as decimal separator
+double stringToDouble( const std::string& text, std::size_t* position )
+{
+    // Infinity and NaN, which std::stod reads but a stream does not
+    const std::size_t start = text.find_first_not_of( " \t\n\v\f\r" );
+    if( start != std::string::npos )
+    {
+        const bool hasSign = ( text[ start ] == '+' || text[ start ] == '-' );
+        const std::string word = text.substr( start + ( hasSign ? 1 : 0 ) );
+        for( const std::string special : { "infinity", "inf", "nan" } )
+        {
+            if( boost::algorithm::istarts_with( word, special ) )
+            {
+                if( position != nullptr )
+                {
+                    *position = start + ( hasSign ? 1 : 0 ) + special.size( );
+                }
+                const double value =
+                        ( special == "nan" ) ? std::numeric_limits< double >::quiet_NaN( ) : std::numeric_limits< double >::infinity( );
+                return ( text[ start ] == '-' ) ? -value : value;
+            }
+        }
+    }
+
+    // A stream with the classic locale reads a point as decimal separator, whatever the C locale
+    std::istringstream stream( text );
+    stream.imbue( std::locale::classic( ) );
+    double value = 0.0;
+    stream >> value;
+    if( stream.fail( ) )
+    {
+        // On overflow, the stream sets the largest value
+        if( std::fabs( value ) == std::numeric_limits< double >::max( ) )
+        {
+            throw std::out_of_range( "Error, number in \"" + text + "\" is out of the range of a double" );
+        }
+        throw std::invalid_argument( "Error, could not read a number from \"" + text + "\"" );
+    }
+
+    if( position != nullptr )
+    {
+        *position = stream.eof( ) ? text.size( ) : static_cast< std::size_t >( stream.tellg( ) );
+    }
+    return value;
 }
 
 }  // namespace utilities

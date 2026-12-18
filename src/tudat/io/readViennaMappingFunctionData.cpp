@@ -127,13 +127,13 @@ void readVMFFile( const std::string& fileName,
                     vmfData[ stationName ] = VMFData( );
                 }
 
-                double currentMjd = std::stod( currentSplitLine.at( 1 ) );
+                double currentMjd = utilities::stringToDouble( currentSplitLine.at( 1 ) );
                 int currentIndex = 2;
                 int currentStartIndex = currentIndex;
 
                 for( ; currentIndex < currentStartIndex + 4; currentIndex++ )
                 {
-                    currentDelayData[ currentIndex - currentStartIndex ] = std::stod( currentSplitLine.at( currentIndex ) );
+                    currentDelayData[ currentIndex - currentStartIndex ] = utilities::stringToDouble( currentSplitLine.at( currentIndex ) );
                 }
                 vmfData[ stationName ].delayData[ currentMjd ] = currentDelayData;
 
@@ -142,7 +142,8 @@ void readVMFFile( const std::string& fileName,
                     currentStartIndex = currentIndex;
                     for( ; currentIndex < currentStartIndex + 3; currentIndex++ )
                     {
-                        currentMeteoData[ currentIndex - currentStartIndex ] = std::stod( currentSplitLine.at( currentIndex ) );
+                        currentMeteoData[ currentIndex - currentStartIndex ] =
+                                utilities::stringToDouble( currentSplitLine.at( currentIndex ) );
                         switch( currentIndex - currentStartIndex )
                         {
                             case 0:
@@ -167,7 +168,7 @@ void readVMFFile( const std::string& fileName,
                     for( ; currentIndex < currentStartIndex + 4; currentIndex++ )
                     {
                         currentGradientData[ currentIndex - currentStartIndex ] =
-                                std::stod( currentSplitLine.at( currentIndex ) ) / 1000.0;  // convert mm to m
+                                utilities::stringToDouble( currentSplitLine.at( currentIndex ) ) / 1000.0;  // convert mm to m
                     }
                     vmfData[ stationName ].gradientData[ currentMjd ] = currentGradientData;
                 }

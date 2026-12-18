@@ -22,6 +22,7 @@
 #include <boost/algorithm/string.hpp>
 
 #include "tudat/astro/basic_astro/physicalConstants.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -76,7 +77,7 @@ static bool tryParseFixedWidthDouble( const std::string& line, const unsigned in
     {
         // Reject trailing characters and non-finite values before they enter a satellite state.
         std::size_t parsedCharacterCount = 0;
-        output = std::stod( value, &parsedCharacterCount );
+        output = utilities::stringToDouble( value, &parsedCharacterCount );
         return parsedCharacterCount == value.size( ) && std::isfinite( output );
     }
     catch( ... )
