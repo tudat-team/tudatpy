@@ -43,7 +43,7 @@
         "tabulated_pressure",
         "tabulated_temperature"
       ],
-      "specific_gas_constant": 287.0,
+      "specific_gas_constant": null,
       "ratio_of_specific_heats": 1.4
     }
   },
