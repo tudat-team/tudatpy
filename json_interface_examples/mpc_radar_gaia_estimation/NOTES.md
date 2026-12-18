@@ -82,11 +82,6 @@ observations after the prefit rejection, same epochs and weights, observation va
 observation sets) and the formal errors by 4.0e-13 (relative); without it (the setup), see the first deviation.
 The table below is from the earlier version.
 
-`mpc_radar_gaia_estimation_original.py` is the script with plots off, its key numbers and residual tables
-saved to `output/` (`original_*`), `ObservationDataset.get_data` adapted to the `ObservationDataField` enum of
-this tudatpy version, and `JSON_GAIA_CORRECTIONS=1` to apply only the solar light deflection to Gaia (as the
-setup). `output/json_*` are the same numbers from the setup.
-
 | Quantity | Original, solar deflection only | JSON | Difference |
 |---|---|---|---|
 | Estimation / first / final epoch | 426056170.73520106 s / 18058478.070371985 s / 834053863.4000301 s | same | 0.0 s |

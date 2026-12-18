@@ -44,8 +44,6 @@ JPL Horizons); the estimation output goes to `output/`. No pre-processing:
   correlation analysis are post-processing and not reproduced.
 
 ## Verification
-`estimation_with_mpc_original.py` is the original example with
-`target_mpc_code = 303` and its key numbers saved to `output/original_results.json`.
 The table is from the earlier version of the setup (80-column file of the same MPC records,
 SPICE initial guess); the current setup differs from it by at most 8.1e-8 formal errors
 (5 mm, 1.4e-10 m/s) and 5.6e-13 relative in the formal errors, and from the original by
