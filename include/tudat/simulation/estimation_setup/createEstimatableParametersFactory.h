@@ -32,6 +32,7 @@
 #include "tudat/astro/orbit_determination/estimatable_parameters/gravitationalParameter.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/observationBiasParameter.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/groundStationPosition.h"
+#include "tudat/astro/orbit_determination/estimatable_parameters/ellipsoidalHarmonicCoefficientBlock.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/sphericalHarmonicCosineCoefficients.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/sphericalHarmonicSineCoefficients.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/radiationPressureCoefficient.h"
@@ -2307,6 +2308,25 @@ std::shared_ptr< estimatable_parameters::EstimatableParameter< Eigen::VectorXd >
                 }
                 break;
 
+            case ellipsoidal_harmonics_cosine_coefficient_block:
+            case ellipsoidal_harmonics_sine_coefficient_block: {
+                const std::shared_ptr< gravitation::EllipsoidalHarmonicsGravityField > ellipsoidalGravityField =
+                        std::dynamic_pointer_cast< gravitation::EllipsoidalHarmonicsGravityField >( currentBody->getGravityFieldModel( ) );
+                const std::shared_ptr< EllipsoidalHarmonicEstimatableParameterSettings > blockParameterSettings =
+                        std::dynamic_pointer_cast< EllipsoidalHarmonicEstimatableParameterSettings >( vectorParameterName );
+                if( ellipsoidalGravityField == nullptr || blockParameterSettings == nullptr )
+                {
+                    throw std::runtime_error( "Error when creating ellipsoidal harmonic coefficient parameter of " + currentBodyName +
+                                              ", the body needs an ellipsoidal harmonics gravity field and the settings must be "
+                                              "EllipsoidalHarmonicEstimatableParameterSettings." );
+                }
+                vectorParameterToEstimate =
+                        std::make_shared< EllipsoidalHarmonicCoefficientBlock >( ellipsoidalGravityField,
+                                                                                 blockParameterSettings->blockIndices_,
+                                                                                 vectorParameterName->parameterType_.first,
+                                                                                 currentBodyName );
+                break;
+            }
             case spherical_harmonics_cosine_coefficient_block: {
                 std::shared_ptr< GravityFieldModel > gravityField = currentBody->getGravityFieldModel( );
                 std::shared_ptr< SphericalHarmonicsGravityField > shGravityField =

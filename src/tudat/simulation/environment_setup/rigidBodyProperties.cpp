@@ -15,6 +15,7 @@
 
 #include "tudat/astro/basic_astro/polyhedronFuntions.h"
 #include "tudat/astro/basic_astro/physicalConstants.h"
+#include "tudat/astro/gravitation/ellipsoidalHarmonicsGravityField.h"
 #include "tudat/astro/gravitation/gravityFieldModel.h"
 #include "tudat/astro/gravitation/polyhedronGravityField.h"
 #include "tudat/astro/gravitation/ringGravityField.h"
@@ -460,9 +461,10 @@ void FromGravityFieldRigidBodyProperties::computeMassDistributionFromGravityFiel
         isInertiaTensorAvailable_ = true;
     }
     else if( std::dynamic_pointer_cast< gravitation::RingGravityField >( gravityFieldModel_ ) != nullptr ||
+             std::dynamic_pointer_cast< gravitation::EllipsoidalHarmonicsGravityField >( gravityFieldModel_ ) != nullptr ||
              typeid( gravityFieldReference ) == typeid( gravitation::GravityFieldModel ) )
     {
-        // Point mass and ring gravity fields: center of mass at origin, no inertia tensor
+        // Point mass, ring and ellipsoidal harmonics gravity fields: center of mass at origin, no inertia tensor
         currentCenterOfMass_.setZero( );
         isInertiaTensorAvailable_ = false;
     }

@@ -123,6 +123,8 @@ enum EstimatebleParametersEnum {
     displacement_shida_number,
     marsden_acceleration_coefficients,
     marsden_time_offset,
+    ellipsoidal_harmonics_cosine_coefficient_block,
+    ellipsoidal_harmonics_sine_coefficient_block
 };
 
 std::string getParameterTypeString( const EstimatebleParametersEnum parameterType );

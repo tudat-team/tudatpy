@@ -267,6 +267,12 @@ std::string getParameterTypeString( const EstimatebleParametersEnum parameterTyp
         case marsden_time_offset:
             parameterDescription = "Marsden acceleration time offset ";
             break;
+        case ellipsoidal_harmonics_cosine_coefficient_block:
+            parameterDescription = "cosine ellipsoidal harmonic coefficient block ";
+            break;
+        case ellipsoidal_harmonics_sine_coefficient_block:
+            parameterDescription = "sine ellipsoidal harmonic coefficient block ";
+            break;
         default:
             std::string errorMessage =
                     "Error when getting parameter string, did not recognize parameter " + std::to_string( parameterType );
@@ -526,6 +532,10 @@ bool isDoubleParameter( const EstimatebleParametersEnum parameterType )
             break;
         case marsden_time_offset:
             isDoubleParameter = true;
+            break;
+        case ellipsoidal_harmonics_cosine_coefficient_block:
+        case ellipsoidal_harmonics_sine_coefficient_block:
+            isDoubleParameter = false;
             break;
         default:
             throw std::runtime_error( "Error, parameter type " + std::to_string( parameterType ) +
@@ -811,6 +821,8 @@ bool isParameterArcWiseDynamicalProperty( const EstimatebleParametersEnum parame
         case displacement_shida_number:
         case marsden_acceleration_coefficients:
         case marsden_time_offset:
+        case ellipsoidal_harmonics_cosine_coefficient_block:
+        case ellipsoidal_harmonics_sine_coefficient_block:
             return false;
     }
     throw std::runtime_error( "Error, parameter type " + std::to_string( parameterType ) +

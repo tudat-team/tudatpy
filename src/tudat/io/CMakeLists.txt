@@ -50,6 +50,7 @@ set(io_SOURCES
         "readInpopEphemerisFile.cpp"
         "readNeQuick2Data.cpp"
         "comaModelInputOutput.cpp"
+        "ellipsoidalHarmonicsFileReader.cpp"
         "readSp3File.cpp"
 )
 
@@ -102,6 +103,7 @@ set(io_HEADERS
         "readVariousPdsFiles.h"
         "readInpopEphemerisFile.h"
         "comaModelInputOutput.h"
+        "ellipsoidalHarmonicsFileReader.h"
         "trackingData.h"
         "readSp3File.h"
         )
@@ -113,6 +115,7 @@ TUDAT_ADD_LIBRARY("input_output"
         PUBLIC_LINKS
         tudat_ephemerides
         tudat_interpolators
+        tudat_basic_mathematics
 #        PRIVATE_LINKS "Boost::boost"
 #        PRIVATE_INCLUDES "${EIGEN3_INCLUDE_DIRS}" "${Boost_INCLUDE_DIRS}"
         )

@@ -89,6 +89,7 @@ void expose_gravity_field_setup( py::module& m )
             .value( "spherical_harmonic_gravity", tss::GravityFieldType::spherical_harmonic )
             .value( "polyhedron_gravity", tss::GravityFieldType::polyhedron )
             .value( "ring_gravity", tss::GravityFieldType::one_dimensional_ring )
+            .value( "ellipsoidal_harmonic_gravity", tss::GravityFieldType::ellipsoidal_harmonic )
             .export_values( );
 
     py::enum_< tss::SphericalHarmonicsModel >( m,
@@ -939,6 +940,60 @@ Coefficients for the SHGJ180U Moon gravity field up to degree and order 180, (se
 
 
 
+
+     )doc" );
+
+    m.def( "ellipsoidal_harmonics_from_files",
+           &tss::ellipsoidalHarmonicsGravitySettingsFromFiles,
+           py::arg( "reference_ellipsoid_semi_axes" ),
+           py::arg( "coefficient_file" ),
+           py::arg( "lame_function_coefficient_file" ),
+           py::arg( "transform_factor_file" ),
+           py::arg( "maximum_degree" ),
+           py::arg( "quadrature_order" ) = 24,
+           py::arg( "radial_table_grid_points" ) = 3200,
+           py::arg( "radial_table_largest_radius" ) = 0.0,
+           py::arg( "associated_reference_frame" ) = "",
+           R"doc(
+
+ Function for creating a gravity field settings object using ellipsoidal harmonics.
+
+ Ellipsoidal harmonics are valid outside the smallest ellipsoid that encloses the body, whereas
+ spherical harmonics are only valid outside the smallest enclosing sphere. For an elongated body
+ this model therefore stays usable much closer to the surface. The coefficients, the Lame
+ polynomials and the transform factors are read from three text files. The gravitational
+ parameter is taken from the degree zero coefficient.
+
+ Parameters
+ ----------
+ reference_ellipsoid_semi_axes : numpy.ndarray[numpy.float64[3, 1]]
+     The three semi-axes of the reference ellipsoid, longest first and shortest last. The field
+     is valid outside this ellipsoid.
+ coefficient_file : str
+     Full path of the file holding the field coefficients.
+ lame_function_coefficient_file : str
+     Full path of the file holding the Lame polynomials.
+ transform_factor_file : str
+     Full path of the file holding the transform factors.
+ maximum_degree : int
+     Highest degree to read from the files. Keep this at 9 or below, because the transform
+     factors in the input files lose accuracy above that degree.
+ quadrature_order : int, default = 24
+     Number of Gauss-Legendre nodes used for the radial part of each term.
+ radial_table_grid_points : int, default = 3200
+     Number of radii at which the radial part of each term is tabulated, which makes repeated
+     evaluation faster. Set to zero to integrate them exactly at every evaluation instead.
+ radial_table_largest_radius : float, default = 0.0
+     Largest ellipsoidal radius the table covers. Beyond it the radial parts are integrated
+     exactly. Zero uses fifty times the longest semi-axis.
+ associated_reference_frame : str, default = ""
+     Identifier of the body-fixed frame the field is given in. If left empty, it is taken from
+     the body's rotation model.
+
+ Returns
+ -------
+ GravityFieldSettings
+     Instance of the GravityFieldSettings class for an ellipsoidal harmonics gravity model.
 
      )doc" );
 
