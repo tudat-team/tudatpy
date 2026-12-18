@@ -70,25 +70,31 @@ double McdAtmosphereModel::getMeridionalWind( double altitude, double longitude,
 // Get speed of sound
 double McdAtmosphereModel::getSpeedOfSound( double altitude, double longitude, double latitude, double time )
 {
-    validateMcdVerticalCoordinateKey( );
+    return std::sqrt( getRatioOfSpecificHeats( altitude, longitude, latitude, time ) *
+                      getSpecificGasConstant( altitude, longitude, latitude, time ) *
+                      getTemperature( altitude, longitude, latitude, time ) );
+}
 
-    // Get gamma and R from extra variables
-    double gamma = marsClimateDatabaseClimateModel_->getExtraVariable(
-            mcd_interface::ExtVar::ratio_of_specific_heats, altitude, longitude, latitude, time );  // extvar(60): gamma
+// Get specific gas constant
+double McdAtmosphereModel::getSpecificGasConstant( double altitude, double longitude, double latitude, double time )
+{
+    validateMcdVerticalCoordinateKey( );
     double R = marsClimateDatabaseClimateModel_->getExtraVariable(
             mcd_interface::ExtVar::reduced_molecular_gas_constant, altitude, longitude, latitude, time );  // extvar(61): R (J/kg/K)
 
-    if( gamma > 0.0 && R > 0.0 )
-    {
-        return std::sqrt( gamma * R * getTemperature( altitude, longitude, latitude, time ) );
-    }
-    else
-    {
-        // Fallback to Mars defaults
-        const double defaultGamma = 1.3;
-        const double defaultR = 192.0;  // J/kg/K for Mars CO2 atmosphere
-        return std::sqrt( defaultGamma * defaultR * getTemperature( altitude, longitude, latitude, time ) );
-    }
+    // MCD leaves extvar(61) at 0 if not requested (the constructor requests it): Mars value for a mean molar mass of 43.3 g/mol
+    return ( R > 0.0 ) ? R : 192.0;
+}
+
+// Get ratio of specific heats
+double McdAtmosphereModel::getRatioOfSpecificHeats( double altitude, double longitude, double latitude, double time )
+{
+    validateMcdVerticalCoordinateKey( );
+    double gamma = marsClimateDatabaseClimateModel_->getExtraVariable(
+            mcd_interface::ExtVar::ratio_of_specific_heats, altitude, longitude, latitude, time );  // extvar(60): gamma
+
+    // MCD leaves extvar(60) at 0 if not requested (the constructor requests it): value of CO2 at Martian temperatures
+    return ( gamma > 0.0 ) ? gamma : 1.3;
 }
 
 }  // namespace aerodynamics

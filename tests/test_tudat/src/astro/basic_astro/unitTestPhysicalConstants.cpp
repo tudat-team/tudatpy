@@ -69,10 +69,10 @@ BOOST_AUTO_TEST_CASE( testOtherConstants )
     BOOST_CHECK_CLOSE_FRACTION( AVOGADRO_CONSTANT, 6.022140857e23, std::numeric_limits< double >::epsilon( ) );
 
     // Test for Planck constant.
-    BOOST_CHECK_CLOSE_FRACTION( PLANCK_CONSTANT, 6.62606957E-34, std::numeric_limits< double >::epsilon( ) );
+    BOOST_CHECK_CLOSE_FRACTION( PLANCK_CONSTANT, 6.626070040E-34, std::numeric_limits< double >::epsilon( ) );
 
-    // Test for Boltzmann constant.
-    BOOST_CHECK_CLOSE_FRACTION( BOLTZMANN_CONSTANT, 1.3806488E-23, std::numeric_limits< double >::epsilon( ) );
+    // Test for Boltzmann constant (NIST, 2016), which is the molar gas constant divided by Avogadro's number
+    BOOST_CHECK_CLOSE_FRACTION( BOLTZMANN_CONSTANT, 1.38064852E-23, 1.0E-8 );
 
     // Test permittivity/permeability fo vacuum
     BOOST_CHECK_CLOSE_FRACTION( VACUUM_PERMEABILITY, 4.0 * mathematical_constants::PI * 1.0E-7, std::numeric_limits< double >::epsilon( ) );
@@ -87,8 +87,8 @@ BOOST_AUTO_TEST_CASE( testOtherConstants )
                                         ( 15.0 * SPEED_OF_LIGHT * SPEED_OF_LIGHT * PLANCK_CONSTANT * PLANCK_CONSTANT * PLANCK_CONSTANT ),
                                 std::numeric_limits< double >::epsilon( ) );
 
-    // Test for Stefan-boltzmann constant value (NIST, 2013)
-    BOOST_CHECK_CLOSE_FRACTION( STEFAN_BOLTZMANN_CONSTANT, 5.670373E-8, 1.0E-7 );
+    // Test for Stefan-boltzmann constant value (NIST, 2016)
+    BOOST_CHECK_CLOSE_FRACTION( STEFAN_BOLTZMANN_CONSTANT, 5.670367E-8, 1.0E-7 );
 
     // Test time scale rate difference factors
     BOOST_CHECK_CLOSE_FRACTION( LG_TIME_RATE_TERM, 6.969290134E-10, std::numeric_limits< double >::epsilon( ) );

@@ -163,11 +163,14 @@ public:
      * \param time Time.
      * \return Atmospheric speed of sound.
      */
-    virtual double getSpeedOfSound( const double altitude, const double longitude, const double latitude, const double time )
-    {
-        throw std::runtime_error( "Error wen getting Mars DTM speed of sounds; model not yet implemented." );
-        return TUDAT_NAN;
-    }
+    virtual double getSpeedOfSound( const double altitude, const double longitude, const double latitude, const double time );
+
+    //! Get local specific gas constant in J/(kg K), from the total molar density n of the species, R = R_u n / rho.
+    virtual double getSpecificGasConstant( const double altitude, const double longitude, const double latitude, const double time );
+
+    //! Get local ratio of specific heats, from the degrees of freedom of the species in gasProperties.h (vibration neglected,
+    //! so 7/5 for CO2, although its bending mode is partly excited at thermospheric temperatures).
+    virtual double getRatioOfSpecificHeats( const double altitude, const double longitude, const double latitude, const double time );
 
     const double Omega = 2.0 * mathematical_constants::PI / 686.98;  //(686.98*24.63);//rad/h//2*M_PI/(659355072); //rad/s
     const double omega = 2.0 * mathematical_constants::PI / 88668;   // 24.63;//2*M_PI/(88668); // rad/s
@@ -265,6 +268,7 @@ private:
 
     std::vector< double > alpha_;
     std::vector< double > mmass_;
+    std::vector< double > degreesOfFreedom_;
 
     std::vector< std::vector< double > > coefficients_;
     std::vector< double > taus;
@@ -278,6 +282,7 @@ private:
     double currentdTemperature_;
     double currentDensity_;
     double currentMolarDensity_;
+    double currentRatioOfSpecificHeats_;
     double sigma;
     double currentTemperature_z;
 };

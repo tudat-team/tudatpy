@@ -116,6 +116,43 @@ public:
      */
     virtual double getSpeedOfSound( const double altitude, const double longitude, const double latitude, const double time ) = 0;
 
+    //! Get local specific gas constant.
+    /*!
+     * Returns the local specific gas constant R of the atmosphere in J/(kg K), if supported by the atmosphere model. The
+     * density, pressure and temperature of the model follow the ideal gas law, p = rho R T, with this value, unless they are
+     * independent input data (e.g. a table that also contains the specific gas constant or molar mass).
+     * \param altitude Altitude, or radius for atmosphere models that use radial distance as input.
+     * \param longitude Longitude.
+     * \param latitude Latitude.
+     * \param time Time.
+     * \return Specific gas constant.
+     */
+    virtual double getSpecificGasConstant( const double altitude, const double longitude, const double latitude, const double time );
+
+    //! Get local ratio of specific heats.
+    /*!
+     * Returns the local ratio of the specific heats at constant pressure and constant volume of the atmosphere, if supported
+     * by the atmosphere model. The speed of sound of the model is sqrt( gamma R T ), with this value gamma.
+     * \param altitude Altitude, or radius for atmosphere models that use radial distance as input.
+     * \param longitude Longitude.
+     * \param latitude Latitude.
+     * \param time Time.
+     * \return Ratio of specific heats.
+     */
+    virtual double getRatioOfSpecificHeats( const double altitude, const double longitude, const double latitude, const double time );
+
+    //! Get local mean molar mass.
+    /*!
+     * Returns the local mean molar mass of the atmosphere in kg/mol, if supported by the atmosphere model. Unless the model
+     * overrides it, it is computed from the specific gas constant, M = R_u / R, with R_u the molar gas constant.
+     * \param altitude Altitude, or radius for atmosphere models that use radial distance as input.
+     * \param longitude Longitude.
+     * \param latitude Latitude.
+     * \param time Time.
+     * \return Mean molar mass.
+     */
+    virtual double getMeanMolarMass( const double altitude, const double longitude, const double latitude, const double time );
+
     //! Get total number density.
     /*!
      * Returns the total number density of the atmosphere in m^-3, if supported by the atmosphere model.
@@ -273,10 +310,8 @@ public:
         }
     }
 
-    double getPressure( const double altitude, const double longitude, const double latitude, const double time ) override
-    {
-        return baseAtmosphere_->getPressure( altitude, longitude, latitude, time );
-    }
+    // Same temperature and composition as the base atmosphere, so the pressure scales with the density (p = rho R T)
+    double getPressure( const double altitude, const double longitude, const double latitude, const double time ) override;
 
     double getTemperature( const double altitude, const double longitude, const double latitude, const double time ) override
     {
@@ -287,6 +322,12 @@ public:
     {
         return baseAtmosphere_->getSpeedOfSound( altitude, longitude, latitude, time );
     }
+
+    double getSpecificGasConstant( const double altitude, const double longitude, const double latitude, const double time ) override;
+
+    double getRatioOfSpecificHeats( const double altitude, const double longitude, const double latitude, const double time ) override;
+
+    double getMeanMolarMass( const double altitude, const double longitude, const double latitude, const double time ) override;
 
     double getTotalNumberDensity( const double altitude, const double longitude, const double latitude, const double time ) override
     {

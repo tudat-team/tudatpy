@@ -53,7 +53,7 @@ public:
      * \param maximumDegree Maximum degree used to compute the coma density with SH (-1 for auto)
      * \param maximumOrder Maximum Order used to compute the coma density with SH (-1 for auto)
      * \param temperaturePolyDataset Optional temperature polynomial coefficient dataset (nullptr if not provided)
-     * \param heatCapacityRatio Heat capacity ratio (gamma) for speed of sound calculation (default 1.33 for water vapor)
+     * \param ratioOfSpecificHeats Ratio of specific heats (gamma) for speed of sound calculation (default 1.33 for water vapor)
      */
     ComaModel( const simulation_setup::ComaPolyDataset& polyDataset,
                const double molecularWeight,
@@ -63,7 +63,7 @@ public:
                const int& maximumDegree = -1,
                const int& maximumOrder = -1,
                const simulation_setup::ComaPolyDataset* temperaturePolyDataset = nullptr,
-               const double heatCapacityRatio = 1.33,
+               const double ratioOfSpecificHeats = 1.33,
                const bool isLog2Data = true );
 
     /*!
@@ -76,7 +76,7 @@ public:
      * \param maximumDegree Maximum degree used to compute the coma density with SH (-1 for auto)
      * \param maximumOrder Maximum Order used to compute the coma density with SH (-1 for auto)
      * \param temperatureStokesDataset Optional temperature Stokes coefficient dataset (nullptr if not provided)
-     * \param heatCapacityRatio Heat capacity ratio (gamma) for speed of sound calculation (default 1.33 for water vapor)
+     * \param ratioOfSpecificHeats Ratio of specific heats (gamma) for speed of sound calculation (default 1.33 for water vapor)
      */
     ComaModel( const simulation_setup::ComaStokesDataset& stokesDataset,
                const double molecularWeight,
@@ -86,7 +86,7 @@ public:
                const int& maximumDegree = -1,
                const int& maximumOrder = -1,
                const simulation_setup::ComaStokesDataset* temperatureStokesDataset = nullptr,
-               const double heatCapacityRatio = 1.33,
+               const double ratioOfSpecificHeats = 1.33,
                const bool isLog2Data = true );
 
     /*!
@@ -138,6 +138,12 @@ public:
      * \return Coma speed of sound at specified location and time [m/s]
      */
     double getSpeedOfSound( double radius, double longitude, double latitude, double time ) override;
+
+    //! Returns the (constant) specific gas constant of the coma gas in J/(kg K), from its molecular weight.
+    double getSpecificGasConstant( double radius, double longitude, double latitude, double time ) override;
+
+    //! Returns the (constant) ratio of specific heats of the coma gas.
+    double getRatioOfSpecificHeats( double radius, double longitude, double latitude, double time ) override;
 
     /*!
      * \brief Get the data type used by this ComaModel instance.
@@ -247,8 +253,8 @@ private:
     //! Maximum spherical harmonic order used for density computation (-1 for auto-detect)
     int maximumOrder_;
 
-    //! Heat capacity ratio (gamma) for speed of sound calculation
-    double heatCapacityRatio_;
+    //! Ratio of specific heats (gamma) for speed of sound calculation
+    double ratioOfSpecificHeats_;
 
     //! Specific gas constant R_specific = R_universal / molecular_weight [J/(kg·K)]
     double specificGasConstant_;

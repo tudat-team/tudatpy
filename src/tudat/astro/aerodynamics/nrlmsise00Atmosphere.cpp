@@ -92,6 +92,14 @@ void NRLMSISE00Atmosphere::computeProperties( const double altitude,
     {
         sumOfNumberDensity += numberDensities_[ i ];
     }
+
+    // Anomalous oxygen is part of the mass density only with gtd7d, so the total number density, mean molar mass, ratio of
+    // specific heats, collision diameter and mean free path include it only then
+    const double anomalousOxygenNumberDensity = useAnomalousOxygen_ ? numberDensities_[ 7 ] : 0.0;
+    if( !useAnomalousOxygen_ )
+    {
+        sumOfNumberDensity -= numberDensities_[ 7 ];
+    }
     totalNumberDensity_ = sumOfNumberDensity;
     averageNumberDensity_ = sumOfNumberDensity / double( numberDensities_.size( ) );
 
@@ -103,8 +111,19 @@ void NRLMSISE00Atmosphere::computeProperties( const double altitude,
     meanMolarMass_ += numberDensities_[ 4 ] * MOLAR_MASS_ARGON;
     meanMolarMass_ += numberDensities_[ 5 ] * MOLAR_MASS_ATOMIC_HYDROGEN;
     meanMolarMass_ += numberDensities_[ 6 ] * MOLAR_MASS_ATOMIC_NITROGEN;
-    meanMolarMass_ += numberDensities_[ 7 ] * MOLAR_MASS_OXYGEN;
+    meanMolarMass_ += anomalousOxygenNumberDensity * MOLAR_MASS_ATOMIC_OXYGEN;
     meanMolarMass_ = meanMolarMass_ / sumOfNumberDensity;
+
+    // Ratio of specific heats, gamma = 1 + 2 n / sum( n_i f_i ), with f_i the degrees of freedom of species i
+    double sumOfDegreesOfFreedom = numberDensities_[ 0 ] * DEGREES_OF_FREEDOM_HELIUM;
+    sumOfDegreesOfFreedom += numberDensities_[ 1 ] * DEGREES_OF_FREEDOM_ATOMIC_OXYGEN;
+    sumOfDegreesOfFreedom += numberDensities_[ 2 ] * DEGREES_OF_FREEDOM_NITROGEN;
+    sumOfDegreesOfFreedom += numberDensities_[ 3 ] * DEGREES_OF_FREEDOM_OXYGEN;
+    sumOfDegreesOfFreedom += numberDensities_[ 4 ] * DEGREES_OF_FREEDOM_ARGON;
+    sumOfDegreesOfFreedom += numberDensities_[ 5 ] * DEGREES_OF_FREEDOM_ATOMIC_HYDROGEN;
+    sumOfDegreesOfFreedom += numberDensities_[ 6 ] * DEGREES_OF_FREEDOM_ATOMIC_NITROGEN;
+    sumOfDegreesOfFreedom += anomalousOxygenNumberDensity * DEGREES_OF_FREEDOM_ATOMIC_OXYGEN;
+    specificHeatRatio_ = 1.0 + 2.0 * sumOfNumberDensity / sumOfDegreesOfFreedom;
 
     // Speed of sound
     speedOfSound_ =
@@ -118,7 +137,7 @@ void NRLMSISE00Atmosphere::computeProperties( const double altitude,
     weightedAverageCollisionDiameter_ += numberDensities_[ 4 ] * DIAMETER_ARGON;
     weightedAverageCollisionDiameter_ += numberDensities_[ 5 ] * DIAMETER_ATOMIC_HYDROGEN;
     weightedAverageCollisionDiameter_ += numberDensities_[ 6 ] * DIAMETER_ATOMIC_NITROGEN;
-    weightedAverageCollisionDiameter_ += numberDensities_[ 7 ] * DIAMETER_ATOMIC_OXYGEN;
+    weightedAverageCollisionDiameter_ += anomalousOxygenNumberDensity * DIAMETER_ATOMIC_OXYGEN;
     weightedAverageCollisionDiameter_ = weightedAverageCollisionDiameter_ / sumOfNumberDensity;
 
     // Mean free path.
@@ -133,6 +152,24 @@ void NRLMSISE00Atmosphere::computeProperties( const double altitude,
     {
         pressure_ = TUDAT_NAN;
     }
+}
+
+double NRLMSISE00Atmosphere::getSpecificGasConstant( const double altitude,
+                                                     const double longitude,
+                                                     const double geodeticLatitude,
+                                                     const double time )
+{
+    computeProperties( altitude, longitude, geodeticLatitude, time );
+    return physical_constants::MOLAR_GAS_CONSTANT / meanMolarMass_;
+}
+
+double NRLMSISE00Atmosphere::getRatioOfSpecificHeats( const double altitude,
+                                                      const double longitude,
+                                                      const double geodeticLatitude,
+                                                      const double time )
+{
+    computeProperties( altitude, longitude, geodeticLatitude, time );
+    return specificHeatRatio_;
 }
 
 //! Overloaded ostream to print class information.
