@@ -12,7 +12,7 @@
     },
     {
       "find_flyby_arcs": {
-        "output": "flyby_arcs",
+        "output": ["flyby_times", "arc_start_times", "arc_end_times"],
         "spacecraft": "-28",
         "flyby_moon": "Ganymede",
         "start_epoch": 1009843200.0,

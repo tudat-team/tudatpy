@@ -1,7 +1,11 @@
 {
   "multi_arc": {
     "single_arc_settings": {
-      "$for_each": "${flyby_arcs}",
+      "$for_each": {
+        "initial_time": "${flyby_times}",
+        "start_time": "${arc_start_times}",
+        "end_time": "${arc_end_times}"
+      },
       "settings": {"$ref": "arc_settings.json"}
     }
   }

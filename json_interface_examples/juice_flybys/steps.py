@@ -19,10 +19,10 @@ def find_flyby_arcs(
     end_epoch: float,
     maximum_distance: float,
     arc_half_length: float,
-) -> list[dict]:
-    """Return, for each closest approach of the spacecraft to the moon between start_epoch and end_epoch closer than
-    maximum_distance (from SPICE), the epoch of closest approach, and the epochs arc_half_length before and after
-    it."""
+) -> tuple[list[float], list[float], list[float]]:
+    """Return the epochs of the closest approaches of the spacecraft to the moon between start_epoch and end_epoch
+    closer than maximum_distance (from SPICE), and the epochs arc_half_length before and after each of them.
+    """
 
     flyby_times = []
     tolerance = 1.0
@@ -77,11 +77,8 @@ def find_flyby_arcs(
         mid_time = mid_time + step
         upper_time = upper_time + step
 
-    return [
-        {
-            "initial_time": time,
-            "start_time": time - arc_half_length,
-            "end_time": time + arc_half_length,
-        }
-        for time in flyby_times
-    ]
+    return (
+        flyby_times,
+        [time - arc_half_length for time in flyby_times],
+        [time + arc_half_length for time in flyby_times],
+    )

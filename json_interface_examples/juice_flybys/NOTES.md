@@ -12,11 +12,13 @@ to `output/`.
   tudatpy-examples repository into `kernels/`, if they are not there yet: no reader fetches these files.
 - `find_flyby_arcs` (custom step, `steps.py` with its contract `steps.json`): the flyby search of the original
   (`find_closest_approaches`: closest approaches of JUICE, NAIF ID -28, to Ganymede below 2.0e7 m between 32.0 and
-  34.5 Julian years after J2000; 7 flybys), with per flyby the initial time (closest approach) and the arc ends
-  one hour before and after. A custom step because the search
+  34.5 Julian years after J2000; 7 flybys). It returns three lists, named in `setup.json`: the epochs of closest
+  approach (`flyby_times`) and the arc ends one hour before and after (`arc_start_times`, `arc_end_times`). A
+  custom step because the search
   algorithm is the example's own.
 - `create_and_run_propagation`: `propagator_settings.json` repeats the single-arc settings in `arc_settings.json`
-  for each flyby (`$for_each`), with its `${initial_time}`, `${start_time}`, `${end_time}`. The initial states are
+  for each flyby (`$for_each` over the three lists, which names their values `${initial_time}`, `${start_time}`
+  and `${end_time}`). The initial states are
   taken from the SPICE ephemeris of JUICE in `body_list_settings.json` (`translational_with_initial_states_from_environment`).
 
 ## Deviations from the original

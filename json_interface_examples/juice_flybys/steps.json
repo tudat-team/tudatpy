@@ -9,7 +9,9 @@
       "arc_half_length": "float"
     },
     "returns": {
-      "arcs": [{"initial_time": "float", "start_time": "float", "end_time": "float"}]
+      "flyby_times": "float[]",
+      "arc_start_times": "float[]",
+      "arc_end_times": "float[]"
     }
   }
 }
