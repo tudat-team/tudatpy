@@ -449,13 +449,13 @@ def test_report_and_invalid_records_are_ignored(ignored_type):
 
 
 def test_records_at_same_epoch_give_no_zero_length_interval():
-    """Ramp records at the same epoch do not produce intervals of zero duration."""
+    """Ramp records at the same epoch give no zero-length interval; the start record defines the ramp."""
     result = tnf._RampConverter().process(
         _ramp_events(
             [
                 ("2021-01-01 10:00:00", 1, 50.0, 0.1),
-                ("2021-01-01 10:05:00", 4, 80.0, 0.0),
                 ("2021-01-01 10:05:00", 1, 80.0, -0.1),
+                ("2021-01-01 10:05:00", 4, 80.0, 0.0),
                 ("2021-01-01 10:10:00", 4, 50.0, 0.0),
             ]
         )
@@ -463,6 +463,8 @@ def test_records_at_same_epoch_give_no_zero_length_interval():
     closed = result.dropna(subset=["end_time"])
     assert len(result) == 3
     assert (closed["end_time"] > closed["start_time"]).all()
+    same_epoch_ramp = result[result["start_time"] == pd.Timestamp("2021-01-01 10:05:00")]
+    assert same_epoch_ramp["rate"].item() == -0.1
 
 
 def _dual_band_ramp_events(station: str = "DSS-14") -> pd.DataFrame:

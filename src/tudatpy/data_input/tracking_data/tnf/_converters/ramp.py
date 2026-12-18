@@ -99,7 +99,9 @@ class RampConverter:
            A row with type 0, 1, 4, or 5 starts a new ramp with its (freq, rate); rows of other types are ignored.
            A ramp end event thus starts a ramp in which the frequency is held.
         2. When a new ramp starts, the previous ramp's end time is updated to the new ramp's start time.
-           Ramps of zero duration (events at the same epoch) are dropped.
+           Ramps of zero duration (events at the same epoch) are dropped. At the same epoch,
+           end events (types 4, 5) are processed before start events (types 0, 1), so that
+           the start event defines the ramp.
         3. If a new event is a continuation of the previous ramp, meaning that its
            frequency equals the frequency extrapolated from the previous ramp's (freq, rate)
            and its rate matches the previous ramp's rate (within a tolerance),
@@ -125,7 +127,8 @@ class RampConverter:
         merged_dfs = []
         group_columns = ["station", "band"]
         for _, group in ramp_df.groupby(group_columns, dropna=False):
-            group = group.sort_values("epoch").reset_index(drop=True)
+            group = group.sort_values(["epoch", "type"], ascending=[True, False])
+            group = group.reset_index(drop=True)
             merged_intervals = []
             current_interval = None
             for _, row in group.iterrows():
