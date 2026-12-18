@@ -55,7 +55,8 @@ _TYPE_PATTERN = re.compile(
     r"^(?P<base>[A-Za-z_][A-Za-z0-9_.]*)(?P<containers>(?:\[\d*\]|\{(?:[A-Za-z_]\w*)?\})*)$"
 )
 _CONTAINER_PATTERN = re.compile(r"\[(?P<size>\d*)\]|\{(?P<key>\w*)\}")
-_VARIABLE_PATTERN = re.compile(r"\$\{(\w+)\}")
+# "${name}", or "${name:format}" for a value that is formatted as in Python, such as "${number:06d}"
+_VARIABLE_PATTERN = re.compile(r"\$\{(\w+)(?::([^{}]+))?\}")
 _BUILTIN_TYPES = {"any", "bool", "complex", "float", "int", "null", "string"}
 # Sections of a contract entry. The last three are for runner steps: the results by name, the inputs that the step
 # changes, and the variables that it can add to the workspace.
@@ -107,7 +108,8 @@ def substitute_variables(
     variables : dict[str, Any]
         Variable values by name. A string that consists of a single reference
         is replaced by the value itself, keeping its JSON type; otherwise the
-        value is inserted as text.
+        value is inserted as text, with ``${name:format}`` in the given Python
+        format.
     path : str, optional
         Logical location of ``value`` used in validation errors.
     strict : bool, optional
@@ -122,13 +124,20 @@ def substitute_variables(
     Raises
     ------
     JSONSettingsValidationError
-        If ``strict`` is true and a reference names an undefined variable.
+        If ``strict`` is true and a reference names an undefined variable, or
+        if a value does not have the given format.
     """
 
     def replace_in_text(text: str, location: str) -> str:
         def replace(match: re.Match) -> str:
             if match.group(1) in variables:
-                return str(variables[match.group(1)])
+                value = variables[match.group(1)]
+                try:
+                    return format(value, match.group(2)) if match.group(2) else str(value)
+                except (TypeError, ValueError) as error:
+                    raise JSONSettingsValidationError(
+                        f"{location} cannot insert {value!r} as {match.group(0)}: {error}"
+                    ) from error
             if strict:
                 raise JSONSettingsValidationError(
                     f"{location} uses undefined variable {match.group(1)!r}"
@@ -148,18 +157,45 @@ def substitute_variables(
     if isinstance(value, dict) and "$for_each" in value:
         return _substitute_for_each(value, variables, path, strict)
     if isinstance(value, dict):
-        return {
-            replace_in_text(key, path): substitute_variables(
-                item, variables, f"{path}.{key}", strict
-            )
-            for key, item in value.items()
-        }
+        entries = []
+        for key, item in value.items():
+            location = f"{path}.{key}"
+            if not repeats_entry(key, item, variables):
+                substituted = substitute_variables(item, variables, location, strict)
+                entries.append((replace_in_text(key, path), substituted))
+                continue
+            # Repeat the key together with its settings
+            item = item | {"settings": {key: item["settings"]}}
+            repeated = _substitute_for_each(item, variables, location, strict)
+            if isinstance(repeated, list):
+                entries += [entry for settings in repeated for entry in settings.items()]
+            else:
+                ((key, settings),) = repeated["settings"].items()
+                entries.append((key, repeated | {"settings": settings}))
+        names = [name for name, _ in entries]
+        repeated_names = sorted({name for name in names if names.count(name) > 1})
+        if repeated_names:
+            raise JSONSettingsValidationError(f"{path} has several entries for {repeated_names}")
+        return dict(entries)
     if isinstance(value, str):
         match = _VARIABLE_PATTERN.fullmatch(value)
-        if match is not None and match.group(1) in variables:
+        if match is not None and match.group(1) in variables and not match.group(2):
             return variables[match.group(1)]
         return replace_in_text(value, path)
     return value
+
+
+def repeats_entry(key: str, value: Any, variables: dict[str, Any] = {}) -> bool:
+    """Whether ``value`` is a ``$for_each`` with one of its names in ``key``, as in
+    ``"${planet}": {"$for_each": {"planet": ["Mars", "Jupiter"]}, "settings": ...}``. It then gives several entries of
+    the object that contains it, instead of one entry with a list."""
+
+    if not isinstance(value, dict) or not {"$for_each", "settings"} <= value.keys():
+        return False
+    repeated = substitute_variables(value["$for_each"], variables)
+    repeated = repeated if isinstance(repeated, list) else [repeated]
+    names = {name for item in repeated if isinstance(item, dict) for name in item}
+    return any(match.group(1) in names for match in _VARIABLE_PATTERN.finditer(key))
 
 
 def _substitute_for_each(
@@ -167,19 +203,26 @@ def _substitute_for_each(
 ) -> Any:
     """Replace ``{"$for_each": entries, "settings": ...}`` by the list with the settings for each entry. The entries
     are an object with a list of values for each ``${name}`` in the settings, such as ``{"link_ends": "${links}"}``,
-    or a list of objects with one value for each name. If they are the result of a step that has not run yet, only
-    ``variables`` are substituted."""
+    or a list of objects with one value for each name. Entries with the value, or one of the values, of the optional
+    ``"except"`` are left out. If any of these are the result of a step that has not run yet, only ``variables`` are
+    substituted."""
 
-    if value.keys() != {"$for_each", "settings"}:
-        raise JSONSettingsValidationError(f"{path} must contain only '$for_each' and 'settings'")
+    if not {"$for_each", "settings"} <= value.keys() <= {"$for_each", "except", "settings"}:
+        raise JSONSettingsValidationError(
+            f"{path} must contain '$for_each' and 'settings', and optionally 'except'"
+        )
     entries = substitute_variables(value["$for_each"], variables, path, strict)
+    excluded = substitute_variables(value.get("except", []), variables, path, strict)
+    excluded = excluded if isinstance(excluded, list) else [excluded]
     names = entries.keys() if isinstance(entries, dict) else set()
     lists = entries.values() if isinstance(entries, dict) else [entries]
-    if any(isinstance(item, str) and _VARIABLE_PATTERN.fullmatch(item) for item in lists):
+    if any(
+        isinstance(item, str) and _VARIABLE_PATTERN.fullmatch(item) for item in [*lists, *excluded]
+    ):
         settings = value["settings"]
         if not variables.keys() & names:
             settings = substitute_variables(settings, variables, path)
-        return {"$for_each": entries, "settings": settings}
+        return {"$for_each": entries, "except": excluded, "settings": settings}
     if isinstance(entries, dict):
         if not all(
             hasattr(item, "__iter__") and not isinstance(item, (str, dict)) for item in lists
@@ -198,6 +241,7 @@ def _substitute_for_each(
         raise JSONSettingsValidationError(
             f"{path}.$for_each uses names that are already defined: {sorted(clashes)}"
         )
+    entries = [entry for entry in entries if not any(item in excluded for item in entry.values())]
     return [
         substitute_variables(value["settings"], variables | entry, f"{path}[{index}]", strict)
         for index, entry in enumerate(entries)

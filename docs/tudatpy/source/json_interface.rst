@@ -119,6 +119,41 @@ whose contract then gives their names if it is a list of objects
 number does not need to be known beforehand. In a list, the repeated settings become separate
 items of that list.
 
+If the name of an entry contains one of the repeated names, the settings become separate
+entries of the object that contains it:
+
+.. code-block:: json
+
+   {
+     "${planet}": {
+       "$for_each": {"planet": ["Mars", "Jupiter"]},
+       "settings": {
+         "gravity_field_settings": {"central_spice": {"body_name_to_use": "${planet} Barycenter"}}
+       }
+     }
+   }
+
+An optional ``"except"`` gives a value, or a list of values, to leave out. With it, each body in
+this example is attracted by all others:
+
+.. code-block:: json
+
+   {
+     "${body}": {
+       "$for_each": {"body": ["Earth", "Moon", "Sun"]},
+       "settings": {
+         "${other_body}": {
+           "$for_each": {"other_body": ["Earth", "Moon", "Sun"]},
+           "except": "${body}",
+           "settings": "point_mass_gravity"
+         }
+       }
+     }
+   }
+
+A value can be inserted in a Python format with ``${name:format}``. For instance, the SPICE ID
+of asteroid 704 is ``"2${asteroid:06d}"``, which gives ``"2000704"``.
+
 Logic that is specific to one setup, and that no built-in step provides, may be
 written as custom steps: ``"custom_steps": {"module": "steps.py", "contract":
 "steps.json"}`` (paths relative to the setup file) adds the functions of

@@ -1,17 +1,8 @@
-[
-  {
+{
+  "$for_each": {"observable_type": ["one_way_instantaneous_doppler_type", "one_way_range_type"]},
+  "settings": {
     "linspaced_simulation_settings": {
-      "observable_type": "one_way_instantaneous_doppler_type",
-      "link_ends": {"$ref": "link_definition.json"},
-      "start_time": "${start_epoch}",
-      "end_time": 127094340.0,
-      "number_of_observations": 14400,
-      "viability_settings": {"$ref": "viability_settings.json"}
-    }
-  },
-  {
-    "linspaced_simulation_settings": {
-      "observable_type": "one_way_range_type",
+      "observable_type": "${observable_type}",
       "link_ends": {"$ref": "link_definition.json"},
       "start_time": "${start_epoch}",
       "end_time": 127094340.0,
@@ -19,4 +10,4 @@
       "viability_settings": {"$ref": "viability_settings.json"}
     }
   }
-]
+}

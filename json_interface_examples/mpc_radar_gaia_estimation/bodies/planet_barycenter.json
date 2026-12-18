@@ -3,12 +3,12 @@
     "direct_spice": {
       "frame_origin": "SSB",
       "frame_orientation": "J2000",
-      "body_name_to_use": "${name} Barycenter"
+      "body_name_to_use": "${planet} Barycenter"
     }
   },
   "gravity_field_settings": {
     "central_spice": {
-      "body_name_to_use": "${name} Barycenter"
+      "body_name_to_use": "${planet} Barycenter"
     }
   }
 }

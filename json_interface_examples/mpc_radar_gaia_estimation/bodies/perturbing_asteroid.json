@@ -12,12 +12,12 @@
           "number_of_points": 10
         }
       },
-      "body_name_to_use": "${spice_id}"
+      "body_name_to_use": "2${asteroid:06d}"
     }
   },
   "gravity_field_settings": {
     "central_spice": {
-      "body_name_to_use": "${spice_id}"
+      "body_name_to_use": "2${asteroid:06d}"
     }
   }
 }

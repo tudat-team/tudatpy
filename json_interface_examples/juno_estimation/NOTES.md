@@ -18,8 +18,8 @@ type `(float[2],float){float}`.
   hybrid propagator, parameters, estimator, prefit outlier rejection, estimation with 5
   iterations, results in `output/`). Its variables are
   the arc epochs (TDB, seconds since J2000): perijoves 3 and 6 at 2016-12-11 17:04:48.848 and
-  2017-05-19 06:01:56.130 (`pj03_epoch`, `pj06_epoch`); Juno arcs from 14 h before perijove to 2 h after the end of
-  the observation window (`*_arc_start`, `*_arc_end`; window ends 2016-12-11 23:43:15.346 and
+  2017-05-19 06:01:56.130 (`perijove_epochs`); Juno arcs from 14 h before perijove to 2 h after the end of
+  the observation window (`arc_start_times`, `arc_end_times`; window ends 2016-12-11 23:43:15.346 and
   2017-05-19 12:30:22.575: one Doppler count before the reception of the first thruster event after perijove,
   GRV_JUGR_2011217_2026172_V01.SFF); barycenter arc from 1 day before the PJ03 window (12 h before perijove) to
   1 day after the PJ06 window end. The interpolated SPICE ephemerides cover the barycenter arc plus 1 day on each
@@ -27,7 +27,8 @@ type `(float[2],float){float}`.
 - `body_list_settings.json`, `bodies/`: as run 61 (interpolated SPICE, 300 s; Jupiter and moons w.r.t.
   `Jupiter_barycenter`), but with SPICE ephemerides instead of empty ones for the propagated barycenter (interpolated) and
   Juno (one arc): they give the initial states, and the propagation replaces them. Juno X/X turnaround
-  ratio 880/749.
+  ratio 880/749 (variable `turnaround_ratio`). All interpolated ephemerides use the template
+  `bodies/spice_ephemeris.json`.
 - `bodies/jupiter_gravity_field.json`: Serra et al. (2019) ORBIT14 field, normalized to degree and order 24
   (`normalize_spherical_harmonic_coefficients` of the unnormalized values): J2-J12 = 14696.575, -0.048, -586.608,
   -0.072, 34.202, 0.117, -2.421, -0.115, 0.175, 0.020, 0.051 (1e-6), C21 = -0.006, S21 = -0.017, C22 = 0.002,
@@ -51,7 +52,7 @@ type `(float[2],float){float}`.
 
 - `translational_with_initial_states_from_environment` (in `propagator_settings.json` and `juno_arc.json`): initial states of the Juno arcs (Juno w.r.t. Jupiter at
   perijove) and of the barycenter arc (Jupiter barycenter w.r.t. the SSB), from the SPICE ephemerides of the bodies.
-- `read_odf_data` (two readers, one per perijove): the X-band Doppler of the four ODF files within the observation
+- `read_odf_data` (two readers, one per perijove, from one `$for_each`): the X-band Doppler of the four ODF files within the observation
   windows (`observable_types`, `frequency_bands`, `epoch_start`, `epoch_end`; the window bounds above converted to
   UTC: 534704620.665 s to 534771727.163 s and 548402446.945 s to 548468953.39 s). With `frequency_bands`, the reader
   also keeps only the X-band ramps: DSS-25 transmits X and Ka band, and its ramp table holds both (with all ramps,

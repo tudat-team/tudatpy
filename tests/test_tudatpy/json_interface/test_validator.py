@@ -99,6 +99,58 @@ def test_repeated_settings():
     ]
 
 
+def test_repeated_entries():
+    """A key with a name from ``$for_each`` gives an entry for each value, also next to other entries, and values
+    can be inserted in a Python format."""
+
+    def gravity_field(name):
+        return {"gravity_field_settings": {"central_spice": {"body_name_to_use": name}}}
+
+    settings = {
+        "Sun": gravity_field("Sun"),
+        "${asteroid}": {
+            "$for_each": {"asteroid": "${asteroids}"},
+            "settings": gravity_field("2${asteroid:06d}"),
+        },
+    }
+    assert substitute_variables(settings, {"asteroids": [4, 704]}, strict=True) == {
+        "Sun": gravity_field("Sun"),
+        "4": gravity_field("2000004"),
+        "704": gravity_field("2000704"),
+    }
+    for asteroids, message in ((["4"], "cannot insert '4'"), ([4, 4], "several entries for")):
+        with pytest.raises(JSONSettingsValidationError, match=message):
+            substitute_variables(settings, {"asteroids": asteroids})
+
+    # Checked before the values are known; without the name in the key, the settings are a list
+    bodies_type = "dynamics.environment_setup.BodySettings{}"
+    validate_settings(settings, bodies_type)
+    settings["Ceres"] = settings.pop("${asteroid}")
+    assert find_settings_problems(settings, bodies_type)[0].startswith(
+        "settings.Ceres must be an object"
+    )
+
+
+def test_repeated_entries_except():
+    """Each body is attracted by all others, with a list of bodies that is known from the start, or only later."""
+
+    others = {
+        "$for_each": {"other": "${bodies}"},
+        "except": "${body}",
+        "settings": "point_mass_gravity",
+    }
+    settings = {"${body}": {"$for_each": {"body": "${bodies}"}, "settings": {"${other}": others}}}
+    expected = {
+        "Earth": {"Moon": "point_mass_gravity", "Sun": "point_mass_gravity"},
+        "Moon": {"Earth": "point_mass_gravity", "Sun": "point_mass_gravity"},
+        "Sun": {"Earth": "point_mass_gravity", "Moon": "point_mass_gravity"},
+    }
+    validate_settings(settings, ACCELERATIONS_TYPE)
+    bodies = {"bodies": ["Earth", "Moon", "Sun"]}
+    assert substitute_variables(settings, bodies, strict=True) == expected
+    assert substitute_variables(substitute_variables(settings, {}), bodies, strict=True) == expected
+
+
 def test_validator_does_not_need_tudat():
     """The validator runs with the compiled Tudat made unavailable."""
 

@@ -1,0 +1,10 @@
+{
+  "interpolated_spice": {
+    "initial_time": "${ephemeris_start}",
+    "final_time": "${ephemeris_end}",
+    "time_step": 300.0,
+    "frame_origin": "${origin}",
+    "frame_orientation": "J2000",
+    "body_name_to_use": "${spice_name}"
+  }
+}

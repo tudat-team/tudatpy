@@ -3,7 +3,8 @@
     "global_frame_origin": "Jupiter",
     "global_frame_orientation": "ECLIPJ2000",
     "start_epoch": 994032000.0,
-    "end_epoch": 1113955200.0
+    "end_epoch": 1113955200.0,
+    "moons": ["Io", "Europa", "Ganymede", "Callisto"]
   },
   "steps": [
     "load_spice_kernels",

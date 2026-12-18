@@ -19,14 +19,20 @@
       "create_and_run_propagation": {
         "output": "results_barycentric",
         "bodies": "${bodies}",
-        "propagator_settings": {"$ref": "propagator_settings_barycentric.json"}
+        "propagator_settings": {
+          "$ref": "propagator_settings.json",
+          "variables": {"central_bodies": "${central_bodies_barycentric}"}
+        }
       }
     },
     {
       "create_and_run_propagation": {
         "output": "results_hierarchical",
         "bodies": "${bodies}",
-        "propagator_settings": {"$ref": "propagator_settings_hierarchical.json"}
+        "propagator_settings": {
+          "$ref": "propagator_settings.json",
+          "variables": {"central_bodies": "${central_bodies_hierarchical}"}
+        }
       }
     },
     {

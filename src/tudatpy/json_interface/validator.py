@@ -10,7 +10,7 @@ module and creates no settings. It reports all problems found, each with its loc
 - unknown enum members.
 
 A string ``${name}`` stands for a value that is only inserted later and is accepted for any type. Settings that are
-repeated with ``$for_each`` are checked once, as a list with one entry.
+repeated with ``$for_each`` are checked once, as a list or object with one entry.
 
 For a complete setup (:func:`validate_setup`), the steps are checked as well: their names and inputs, and whether
 every ``${name}`` is in the workspace at that point, with the right type.
@@ -33,6 +33,7 @@ from ._contract import (
     _split_top_level,
     is_class_contract,
     read_json_document,
+    repeats_entry,
     substitute_variables,
 )
 
@@ -168,6 +169,9 @@ class _Result:
     def __str__(self) -> str:
         return f"$<{self.name}>"
 
+    def __format__(self, specification: str) -> str:
+        return str(self)
+
 
 class _ResultList(_Result):
     """Stands for a result that is a list, with one item when it is used in ``$for_each``."""
@@ -278,14 +282,15 @@ def _names_used(value: Any) -> set[str]:
     entries are not known."""
 
     if isinstance(value, str):
-        return set(_VARIABLE_PATTERN.findall(value))
+        return {match.group(1) for match in _VARIABLE_PATTERN.finditer(value)}
     if isinstance(value, list):
         return set().union(*map(_names_used, value))
     if not isinstance(value, dict):
         return set()
     if "$for_each" in value:
-        return _names_used(value["$for_each"])
-    return set().union(*map(_names_used, value), *map(_names_used, value.values()))
+        return _names_used([value["$for_each"], value.get("except", [])])
+    keys = [key for key, item in value.items() if not repeats_entry(key, item)]
+    return set().union(*map(_names_used, keys), *map(_names_used, value.values()))
 
 
 def _check_value(value: Any, type_expression: str, path: str) -> list[str]:
@@ -316,6 +321,10 @@ def _check_value(value: Any, type_expression: str, path: str) -> list[str]:
     if isinstance(outer, str):
         if not isinstance(value, dict):
             return [f"{path} must be an object, got {_text(value)}"]
+        value = {
+            key: item["settings"] if repeats_entry(key, item) else item
+            for key, item in value.items()
+        }
         return [
             problem
             for key, item in value.items()

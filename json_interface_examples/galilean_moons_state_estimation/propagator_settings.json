@@ -10,12 +10,7 @@
     "acceleration_settings": {
       "$ref": "acceleration_settings.json"
     },
-    "bodies_to_integrate": [
-      "Io",
-      "Europa",
-      "Ganymede",
-      "Callisto"
-    ],
+    "bodies_to_integrate": "${moons}",
     "initial_time": "${start_epoch}",
     "integrator_settings": {
       "runge_kutta_fixed_step": {
@@ -28,31 +23,9 @@
         "termination_time": "${end_epoch}"
       }
     },
-    "output_variables": [
-      {
-        "keplerian_state": {
-          "body": "Io",
-          "central_body": "Jupiter"
-        }
-      },
-      {
-        "keplerian_state": {
-          "body": "Europa",
-          "central_body": "Jupiter"
-        }
-      },
-      {
-        "keplerian_state": {
-          "body": "Ganymede",
-          "central_body": "Jupiter"
-        }
-      },
-      {
-        "keplerian_state": {
-          "body": "Callisto",
-          "central_body": "Jupiter"
-        }
-      }
-    ]
+    "output_variables": {
+      "$for_each": {"moon": "${moons}"},
+      "settings": {"keplerian_state": {"body": "${moon}", "central_body": "Jupiter"}}
+    }
   }
 }

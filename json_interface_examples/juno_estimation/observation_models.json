@@ -52,7 +52,7 @@
       ],
       "bias_settings": {
         "arcwise_absolute_bias": {
-          "arc_start_times": ["${pj03_arc_start}", "${pj06_arc_start}"],
+          "arc_start_times": "${arc_start_times}",
           "bias_values": "${spin_biases}",
           "reference_link_end_type": "receiver"
         }

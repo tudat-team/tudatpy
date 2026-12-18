@@ -37,14 +37,13 @@ if `gaia_<target_asteroid>_fpr.parquet` is not there; about 70 s for 16). No pre
   398600435597417.56 m^3/s^2.
 - `gaia_16_fpr.parquet` is the FPR archive of 16 (`tudat-monorepo/gaia_16_fpr.parquet`); for another target the
   reader downloads its archive.
-Bodies following the same pattern share a template in `bodies/`, used as
-`{"$ref": "bodies/<template>.json", "variables": {...}}`. The estimation output and observation dataset go to
-`output/`.
+Bodies following the same pattern share a template in `bodies/`, repeated with `$for_each` in
+`body_list_settings.json`. The estimation output and observation dataset go to `output/`.
 
 Other objects: checked with 216 (Kleopatra: 4165 observations, residual rms 1.45e-6 rad, estimate 7.0 km from the
 Horizons state; FPR archive `tudat-monorepo/gaia_216_fpr.parquet`) and 25143 (Itokawa: 1086 observations with JPL
 radar range and Doppler on two links each; its FPR archive has no observations). For a target among the
-perturbing asteroids, remove it from the perturbers (body and acceleration); the perturbers are those of the
+perturbing asteroids, remove it from the variable `perturbing_asteroids`; the perturbers are those of the
 script without 16, so for another target 16 is not a perturber (the script adds it).
 
 ## Deviations from the script

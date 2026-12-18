@@ -8,7 +8,7 @@ Both propagations are in one setup: one system of bodies, two `create_and_run_pr
 Run: `run_setup("setup.json")`. Results go to `output/`.
 
 The initial states are computed at run time from the default (SPICE) ephemerides, with
-`translational_with_initial_states_from_environment` in the two propagator files (the original calls
+`translational_with_initial_states_from_environment` in the propagator file (the original calls
 `get_initial_state_of_bodies`). The bodies,
 central bodies and initial time are setup variables. Epochs are numbers: initial time 9936000.0 s
 (`DateTime(2000, 4, 25).to_epoch()`), termination time 167724000.0 s (initial time + 5 Julian years).

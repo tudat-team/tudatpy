@@ -1,44 +1,12 @@
 {
-  "Moon": {
-    "Earth": "point_mass_gravity",
-    "Mars": "point_mass_gravity",
-    "Venus": "point_mass_gravity",
-    "Mercury": "point_mass_gravity",
-    "Sun": "point_mass_gravity"
-  },
-  "Earth": {
-    "Moon": "point_mass_gravity",
-    "Mars": "point_mass_gravity",
-    "Venus": "point_mass_gravity",
-    "Mercury": "point_mass_gravity",
-    "Sun": "point_mass_gravity"
-  },
-  "Mars": {
-    "Moon": "point_mass_gravity",
-    "Earth": "point_mass_gravity",
-    "Venus": "point_mass_gravity",
-    "Mercury": "point_mass_gravity",
-    "Sun": "point_mass_gravity"
-  },
-  "Venus": {
-    "Moon": "point_mass_gravity",
-    "Earth": "point_mass_gravity",
-    "Mars": "point_mass_gravity",
-    "Mercury": "point_mass_gravity",
-    "Sun": "point_mass_gravity"
-  },
-  "Mercury": {
-    "Moon": "point_mass_gravity",
-    "Earth": "point_mass_gravity",
-    "Mars": "point_mass_gravity",
-    "Venus": "point_mass_gravity",
-    "Sun": "point_mass_gravity"
-  },
-  "Sun": {
-    "Moon": "point_mass_gravity",
-    "Earth": "point_mass_gravity",
-    "Mars": "point_mass_gravity",
-    "Venus": "point_mass_gravity",
-    "Mercury": "point_mass_gravity"
+  "${body}": {
+    "$for_each": {"body": "${bodies_to_propagate}"},
+    "settings": {
+      "${other_body}": {
+        "$for_each": {"other_body": "${bodies_to_propagate}"},
+        "except": "${body}",
+        "settings": "point_mass_gravity"
+      }
+    }
   }
 }

@@ -13,24 +13,14 @@
     },
     "multi_arc_settings": {
       "multi_arc": {
-        "single_arc_settings": [
-          {
-            "$ref": "juno_arc.json",
-            "variables": {
-              "perijove": "${pj03_epoch}",
-              "arc_start": "${pj03_arc_start}",
-              "arc_end": "${pj03_arc_end}"
-            }
+        "single_arc_settings": {
+          "$for_each": {
+            "perijove": "${perijove_epochs}",
+            "arc_start": "${arc_start_times}",
+            "arc_end": "${arc_end_times}"
           },
-          {
-            "$ref": "juno_arc.json",
-            "variables": {
-              "perijove": "${pj06_epoch}",
-              "arc_start": "${pj06_arc_start}",
-              "arc_end": "${pj06_arc_end}"
-            }
-          }
-        ]
+          "settings": {"$ref": "juno_arc.json"}
+        }
       }
     }
   }

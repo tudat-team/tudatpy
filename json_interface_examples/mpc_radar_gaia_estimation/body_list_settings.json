@@ -15,11 +15,10 @@
         },
         "ground_station_settings": "optical_telescope_stations"
       },
-      "Mars": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Mars"}},
-      "Jupiter": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Jupiter"}},
-      "Saturn": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Saturn"}},
-      "Uranus": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Uranus"}},
-      "Neptune": {"$ref": "bodies/planet_barycenter.json", "variables": {"name": "Neptune"}}
+      "${planet}": {
+        "$for_each": {"planet": ["Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]},
+        "settings": {"$ref": "bodies/planet_barycenter.json"}
+      }
     },
     "other_bodies": {
       "${target_asteroid}": {
@@ -36,21 +35,10 @@
           }
         }
       },
-      "1": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000001"}},
-      "4": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000004"}},
-      "2": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000002"}},
-      "10": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000010"}},
-      "704": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000704"}},
-      "15": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000015"}},
-      "511": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000511"}},
-      "3": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000003"}},
-      "52": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000052"}},
-      "65": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000065"}},
-      "87": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000087"}},
-      "31": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000031"}},
-      "7": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000007"}},
-      "29": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000029"}},
-      "6": {"$ref": "bodies/perturbing_asteroid.json", "variables": {"spice_id": "2000006"}}
+      "${asteroid}": {
+        "$for_each": {"asteroid": "${perturbing_asteroids}"},
+        "settings": {"$ref": "bodies/perturbing_asteroid.json"}
+      }
     },
     "global_frame_origin": "${global_frame_origin}",
     "global_frame_orientation": "${global_frame_orientation}"

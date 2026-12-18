@@ -2,16 +2,14 @@
   "variables": {
     "global_frame_origin": "SSB",
     "global_frame_orientation": "J2000",
-    "pj03_epoch": 534747888.848,
-    "pj03_arc_start": 534697488.848,
-    "pj03_arc_end": 534778995.346,
-    "pj06_epoch": 548445716.13,
-    "pj06_arc_start": 548395316.13,
-    "pj06_arc_end": 548476222.575,
+    "perijove_epochs": [534747888.848, 548445716.13],
+    "arc_start_times": [534697488.848, 548395316.13],
+    "arc_end_times": [534778995.346, 548476222.575],
     "barycenter_arc_start": 534618288.848,
     "barycenter_arc_end": 548555422.575,
     "ephemeris_start": 534531888.848,
-    "ephemeris_end": 548641822.575
+    "ephemeris_end": 548641822.575,
+    "turnaround_ratio": 1.1748998664886516
   },
   "custom_steps": {"module": "steps.py", "contract": "steps.json"},
   "steps": [
@@ -53,38 +51,34 @@
     {
       "read_tracking_data": {
         "output": ["tracking_data", "supplementary_data"],
-        "tracking_data": [
-          {
-            "read_odf_data": {
-              "odf_file_names": [
+        "tracking_data": {
+          "$for_each": {
+            "odf_files": [
+              [
                 "data/odf/GRV_JUGR_2016346_1050M25MC001V01.ODF",
                 "data/odf/GRV_JUGR_2016346_1740XMMMC005V01.ODF"
               ],
-              "spacecraft_name": "Juno",
-              "verbose_output": false,
-              "observable_types": ["DsnNWayAveragedDoppler"],
-              "frequency_bands": ["X-band"],
-              "epoch_start": 534704620.665,
-              "epoch_end": 534771727.163,
-              "doppler_count_time": 60.0
-            }
-          },
-          {
-            "read_odf_data": {
-              "odf_file_names": [
+              [
                 "data/odf/GRV_JUGR_2017138_2346M25MC001V01.ODF",
                 "data/odf/GRV_JUGR_2017139_1621XMMMC005V01.ODF"
-              ],
+              ]
+            ],
+            "tracking_start": [534704620.665, 548402446.945],
+            "tracking_end": [534771727.163, 548468953.39]
+          },
+          "settings": {
+            "read_odf_data": {
+              "odf_file_names": "${odf_files}",
               "spacecraft_name": "Juno",
               "verbose_output": false,
               "observable_types": ["DsnNWayAveragedDoppler"],
               "frequency_bands": ["X-band"],
-              "epoch_start": 548402446.945,
-              "epoch_end": 548468953.39,
+              "epoch_start": "${tracking_start}",
+              "epoch_end": "${tracking_end}",
               "doppler_count_time": 60.0
             }
           }
-        ]
+        }
       }
     },
     {
@@ -106,8 +100,8 @@
       "get_spin_doppler_biases": {
         "output": "spin_biases",
         "observations": "${observations}",
-        "arc_start_times": ["${pj03_arc_start}", "${pj06_arc_start}"],
-        "turnaround_ratio": 1.1748998664886516
+        "arc_start_times": "${arc_start_times}",
+        "turnaround_ratio": "${turnaround_ratio}"
       }
     },
     {

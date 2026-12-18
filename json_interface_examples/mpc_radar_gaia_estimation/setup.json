@@ -3,6 +3,7 @@
     "global_frame_origin": "SSB",
     "global_frame_orientation": "J2000",
     "target_asteroid": "16",
+    "perturbing_asteroids": [1, 4, 2, 10, 704, 15, 511, 3, 52, 65, 87, 31, 7, 29, 6],
     "observation_start": -43200.0,
     "observation_end": 836136000.0
   },

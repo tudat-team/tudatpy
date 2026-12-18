@@ -1,7 +1,7 @@
 {
   "translational_with_initial_states_from_environment": {
     "bodies": "${bodies}",
-    "central_bodies": "${central_bodies_hierarchical}",
+    "central_bodies": "${central_bodies}",
     "acceleration_settings": {"$ref": "acceleration_settings.json"},
     "bodies_to_integrate": "${bodies_to_propagate}",
     "initial_time": "${initial_time}",

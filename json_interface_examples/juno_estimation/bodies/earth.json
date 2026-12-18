@@ -1,10 +1,7 @@
 {
   "ephemeris_settings": {
-    "interpolated_spice": {
-      "initial_time": "${ephemeris_start}",
-      "final_time": "${ephemeris_end}",
-      "time_step": 300.0, "frame_origin": "SSB", "frame_orientation": "J2000"
-    }
+    "$ref": "spice_ephemeris.json",
+    "variables": {"origin": "SSB", "spice_name": "Earth"}
   },
   "rotation_model_settings": {"gcrs_to_itrs": {"precession_nutation_theory": "iau_2006", "base_frame": "J2000"}},
   "gravity_field_settings": "central_spice",
