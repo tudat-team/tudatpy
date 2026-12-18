@@ -131,13 +131,34 @@ std::vector< double > getIndependentVariableVector( )
     return independentVariableVector;
 }
 
-//! Offsets (in seconds) w.r.t. the first node of a moderately non-uniform set of nodes (steps of 450 s to 900 s), spanning
-//! almost three Time periods of 3600 s. All offsets are multiples of 1/8 s, such that the nodes and the differences between
-//! them are free of rounding errors for double and Time independent variables (also where long double is double)
+//! Power of two closest to the ratio of the Time period to 3600 s, by which all offsets (in seconds) of nodes and evaluation
+//! epochs in the tests with getNodeOffsets are scaled, so that they are positioned w.r.t. the period boundaries as designed for a
+//! period of 3600 s (exactly, for 3600 s times a power of two). The scaling by a power of two keeps all of them exact
+const double offsetScaling = std::exp2( std::round( std::log2( static_cast< double >( TIME_NORMALIZATION_TERM ) / 3600.0 ) ) );
+
+//! Offsets (in seconds) w.r.t. the first node of a moderately non-uniform set of nodes (steps of about 1/8 to 1/4 of a Time
+//! period), spanning almost three Time periods. All offsets are multiples of 1/8 s times offsetScaling, such that the nodes and
+//! the differences between them are free of rounding errors for double and Time independent variables (also where long double
+//! is double)
 std::vector< double > getNodeOffsets( )
 {
-    return { 0.0,      600.0,    1200.5, 1650.5, 2400.0, 3000.25, 3900.25, 4500.0,
-             5100.125, 5850.125, 6600.0, 7200.0, 7950.5, 8550.5,  9300.0,  9900.25 };
+    std::vector< double > offsets = { 0.0,      600.0,    1200.5, 1650.5, 2400.0, 3000.25, 3900.25, 4500.0,
+                                      5100.125, 5850.125, 6600.0, 7200.0, 7950.5, 8550.5,  9300.0,  9900.25 };
+    for( double& offset : offsets )
+    {
+        offset *= offsetScaling;
+    }
+    return offsets;
+}
+
+//! First node of the sets of Time nodes at getNodeOffsets( ): at J2000; just before the end of a period in 2014; half-way into a
+//! period 171 years before J2000; and 1.5 periods before J2000 (nodes on both sides of J2000). The nodes span about three periods
+std::vector< Time > getTimeBaseEpochs( )
+{
+    return { Time( 0, 0.0L ),
+             Time( 468000000 / TIME_NORMALIZATION_INTEGER_TERM, TIME_NORMALIZATION_TERM - 0.125L * offsetScaling ),
+             Time( static_cast< int >( -5400000000LL / TIME_NORMALIZATION_INTEGER_TERM ), TIME_NORMALIZATION_TERM / 2.0L ),
+             Time( -2, TIME_NORMALIZATION_TERM / 2.0L - 0.125L * offsetScaling ) };
 }
 
 //! Test interpolated values and derivatives for data from a polynomial of order (number of stages - 1), which the
@@ -153,7 +174,7 @@ void testPolynomialInterpolation( const IndependentVariableType baseEpoch )
 
     // Scaling from offset to polynomial argument (power of two, so that the argument is exact). For arguments of 0 to 4.9, the
     // polynomials are monotonic, with values of 8 to 1200, so that values and derivatives are well conditioned
-    const double offsetScale = 2048.0;
+    const double offsetScale = 2048.0 * offsetScaling;
 
     for( int stages = 4; stages <= 8; stages += 2 )
     {
@@ -217,14 +238,14 @@ void testPolynomialInterpolation( const IndependentVariableType baseEpoch )
             }
 
             // Middle of the first and last interval, where no centred polynomial is available
-            for( const double offset : { 300.0, 9600.125 } )
+            for( const double offset : { 300.0 * offsetScaling, 9600.125 * offsetScaling } )
             {
                 const IndependentVariableType epoch = baseEpoch + offset;
                 switch( boundaryHandling )
                 {
                     case lagrange_cubic_spline_boundary_interpolation: {
                         CubicSplineInterpolator< IndependentVariableType, double >& spline =
-                                ( offset < 5000.0 ) ? lowerSpline : upperSpline;
+                                ( offset < 5000.0 * offsetScaling ) ? lowerSpline : upperSpline;
                         BOOST_CHECK_EQUAL( interpolator.interpolate( epoch ), spline.interpolate( epoch ) );
                         BOOST_CHECK_EQUAL( interpolator.interpolateDerivative( epoch ), spline.interpolateDerivative( epoch ) );
                         break;
@@ -255,7 +276,7 @@ void testPolynomialInterpolation( const IndependentVariableType baseEpoch )
             // Extrapolation with the polynomial through the first/last nodes
             if( isShiftedInterval )
             {
-                for( const double offset : { -75.0, 9975.25 } )
+                for( const double offset : { -75.0 * offsetScaling, 9975.25 * offsetScaling } )
                 {
                     BOOST_CHECK_CLOSE_FRACTION( interpolator.interpolate( baseEpoch + offset ),
                                                 evaluatePolynomial( coefficients, offset / offsetScale ),
@@ -438,8 +459,9 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_derivative )
     }
     interpolators::LagrangeInterpolator< Time, Eigen::VectorXd > vectorInterpolator(
             vectorDataMap, stages, interpolators::huntingAlgorithm, interpolators::lagrange_shifted_interval_boundary_interpolation );
-    // Time( -0.05 ) is stored as -1 full period plus 3599.95 s which, where long double is double (MSVC, Apple arm64), gives errors
-    // of about 2E-13 s in each difference to a node, and a relative error of about 4E-11 in the extrapolated derivative
+    // Time( -0.05 ) is stored as -1 full period plus TIME_NORMALIZATION_TERM - 0.05 s which, where long double is double (MSVC,
+    // Apple arm64), gives errors of up to half the resolution of a double at that value (2.3E-13 s for a period of 3600 s) in each
+    // difference to a node, and a relative error of about 4E-11 (for 3600 s) in the extrapolated derivative
     for( const double evaluationPoint : { 3.0, 2.5, -0.05 } )
     {
         Eigen::VectorXd derivative = vectorInterpolator.interpolateDerivative( Time( evaluationPoint ) );
@@ -871,8 +893,8 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_sub_ulp_time_offset )
     const int numberOfStages = 8;
     const int offsetEntries = numberOfStages / 2 - 1;
 
-    // Number of full periods (hours) since J2000 of the first tabulated epoch (mid-2014).
-    const int baseFullPeriods = 130000;
+    // Number of full periods since J2000 of the first tabulated epoch (in 2014).
+    const int baseFullPeriods = 468000000 / TIME_NORMALIZATION_INTEGER_TERM;
 
     // This remainder is deliberately small compared with a full period, so a one-ULP offset
     // from it is rounded away when the difference of two epochs is normalized. This holds for
@@ -992,9 +1014,8 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_values_and_derivatives )
     // Double independent variable, at a realistic epoch (seconds since J2000)
     testPolynomialInterpolation< double >( 4.7E8 );
 
-    // Time independent variable, with the first node: at J2000; just before the end of a period in 2014; 171 years before
-    // J2000; and 1.5 periods before J2000 (nodes on both sides of J2000). The nodes span three period boundaries
-    for( const Time& baseEpoch : { Time( 0, 0.0L ), Time( 130000, 3599.875L ), Time( -1500000, 1800.0L ), Time( -2, 1799.875L ) } )
+    // Time independent variable, for each of the first nodes of getTimeBaseEpochs( )
+    for( const Time& baseEpoch : getTimeBaseEpochs( ) )
     {
         testPolynomialInterpolation< Time >( baseEpoch );
     }
@@ -1004,7 +1025,7 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_values_and_derivatives )
 BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_node_coincidence_tolerance )
 {
     testNodeCoincidenceTolerance< double >( 4.7E8 );
-    testNodeCoincidenceTolerance< Time >( Time( 130000, 1000.125L ) );
+    testNodeCoincidenceTolerance< Time >( Time( 468000000 / TIME_NORMALIZATION_INTEGER_TERM, 1000.125L ) );
 }
 
 // Test that interpolation with Time nodes is identical (bitwise) to interpolation with the seconds since the first node as
@@ -1020,10 +1041,10 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_time_period_boundaries )
     std::vector< double > values;
     for( const double offset : offsets )
     {
-        values.push_back( evaluatePolynomial( coefficients, offset / 2048.0 ) );
+        values.push_back( evaluatePolynomial( coefficients, offset / ( 2048.0 * offsetScaling ) ) );
     }
 
-    for( const Time& baseEpoch : { Time( 0, 0.0L ), Time( 130000, 3599.875L ), Time( -1500000, 1800.0L ), Time( -2, 1799.875L ) } )
+    for( const Time& baseEpoch : getTimeBaseEpochs( ) )
     {
         std::vector< Time > nodes;
         for( const double offset : offsets )
@@ -1051,7 +1072,7 @@ BOOST_AUTO_TEST_CASE( test_lagrange_interpolation_time_period_boundaries )
             }
 
             // Last node, and outside the domain
-            for( const double offset : { -75.0, offsets.back( ), offsets.back( ) + 75.0 } )
+            for( const double offset : { -75.0 * offsetScaling, offsets.back( ), offsets.back( ) + 75.0 * offsetScaling } )
             {
                 BOOST_CHECK_EQUAL( timeInterpolator.interpolate( baseEpoch + offset ), offsetInterpolator.interpolate( offset ) );
                 BOOST_CHECK_EQUAL( timeInterpolator.interpolateDerivative( baseEpoch + offset ),

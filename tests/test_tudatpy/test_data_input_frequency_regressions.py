@@ -6,7 +6,7 @@ from tudatpy.data_input.tracking_data import FrequencyRamp, RampedFrequencySuppl
 
 def test_ramp_epochs_preserve_time_precision_and_accept_floats():
     """Keep an extra 0.00000001 second, while still accepting ordinary second values."""
-    start = Time(194444, 1600.0) + 1.0e-8
+    start = Time(700000000.0) + 1.0e-8
     ramps = RampedFrequencySupplementaryData()
     ramps.add_frequency_ramp(start, start + 60.0, 8.4e9, 0.1)
     ramp = ramps.frequency_ramps[0]
