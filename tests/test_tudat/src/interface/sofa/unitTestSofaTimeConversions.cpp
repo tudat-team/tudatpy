@@ -275,7 +275,7 @@ BOOST_AUTO_TEST_CASE( testLeapSecondIdentification )
 //! Test the approximate TDB to UTC conversion, in which only the first-order term of TDB-TT is used, against the full conversion
 BOOST_AUTO_TEST_CASE( testApproximateTdbToUtcConversion )
 {
-    // The approximate conversion uses only the first-order term of Kaplan (2005), eq. 2.6. The neglected terms of the Fairhead &
+    // The approximate conversion uses only the first-order term of Kaplan (2006), eq. 2.6. The neglected terms of the Fairhead &
     // Bretagnon (1990) series (largest: 22.4 us Earth-Jupiter and 13.8 us second harmonic) reach up to ~51 us between 1972 and 2028
     const double tolerance = 55.0E-6;
 

@@ -170,7 +170,7 @@ double calculateSecondsInCurrentJulianDay( const double julianDay )
     return ( julianDay + 0.5 - std::floor( julianDay + 0.5 ) ) * physical_constants::JULIAN_DAY;
 }
 
-//! Function to compute approximate difference between TDB and TT, given by the first-order term in Kaplan (2005), eq 2.6
+//! Function to compute approximate difference between TDB and TT, given by the first-order term in Kaplan (2006), eq 2.6
 double computeApproximateTdbMinusTT( const double secondsSinceJ2000 )
 {
     double ttCenturiesSinceJ2000 = secondsSinceJ2000 / ( 100.0 * physical_constants::JULIAN_YEAR );
@@ -182,12 +182,6 @@ double computeApproximateTdbMinusTT( const double secondsSinceJ2000 )
 double approximateConvertTTtoTDB( const double ttSecondsSinceJ2000 )
 {
     return ttSecondsSinceJ2000 + computeApproximateTdbMinusTT( ttSecondsSinceJ2000 );
-}
-
-//! Perform approximate conversion of TDB to TT
-double approximateConvertTDBtoTT( const double tdbSecondsSinceJ2000 )
-{
-    return tdbSecondsSinceJ2000 - computeApproximateTdbMinusTT( tdbSecondsSinceJ2000 );
 }
 
 }  // namespace basic_astrodynamics
