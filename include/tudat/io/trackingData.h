@@ -349,6 +349,19 @@ public:
         return dopplerCompression_;
     }
 
+    //! Function that returns the settings with which the ADES reader used the uncertainties in the file (nullptr if not optical
+    //! data read from an ADES file)
+    const std::shared_ptr< AdesUncertaintySettings >& getAdesUncertaintySettings( ) const
+    {
+        return adesUncertaintySettings_;
+    }
+
+    //! Function that sets the settings with which the ADES reader used the uncertainties in the file
+    void setAdesUncertaintySettings( const std::shared_ptr< AdesUncertaintySettings >& adesUncertaintySettings )
+    {
+        adesUncertaintySettings_ = adesUncertaintySettings;
+    }
+
     //! Function that remove a single observation entry
     void removeSingleObservationEntry( const unsigned int index )
     {
@@ -412,6 +425,9 @@ private:
 
     //! Settings of the Doppler compression (empty if none)
     std::optional< DopplerCompressionSettings > dopplerCompression_;
+
+    //! Settings with which the ADES reader used the uncertainties in the file (nullptr if not optical data read from an ADES file)
+    std::shared_ptr< AdesUncertaintySettings > adesUncertaintySettings_;
 
     std::map< std::string, std::string > ancillarySettingsString_;
 

@@ -74,6 +74,9 @@ Enumerations
    NamedWeightingMethod
    ObservationBlockDefinition
    BlockDeweightingRule
+   AdesWeightingMethod
+   MissingPreferredAdesFieldsHandling
+   MissingAdesUncertaintyHandling
 
 .. autoclass:: tudatpy.data_input.tracking_data.NamedWeightingMethod
    :members:
@@ -82,6 +85,15 @@ Enumerations
    :members:
 
 .. autoclass:: tudatpy.data_input.tracking_data.BlockDeweightingRule
+   :members:
+
+.. autoclass:: tudatpy.data_input.tracking_data.AdesWeightingMethod
+   :members:
+
+.. autoclass:: tudatpy.data_input.tracking_data.MissingPreferredAdesFieldsHandling
+   :members:
+
+.. autoclass:: tudatpy.data_input.tracking_data.MissingAdesUncertaintyHandling
    :members:
 
 Observation weight settings
@@ -129,6 +141,7 @@ the same source that must be applied to the simulation environment.
    TrackingDataCorrectionSettings
    ObservationWeightSettings
    AngularObservationCorrectionSettings
+   AdesUncertaintySettings
    TrackingSupplementaryData
 
 .. autoclass:: tudatpy.data_input.tracking_data.TrackingData
@@ -144,6 +157,9 @@ the same source that must be applied to the simulation environment.
    :members:
 
 .. autoclass:: tudatpy.data_input.tracking_data.AngularObservationCorrectionSettings
+   :members:
+
+.. autoclass:: tudatpy.data_input.tracking_data.AdesUncertaintySettings
    :members:
 
 .. autoclass:: tudatpy.data_input.tracking_data.TrackingSupplementaryData
