@@ -449,47 +449,12 @@ def _find_named_type(type_name: str, type_modules: tuple[ModuleType, ...]) -> An
     return next(iter(unique_matches.values()))
 
 
-def body_list_settings_context(document: Any) -> dict[str, dict[str, str]]:
-    """Return the runtime context for creating body-list settings from a JSON document.
-
-    Parameters
-    ----------
-    document : Any
-        JSON document holding one ``body_list_settings`` factory.
-
-    Returns
-    -------
-    dict[str, dict[str, str]]
-        Global frame origin and orientation for every nested ``body_settings``
-        call, or an empty context if the document does not define them.
-    """
-
-    # A default body is constructed before the enclosing BodyListSettings
-    # object exists. Its default ephemeris and rotation settings must already
-    # use the global frame declared at the body-list level. These two values are
-    # therefore injected into every nested body_settings call as context instead
-    # of duplicating them in each body JSON document.
-    arguments = document.get("body_list_settings", {}) if isinstance(document, dict) else {}
-    if isinstance(arguments, dict):
-        origin = arguments.get("global_frame_origin")
-        orientation = arguments.get("global_frame_orientation")
-        if isinstance(origin, str) and isinstance(orientation, str):
-            return {
-                "body_settings": {
-                    "base_frame_origin": origin,
-                    "base_frame_orientation": orientation,
-                }
-            }
-    return {}
-
-
 def _convert_scalar(
     value: Any,
     type_name: str,
     path: str,
     type_modules: tuple[ModuleType, ...],
     contract_root: Path,
-    factory_context: Mapping[str, Mapping[str, Any]] | None,
 ) -> Any:
     """Check and convert a value without containers: a built-in type, enum member, tuple or settings factory."""
 
@@ -501,9 +466,7 @@ def _convert_scalar(
         entry_types = _split_top_level(type_name[1:-1], ",")
         if len(entry_types) == 1:
             # Parentheses around one type only group it, as in "(A|B)[]"
-            return _convert_value(
-                value, entry_types[0], path, type_modules, contract_root, factory_context
-            )
+            return _convert_value(value, entry_types[0], path, type_modules, contract_root)
         if not isinstance(value, list) or len(value) != len(entry_types):
             raise JSONSettingsValidationError(
                 f"{path} must be an array with {len(entry_types)} entries for {type_name}"
@@ -515,7 +478,6 @@ def _convert_scalar(
                 f"{path}[{index}]",
                 type_modules,
                 contract_root,
-                factory_context,
             )
             for index, (item, entry_type) in enumerate(zip(value, entry_types))
         )
@@ -580,7 +542,6 @@ def _convert_scalar(
                     f"{path}.{name}",
                     type_modules,
                     contract_root,
-                    factory_context,
                 )
                 for name, item in value.items()
                 if item is not None
@@ -591,8 +552,6 @@ def _convert_scalar(
                 value, contract, factory_module, type_modules, path, contract_root
             )
             return partial(step_function, **arguments)
-        if type_name == "dynamics.environment_setup.body_list_settings":
-            factory_context = body_list_settings_context(value)
         return create_settings_object(
             value,
             contract,
@@ -600,7 +559,6 @@ def _convert_scalar(
             type_modules,
             path,
             contract_root,
-            factory_context,
         )
 
     named_type = _find_named_type(type_name, type_modules)
@@ -642,7 +600,6 @@ def _convert_value(
     path: str,
     type_modules: tuple[ModuleType, ...],
     contract_root: Path = CONTRACT_ROOT,
-    factory_context: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Any:
     """Convert a JSON value to a contract type, using the first of its ``|`` alternatives that accepts the value. A
     single value is accepted for an array of any length."""
@@ -657,7 +614,6 @@ def _convert_value(
                     path,
                     type_modules,
                     contract_root,
-                    factory_context,
                 )
             except _RejectedByTudat:
                 raise  # The value is of this type, so the other alternatives do not apply
@@ -683,7 +639,6 @@ def _convert_value(
                 current_path,
                 type_modules,
                 contract_root,
-                factory_context,
             )
 
         expected_size = remaining_dimensions[-1]
@@ -701,7 +656,6 @@ def _convert_value(
                     f"{current_path}.{key}",
                     type_modules,
                     contract_root,
-                    factory_context,
                 ): convert(item, remaining_dimensions[:-1], f"{current_path}.{key}")
                 for key, item in current_value.items()
             }
@@ -976,7 +930,8 @@ def validate_contract_against_module(
     ------
     JSONSettingsValidationError
         If contract properties, optional markers or default values differ from the
-        first exposed factory signature, or structural contract validation fails.
+        first exposed factory signature, an optional input of the factory is neither
+        in the contract nor unsupported, or structural contract validation fails.
     ModuleNotFoundError
         If a requested module cannot be imported.
     """
@@ -1016,6 +971,12 @@ def compare_contract_with_module(
                 f"Factory {factory_name!r} properties differ: contract-only "
                 f"{sorted(contracted - exposed)}, module-only "
                 f"{sorted(required - contracted)}"
+            )
+        left_out = exposed_optional - contracted - entry.unsupported
+        if left_out:
+            raise JSONSettingsValidationError(
+                f"Factory {factory_name!r} has optional inputs that the contract neither lists nor marks as "
+                f"unsupported: {sorted(left_out)}"
             )
         contracted_optional = contracted & exposed_optional
         if set(entry.optional) != contracted_optional:
@@ -1107,7 +1068,6 @@ def create_settings_object(
     type_modules: tuple[ModuleType, ...],
     path: str,
     contract_root: Path = CONTRACT_ROOT,
-    factory_context: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Any:
     """Validate one settings definition and invoke its contracted Tudat factory.
 
@@ -1128,9 +1088,6 @@ def create_settings_object(
         Logical settings location included in validation errors.
     contract_root : pathlib.Path, optional
         Root directory used to locate contracts for nested settings properties.
-    factory_context : Mapping[str, Mapping[str, Any]] or None, optional
-        Runtime-only keyword arguments keyed by qualified or unqualified factory
-        name. Context arguments cannot also appear as JSON properties.
 
     Returns
     -------
@@ -1142,12 +1099,12 @@ def create_settings_object(
     ------
     JSONSettingsValidationError
         If the definition is malformed, names an unknown factory, omits required
-        properties, supplies undeclared or unsupported properties, conflicts with
-        runtime context, fails conversion, or is rejected by Tudat.
+        properties, supplies undeclared or unsupported properties, fails conversion,
+        or is rejected by Tudat.
     """
 
     factory, arguments = prepare_call(
-        definition, contract, factory_module, type_modules, path, contract_root, factory_context
+        definition, contract, factory_module, type_modules, path, contract_root
     )
     try:
         return factory(**arguments)
@@ -1162,7 +1119,6 @@ def prepare_call(
     type_modules: tuple[ModuleType, ...],
     path: str,
     contract_root: Path = CONTRACT_ROOT,
-    factory_context: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """Return the function named in a settings definition and its converted arguments, without calling it; see
     :func:`create_settings_object`."""
@@ -1187,18 +1143,10 @@ def prepare_call(
     arguments = expect_object(arguments, f"{path}.{factory_name}")
     entry = contract[factory_name]
 
-    qualified_name = f"{factory_module.__name__}.{factory_name}"
-    # Runtime-only objects, such as SystemOfBodies, are injected separately and
-    # cannot be overridden by an identically named JSON property.
-    context_arguments = (factory_context or {}).get(
-        qualified_name, (factory_context or {}).get(factory_name, {})
-    )
-
-    # A required unsupported property makes the factory unavailable unless the
-    # runtime context supplies it. An optional one is accepted only when
-    # omitted, so Tudat uses its default.
+    # A required unsupported property makes the factory unavailable. An optional
+    # one is accepted only when omitted, so Tudat uses its default.
     supplied_unsupported = arguments.keys() & entry.unsupported
-    required_unsupported = entry.unsupported - entry.optional.keys() - context_arguments.keys()
+    required_unsupported = entry.unsupported - entry.optional.keys()
     unsupported = supplied_unsupported | required_unsupported
     if unsupported:
         names = ", ".join(sorted(unsupported))
@@ -1207,12 +1155,7 @@ def prepare_call(
             f"unsupported properties: {names}"
         )
 
-    missing = (
-        entry.properties.keys()
-        - entry.optional.keys()
-        - arguments.keys()
-        - context_arguments.keys()
-    )
+    missing = entry.properties.keys() - entry.optional.keys() - arguments.keys()
     if missing:
         names = ", ".join(sorted(missing))
         raise JSONSettingsValidationError(
@@ -1237,20 +1180,13 @@ def prepare_call(
             f"{path}.{factory_name}.{name}",
             type_modules,
             contract_root,
-            factory_context,
         )
         for name, value in values.items()
         if name not in entry.unsupported
         and (value is not None or name not in entry.optional or entry.optional[name] is not None)
     }
 
-    factory = getattr(factory_module, factory_name)
-    overlap = converted_arguments.keys() & context_arguments.keys()
-    if overlap:
-        raise JSONSettingsValidationError(
-            f"Context duplicates JSON properties for {qualified_name}: {sorted(overlap)}"
-        )
-    return factory, {**converted_arguments, **context_arguments}
+    return getattr(factory_module, factory_name), converted_arguments
 
 
 def module_name_from_contract(contract_path: str | Path) -> str:
@@ -1302,7 +1238,6 @@ def _convert_settings_tree(
     type_modules: tuple[ModuleType, ...],
     path: str,
     factory_expected: bool = False,
-    factory_context: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Any:
     """Convert all settings factories in nested objects and lists, keeping the objects and lists themselves.
     ``factory_expected`` is true for list items, which must be factories."""
@@ -1318,7 +1253,6 @@ def _convert_settings_tree(
                 type_modules,
                 f"{path}[{index}]",
                 True,
-                factory_context,
             )
             for index, item in enumerate(value)
         ]
@@ -1329,7 +1263,6 @@ def _convert_settings_tree(
             factory_module,
             type_modules,
             path,
-            factory_context=factory_context,
         )
     if not isinstance(value, dict):
         return value
@@ -1342,7 +1275,6 @@ def _convert_settings_tree(
             factory_module,
             type_modules,
             path,
-            factory_context=factory_context,
         )
     return {
         key: _convert_settings_tree(
@@ -1351,7 +1283,6 @@ def _convert_settings_tree(
             factory_module,
             type_modules,
             f"{path}.{key}",
-            factory_context=factory_context,
         )
         for key, item in value.items()
     }
@@ -1361,7 +1292,6 @@ def load_settings(
     settings_path: str | Path,
     contract_path: str | Path,
     module_name: str | None = None,
-    factory_context: Mapping[str, Mapping[str, Any]] | None = None,
     workspace: Mapping[str, Any] | None = None,
 ) -> Any:
     """Resolve a JSON document and construct settings using an arbitrary contract.
@@ -1377,8 +1307,6 @@ def load_settings(
     module_name : str or None, optional
         Fully qualified module exposing the contracted factories. When omitted,
         it is derived from ``contract_path``.
-    factory_context : Mapping[str, Mapping[str, Any]] or None, optional
-        Runtime-only keyword arguments to inject into selected factories.
     workspace : Mapping[str, Any] or None, optional
         Values and objects, such as a system of bodies, to which the document refers
         as ``${name}``. A reference to any other name is an error.
@@ -1412,7 +1340,6 @@ def load_settings(
         factory_module,
         type_modules,
         "settings",
-        factory_context=factory_context,
     )
 
 

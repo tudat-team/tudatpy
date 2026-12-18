@@ -1,0 +1,20 @@
+{
+  "AdesUncertaintySettings": {
+    "properties": {
+      "missing_preferred_fields": "MissingPreferredAdesFieldsHandling",
+      "weighting_method": "AdesWeightingMethod",
+      "minimum_uncertainty": "float",
+      "missing_uncertainties": "MissingAdesUncertaintyHandling",
+      "apply_nightly_deweighting": "bool",
+      "add_time_uncertainties": "bool"
+    },
+    "optional": {
+      "missing_preferred_fields": "use_other_fields_with_warning",
+      "weighting_method": "uncertainty_weights",
+      "minimum_uncertainty": 0.0,
+      "missing_uncertainties": "use_vfcc17_weights_for_missing_uncertainty",
+      "apply_nightly_deweighting": false,
+      "add_time_uncertainties": false
+    }
+  }
+}

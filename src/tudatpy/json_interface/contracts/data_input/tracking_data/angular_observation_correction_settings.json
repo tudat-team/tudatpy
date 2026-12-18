@@ -1,0 +1,14 @@
+{
+  "AngularObservationCorrectionSettings": {
+    "properties": {
+      "light_deflection_bodies": "string[]",
+      "photocenter_correction": "bool",
+      "observation_indices": "int[]"
+    },
+    "optional": {
+      "light_deflection_bodies": [],
+      "photocenter_correction": false,
+      "observation_indices": []
+    }
+  }
+}

@@ -6,14 +6,16 @@
       "custom_name": "string",
       "add_star_catalog_corrections": "bool",
       "add_ancillary_data": "bool",
-      "weighing_scheme": "string"
+      "weighing_scheme": "string",
+      "add_weights": "bool"
     },
     "optional": {
       "frame": "J2000",
       "custom_name": null,
       "add_star_catalog_corrections": false,
       "add_ancillary_data": false,
-      "weighing_scheme": ""
+      "weighing_scheme": "",
+      "add_weights": false
     }
   }
 }

@@ -1,6 +1,8 @@
 {
   "body_settings": {
     "body_name": "Moon",
-    "use_default_settings": true
+    "use_default_settings": true,
+    "base_frame_origin": "Earth",
+    "base_frame_orientation": "J2000"
   }
 }

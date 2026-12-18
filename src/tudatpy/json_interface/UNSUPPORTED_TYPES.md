@@ -21,6 +21,10 @@ types `{float}` and `{int}`). Tuples are written as arrays (contract type
 | Needed type | Contract factory inputs |
 |---|---|
 | `tudatpy.math.interpolators.InterpolatorGenerationSettings` | `dynamics.environment_setup.rotation_model.gcrs_to_itrs.cio_interpolation_settings`; `tdb_to_tt_interpolation_settings`; `short_term_eop_interpolation_settings` |
+| Python callable | `dynamics.environment_setup.rotation_model.aerodynamic_angle_based.angle_funcion`; `zero_pitch_moment_aerodynamic_angle_based.angle_funcion`; `orbital_state_direction_based.free_rotation_angle_function`; `estimation.observations_setup.observations_simulation_settings.tabulated_simulation_settings.noise_function`; `linspaced_simulation_settings.noise_function`; `continuous_arc_simulation_settings.noise_function` (noise is set in JSON with the `gaussian_noise` input of the simulation steps) |
+| `tudatpy.dynamics.environment_setup.ground_station.WeatherDataSettings` (no factory or constructor in tudatpy) | `dynamics.environment_setup.ground_station.basic_station.weather_data_settings` |
+| `tudatpy.estimation.observable_models_setup.model_settings.DopplerProperTimeRateSettings` (no factory in tudatpy) | `estimation.observable_models_setup.model_settings.one_way_doppler_instantaneous.transmitter_proper_time_rate_settings`; `receiver_proper_time_rate_settings`; the same two of `one_way_open_loop_doppler` |
+| Deprecated inputs | `data_input.tracking_data.ades.read_ades_data.add_weights`; `estimation.observable_models_setup.light_time_corrections.ionex_ionospheric_light_time_correction.ionosphere_height` |
 
 ## Factories without a contract
 

@@ -16,7 +16,11 @@
   },
   "predefined_spherical_harmonic_surface_property_distribution": {
     "properties": {
-      "predefined_model": "SphericalHarmonicsSurfacePropertyDistributionModel"
+      "predefined_model": "SphericalHarmonicsSurfacePropertyDistributionModel",
+      "solar_longitude": "float"
+    },
+    "optional": {
+      "solar_longitude": null
     }
   },
   "knocke_type_surface_property_distribution": {

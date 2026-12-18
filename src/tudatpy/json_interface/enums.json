@@ -1,4 +1,9 @@
 {
+  "AdesWeightingMethod": [
+    "no_weights",
+    "uncertainty_weights",
+    "vfcc17_weights"
+  ],
   "AerodynamicCoefficientFrames": [
     "positive_body_fixed_frame_coefficients",
     "negative_body_fixed_frame_coefficients",
@@ -225,6 +230,16 @@
     "set_to_minimum_step_silently",
     "set_to_minimum_step_single_warning",
     "set_to_minimum_step_every_time_warning"
+  ],
+  "MissingAdesUncertaintyHandling": [
+    "use_vfcc17_weights_for_missing_uncertainty",
+    "throw_exception_for_missing_uncertainty"
+  ],
+  "MissingPreferredAdesFieldsHandling": [
+    "use_other_fields_with_warning",
+    "treat_as_missing_uncertainty",
+    "skip_observation",
+    "throw_exception_for_missing_fields"
   ],
   "ObservableType": [
     "one_way_range_type",

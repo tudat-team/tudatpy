@@ -166,14 +166,22 @@
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
-      "normalized_with_speed_of_light": "bool"
+      "normalized_with_speed_of_light": "bool",
+      "transmitter_proper_time_rate_settings": "any",
+      "receiver_proper_time_rate_settings": "any"
     },
     "optional": {
       "light_time_correction_settings": [],
       "bias_settings": null,
       "light_time_convergence_settings": null,
-      "normalized_with_speed_of_light": false
-    }
+      "normalized_with_speed_of_light": false,
+      "transmitter_proper_time_rate_settings": null,
+      "receiver_proper_time_rate_settings": null
+    },
+    "unsupported": [
+      "transmitter_proper_time_rate_settings",
+      "receiver_proper_time_rate_settings"
+    ]
   },
   "two_way_doppler_instantaneous_from_one_way_links": {
     "properties": {
@@ -401,14 +409,22 @@
       "light_time_correction_settings": "estimation.observable_models_setup.light_time_corrections.light_time_correction_settings[]",
       "bias_settings": "estimation.observable_models_setup.biases",
       "light_time_convergence_settings": "estimation.observable_models_setup.light_time_corrections.light_time_convergence_settings",
-      "normalized_with_speed_of_light": "bool"
+      "normalized_with_speed_of_light": "bool",
+      "transmitter_proper_time_rate_settings": "any",
+      "receiver_proper_time_rate_settings": "any"
     },
     "optional": {
       "light_time_correction_settings": [],
       "bias_settings": null,
       "light_time_convergence_settings": null,
-      "normalized_with_speed_of_light": false
-    }
+      "normalized_with_speed_of_light": false,
+      "transmitter_proper_time_rate_settings": null,
+      "receiver_proper_time_rate_settings": null
+    },
+    "unsupported": [
+      "transmitter_proper_time_rate_settings",
+      "receiver_proper_time_rate_settings"
+    ]
   },
   "two_way_open_loop_doppler_from_one_way_links": {
     "properties": {

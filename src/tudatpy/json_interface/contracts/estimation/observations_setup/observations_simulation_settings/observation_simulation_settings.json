@@ -6,13 +6,18 @@
       "simulation_times": "float[]",
       "reference_link_end_type": "LinkEndType",
       "viability_settings": "estimation.observations_setup.viability.observation_viability_settings[]",
-      "ancillary_settings": "estimation.observations_setup.ancillary_settings"
+      "ancillary_settings": "estimation.observations_setup.ancillary_settings",
+      "noise_function": "any"
     },
     "optional": {
       "reference_link_end_type": "receiver",
       "viability_settings": [],
-      "ancillary_settings": null
-    }
+      "ancillary_settings": null,
+      "noise_function": null
+    },
+    "unsupported": [
+      "noise_function"
+    ]
   },
   "linspaced_simulation_settings": {
     "properties": {
@@ -23,13 +28,18 @@
       "number_of_observations": "int",
       "reference_link_end_type": "LinkEndType",
       "viability_settings": "estimation.observations_setup.viability.observation_viability_settings[]",
-      "ancillary_settings": "estimation.observations_setup.ancillary_settings"
+      "ancillary_settings": "estimation.observations_setup.ancillary_settings",
+      "noise_function": "any"
     },
     "optional": {
       "reference_link_end_type": "receiver",
       "viability_settings": [],
-      "ancillary_settings": null
-    }
+      "ancillary_settings": null,
+      "noise_function": null
+    },
+    "unsupported": [
+      "noise_function"
+    ]
   },
   "continuous_arc_simulation_settings": {
     "properties": {
@@ -43,11 +53,16 @@
       "maximum_arc_duration": "float",
       "minimum_time_between_arcs": "float",
       "reference_link_end_type": "LinkEndType",
-      "additional_viability_settings": "estimation.observations_setup.viability.observation_viability_settings[]"
+      "additional_viability_settings": "estimation.observations_setup.viability.observation_viability_settings[]",
+      "noise_function": "any"
     },
     "optional": {
       "reference_link_end_type": "receiver",
-      "additional_viability_settings": []
-    }
+      "additional_viability_settings": [],
+      "noise_function": null
+    },
+    "unsupported": [
+      "noise_function"
+    ]
   }
 }

@@ -97,11 +97,14 @@
   "ionex_ionospheric_light_time_correction": {
     "properties": {
       "body_with_ionosphere_name": "string",
+      "ionosphere_height": "any",
       "first_order_delay_coefficient": "float"
     },
     "optional": {
+      "ionosphere_height": null,
       "first_order_delay_coefficient": 40.3
-    }
+    },
+    "unsupported": ["ionosphere_height"]
   },
   "nequick2_ionospheric_light_time_correction": {
     "properties": {

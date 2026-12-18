@@ -1,12 +1,6 @@
 """Load body-list settings from contract-driven JSON input."""
 
-from ._contract import (
-    CONTRACT_ROOT,
-    body_list_settings_context,
-    load_settings,
-    read_json_object,
-    substitute_variables,
-)
+from ._contract import CONTRACT_ROOT, load_settings
 
 BODY_LIST_SETTINGS_CONTRACT_PATH = (
     CONTRACT_ROOT / "dynamics" / "environment_setup" / "body_list_settings.json"
@@ -44,11 +38,4 @@ def load_body_list_settings(
         contract, or a contracted Tudat factory rejects its arguments.
     """
 
-    document = read_json_object(settings_path, "settings")
-    document = substitute_variables(document, dict(workspace or {}), "settings", strict=True)
-    return load_settings(
-        settings_path,
-        contract_path,
-        factory_context=body_list_settings_context(document),
-        workspace=workspace,
-    )
+    return load_settings(settings_path, contract_path, workspace=workspace)

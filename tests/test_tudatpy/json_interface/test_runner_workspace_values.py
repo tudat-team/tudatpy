@@ -23,7 +23,14 @@ def test_initial_states_from_environment(tmp_path):
     """Propagate the Moon, in a single arc and in two arcs, from the states in its ephemeris."""
 
     bodies = {
-        name: {"body_settings": {"body_name": name, "use_default_settings": True}}
+        name: {
+            "body_settings": {
+                "body_name": name,
+                "use_default_settings": True,
+                "base_frame_origin": "Earth",
+                "base_frame_orientation": "J2000",
+            }
+        }
         for name in ("Earth", "Moon")
     }
     arc_epochs = (0.0, 86400.0)

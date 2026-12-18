@@ -6,10 +6,12 @@
     "properties": {
       "maximum_degree": "int",
       "maximum_order": "int",
-      "number_of_threads": "int"
+      "number_of_threads": "int",
+      "remove_point_mass": "bool"
     },
     "optional": {
-      "number_of_threads": 1
+      "number_of_threads": 1,
+      "remove_point_mass": false
     }
   },
   "mutual_spherical_harmonic_gravity": {
@@ -19,11 +21,13 @@
       "maximum_degree_body_undergoing": "int",
       "maximum_order_body_undergoing": "int",
       "maximum_degree_central_body": "int",
-      "maximum_order_central_body": "int"
+      "maximum_order_central_body": "int",
+      "remove_point_mass_body_exerting": "bool"
     },
     "optional": {
       "maximum_degree_central_body": 0,
-      "maximum_order_central_body": 0
+      "maximum_order_central_body": 0,
+      "remove_point_mass_body_exerting": false
     }
   },
   "full_two_body_spherical_harmonic_gravity": {

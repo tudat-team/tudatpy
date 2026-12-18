@@ -39,14 +39,16 @@
       "base_frame": "string",
       "cio_interpolation_settings": "any",
       "tdb_to_tt_interpolation_settings": "any",
-      "short_term_eop_interpolation_settings": "any"
+      "short_term_eop_interpolation_settings": "any",
+      "precession_nutation_theory_override_for_rotation_derivative": "IAUConventions"
     },
     "optional": {
       "precession_nutation_theory": "iau_2006",
       "base_frame": "GCRS",
       "cio_interpolation_settings": null,
       "tdb_to_tt_interpolation_settings": null,
-      "short_term_eop_interpolation_settings": null
+      "short_term_eop_interpolation_settings": null,
+      "precession_nutation_theory_override_for_rotation_derivative": null
     },
     "unsupported": [
       "cio_interpolation_settings",
@@ -65,14 +67,28 @@
     "properties": {
       "central_body": "string",
       "base_frame": "string",
-      "target_frame": "string"
+      "target_frame": "string",
+      "angle_funcion": "any"
+    },
+    "unsupported": [
+      "angle_funcion"
+    ],
+    "optional": {
+      "angle_funcion": null
     }
   },
   "zero_pitch_moment_aerodynamic_angle_based": {
     "properties": {
       "central_body": "string",
       "base_frame": "string",
-      "target_frame": "string"
+      "target_frame": "string",
+      "angle_funcion": "any"
+    },
+    "unsupported": [
+      "angle_funcion"
+    ],
+    "optional": {
+      "angle_funcion": null
     }
   },
   "orbital_state_direction_based": {
@@ -81,11 +97,16 @@
       "is_colinear_with_velocity": "bool",
       "direction_is_opposite_to_vector": "bool",
       "base_frame": "string",
-      "target_frame": "string"
+      "target_frame": "string",
+      "free_rotation_angle_function": "any"
     },
     "optional": {
-      "target_frame": ""
-    }
+      "target_frame": "",
+      "free_rotation_angle_function": null
+    },
+    "unsupported": [
+      "free_rotation_angle_function"
+    ]
   },
   "mars_high_accuracy": {
     "properties": {

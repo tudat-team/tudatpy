@@ -6,14 +6,23 @@
       "custom_name": "string",
       "add_star_catalog_corrections": "bool",
       "add_ancillary_data": "bool",
-      "use_residual_fields": "bool"
+      "use_residual_fields": "bool",
+      "uncertainty_settings": "data_input.tracking_data.ades_uncertainty_settings",
+      "angular_corrections": "data_input.tracking_data.angular_observation_correction_settings",
+      "add_weights": "any"
     },
     "optional": {
       "frame": "J2000",
       "custom_name": null,
       "add_star_catalog_corrections": false,
       "add_ancillary_data": false,
-      "use_residual_fields": false
-    }
+      "use_residual_fields": false,
+      "uncertainty_settings": null,
+      "angular_corrections": null,
+      "add_weights": null
+    },
+    "unsupported": [
+      "add_weights"
+    ]
   }
 }

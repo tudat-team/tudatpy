@@ -16,7 +16,9 @@
       "radiation_pressure_target_settings": "dynamics.environment_setup.radiation_pressure.radiation_pressure_target_model_settings",
       "radiation_source_settings": "dynamics.environment_setup.radiation_pressure.radiation_source_model_settings",
       "vehicle_shape_settings": "dynamics.environment_setup.vehicle_systems.full_panelled_body_settings",
-      "transponder_turnaround_ratios": "float{FrequencyBands}{FrequencyBands}"
+      "transponder_turnaround_ratios": "float{FrequencyBands}{FrequencyBands}",
+      "base_frame_origin": "string",
+      "base_frame_orientation": "string"
     },
     "optional": {
       "atmosphere_settings": null,
@@ -32,7 +34,9 @@
       "radiation_pressure_target_settings": null,
       "radiation_source_settings": null,
       "vehicle_shape_settings": null,
-      "transponder_turnaround_ratios": {}
+      "transponder_turnaround_ratios": {},
+      "base_frame_origin": "SSB",
+      "base_frame_orientation": "ECLIPJ2000"
     }
   },
   "get_default_single_body_settings": {
