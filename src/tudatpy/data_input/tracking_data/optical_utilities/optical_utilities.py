@@ -847,7 +847,8 @@ def optical_table_to_tracking_data(
         if observatory in (observatory_uncertainties or {}):
             uncertainty = observatory_uncertainties[observatory]
             _set_ades_explicit_weights(
-                tracking_data_object, group.assign(rmsRA=uncertainty, rmsDec=uncertainty, rmsCorr=np.nan)
+                tracking_data_object,
+                group.assign(rmsRA=uncertainty, rmsDec=uncertainty, rmsCorr=np.nan),
             )
         if vfcc17_weights:
             tracking_data_object.weight_settings.set_named_weights(NamedWeightingMethod.vfcc17)
