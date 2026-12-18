@@ -28,6 +28,8 @@ Functions
 
    get_state_of_bodies
 
+   get_initial_state_of_bodies
+
    get_damped_proper_mode_initial_rotational_state
 
    combine_initial_states
@@ -35,6 +37,8 @@ Functions
    dependent_variable_dictionary.create_dependent_variable_dictionary
 
 .. autofunction:: tudatpy.dynamics.propagation.get_state_of_bodies
+
+.. autofunction:: tudatpy.dynamics.propagation.get_initial_state_of_bodies
 
 .. autofunction:: tudatpy.dynamics.propagation.get_damped_proper_mode_initial_rotational_state
 
