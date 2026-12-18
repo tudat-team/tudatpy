@@ -72,7 +72,8 @@ BOOST_AUTO_TEST_CASE( testCustomRotationalEphemeris )
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( testAngularVelocity, spiceAngularVelocity, 1.0E-5 );
 }
 
-// Rotation about z at 6.8 deg per minute, distorted by ~1E-5 like an element-wise interpolated attitude history
+// Rotation about z at 6.8 deg per minute, distorted by ~1E-5 like an element-wise interpolated attitude history. The
+// distortion is symmetric (R * S, with S symmetric positive definite), so that the nearest rotation matrix is the exact R
 Eigen::Matrix3d getExactRotationMatrix( const double time )
 {
     return Eigen::Matrix3d( Eigen::AngleAxisd( 6.8 * mathematical_constants::PI / 180.0 / 60.0 * time, Eigen::Vector3d::UnitZ( ) ) );
@@ -103,7 +104,7 @@ BOOST_AUTO_TEST_CASE( testCustomRotationalEphemerisOrthonormalisation )
         if( orthonormalise )
         {
             BOOST_CHECK_SMALL( orthonormalityError, 10.0 * std::numeric_limits< double >::epsilon( ) );
-            BOOST_CHECK_SMALL( errorWrtExactRotation, 1.0E-5 );
+            BOOST_CHECK_SMALL( errorWrtExactRotation, 1.0E-14 );
         }
         else
         {

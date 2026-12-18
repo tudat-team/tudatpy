@@ -855,9 +855,11 @@ void expose_rotation_model_setup( py::module& m )
      Step size to use when computing the rotation matrix derivative numerically
  orthonormalise_custom_function_return: bool, default = False
      Project the matrix returned by the custom function onto the nearest rotation matrix (:math:`\mathbf{U}\mathbf{V}^{T}`
-     of its singular value decomposition) before it is used, for the rotation and its numerical derivative. Use this
-     when the custom function is not exactly orthonormal, e.g. an element-wise interpolation of a tabulated attitude
-     history of a fast-rotating body.
+     of its singular value decomposition) before it is used. The numerical derivative of the rotation matrix is computed
+     as a finite difference of these projected matrices (the derivative itself is not an orthonormal matrix, and is not
+     projected). Use this when the custom function is not exactly orthonormal, e.g. an element-wise interpolation of a
+     tabulated attitude history of a fast-rotating body. An exception is thrown if the matrix returned by the custom
+     function contains NaN or Inf entries.
  Returns
  -------
  CustomRotationModelSettings

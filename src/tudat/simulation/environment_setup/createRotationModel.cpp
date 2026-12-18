@@ -401,6 +401,11 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createTrimmedAerodynamicAngl
 //! decomposition, with the sign of the last column of U flipped if needed to exclude reflections (det = -1)
 static Eigen::Matrix3d getNearestRotationMatrix( const Eigen::Matrix3d& matrix )
 {
+    if( !matrix.allFinite( ) )
+    {
+        throw std::runtime_error( "Error when orthonormalising custom rotation matrix, matrix contains NaN or Inf entries" );
+    }
+
     Eigen::JacobiSVD< Eigen::Matrix3d, Eigen::ComputeFullU | Eigen::ComputeFullV > singularValueDecomposition( matrix );
     Eigen::Matrix3d leftSingularVectors = singularValueDecomposition.matrixU( );
     if( ( leftSingularVectors * singularValueDecomposition.matrixV( ).transpose( ) ).determinant( ) < 0.0 )
@@ -725,7 +730,8 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createRotationModel(
             }
             else
             {
-                // Applies to the rotation and to its finite-difference derivative, both evaluate this function
+                // The projected matrix is used for the rotation R, and for the two evaluations of R from which the
+                // finite-difference derivative R_dot is computed (R_dot itself is not orthonormal, and is not projected)
                 std::function< Eigen::Quaterniond( const double ) > customOrientationFunction = [ = ]( const double time ) {
                     if( customRotationSettings->orthonormaliseCustomFunctionReturn_ )
                     {
