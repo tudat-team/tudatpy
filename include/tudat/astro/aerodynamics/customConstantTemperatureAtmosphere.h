@@ -210,6 +210,12 @@ public:
         return ratioOfSpecificHeats_;
     }
 
+    //! Get the (constant) specific gas constant in J/(kg K).
+    double getSpecificGasConstant( const double altitude, const double longitude, const double latitude, const double time ) override;
+
+    //! Get the (constant) ratio of specific heats.
+    double getRatioOfSpecificHeats( const double altitude, const double longitude, const double latitude, const double time ) override;
+
     //! Get local density.
     /*!
      *  Returns the local density of the atmosphere in kg per meter^3.
@@ -356,6 +362,12 @@ public:
     {
         return molarMass_;
     }
+
+    //! Get the specific gas constant in J/(kg K), from the (constant) molar mass.
+    double getSpecificGasConstant( const double altitude, const double longitude, const double latitude, const double time ) override;
+
+    //! Get the (constant) ratio of specific heats.
+    double getRatioOfSpecificHeats( const double altitude, const double longitude, const double latitude, const double time ) override;
 
     double getTotalNumberDensity( const double altitude,
                                   const double longitude = 0.0,

@@ -41,14 +41,14 @@ ComaModel::ComaModel( const simulation_setup::ComaPolyDataset& polyDataset,
                       const int& maximumDegree,
                       const int& maximumOrder,
                       const simulation_setup::ComaPolyDataset* temperaturePolyDataset,
-                      const double heatCapacityRatio,
+                      const double ratioOfSpecificHeats,
                       const bool isLog2Data ):
     AtmosphereModel( false, false, true ),  // Use radius instead of altitude
     cachedSolarLongitude_( 0.0 ), cachedTime_( -std::numeric_limits< double >::infinity( ) ), lastFileIndex_( 0 ), cachedRadius_( 0.0 ),
     cachedInterpolationSolarLongitude_( 0.0 ), coefficientMatricesSized_( false ), cachedLatitude_( 0.0 ), cachedLongitude_( 0.0 ),
     cachedFinalDensity_( 0.0 ), cachedFinalTemperature_( 0.0 ), interpolationPoint2D_( 2 ), interpolationPoint1D_( 1 ),
     dataType_( ComaDataType::POLYNOMIAL_COEFFICIENTS ), molecularWeight_( molecularWeight ), maximumDegree_( maximumDegree ),
-    maximumOrder_( maximumOrder ), heatCapacityRatio_( heatCapacityRatio ),
+    maximumOrder_( maximumOrder ), ratioOfSpecificHeats_( ratioOfSpecificHeats ),
     specificGasConstant_( physical_constants::MOLAR_GAS_CONSTANT / molecularWeight ),
     hasTemperatureDataset_( temperaturePolyDataset != nullptr ), isLog2Data_( isLog2Data ),
     polyDataset_( std::make_shared< simulation_setup::ComaPolyDataset >( polyDataset ) ), stokesDataset_( nullptr ),
@@ -111,14 +111,14 @@ ComaModel::ComaModel( const simulation_setup::ComaStokesDataset& stokesDataset,
                       const int& maximumDegree,
                       const int& maximumOrder,
                       const simulation_setup::ComaStokesDataset* temperatureStokesDataset,
-                      const double heatCapacityRatio,
+                      const double ratioOfSpecificHeats,
                       const bool isLog2Data ):
     AtmosphereModel( false, false, true ),  // Use radius instead of altitude
     cachedSolarLongitude_( 0.0 ), cachedTime_( -std::numeric_limits< double >::infinity( ) ), lastFileIndex_( 0 ), cachedRadius_( 0.0 ),
     cachedInterpolationSolarLongitude_( 0.0 ), coefficientMatricesSized_( false ), cachedLatitude_( 0.0 ), cachedLongitude_( 0.0 ),
     cachedFinalDensity_( 0.0 ), cachedFinalTemperature_( 0.0 ), interpolationPoint2D_( 2 ), interpolationPoint1D_( 1 ),
     dataType_( ComaDataType::STOKES_COEFFICIENTS ), molecularWeight_( molecularWeight ), maximumDegree_( maximumDegree ),
-    maximumOrder_( maximumOrder ), heatCapacityRatio_( heatCapacityRatio ),
+    maximumOrder_( maximumOrder ), ratioOfSpecificHeats_( ratioOfSpecificHeats ),
     specificGasConstant_( physical_constants::MOLAR_GAS_CONSTANT / molecularWeight ),
     hasTemperatureDataset_( temperatureStokesDataset != nullptr ), isLog2Data_( isLog2Data ), polyDataset_( nullptr ),
     stokesDataset_( std::make_shared< simulation_setup::ComaStokesDataset >( stokesDataset ) ), temperaturePolyDataset_( nullptr ),
@@ -356,7 +356,17 @@ double ComaModel::getSpeedOfSound( const double radius, const double longitude, 
     const double temperature = getTemperature( radius, longitude, latitude, time );
 
     // Speed of sound: c = sqrt(gamma * R_specific * T)
-    return std::sqrt( heatCapacityRatio_ * specificGasConstant_ * temperature );
+    return std::sqrt( ratioOfSpecificHeats_ * specificGasConstant_ * temperature );
+}
+
+double ComaModel::getSpecificGasConstant( const double, const double, const double, const double )
+{
+    return specificGasConstant_;
+}
+
+double ComaModel::getRatioOfSpecificHeats( const double, const double, const double, const double )
+{
+    return ratioOfSpecificHeats_;
 }
 
 //-----------------------------------------------------------------------------

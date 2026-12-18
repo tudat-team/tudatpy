@@ -441,7 +441,7 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                 const int maximumDegree = comaSettings->getRequestedDegree( );
                 const int maximumOrder = comaSettings->getRequestedOrder( );
                 const double molecularWeight = comaSettings->getMolecularWeight( );
-                const double heatCapacityRatio = comaSettings->getHeatCapacityRatio( );
+                const double ratioOfSpecificHeats = comaSettings->getRatioOfSpecificHeats( );
                 const bool isLog2Data = comaSettings->getIsLog2Data( );
 
                 // Create ComaModel based on data type
@@ -464,7 +464,7 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                                                                                            maximumDegree,
                                                                                            maximumOrder,
                                                                                            &temperaturePolyDataset,
-                                                                                           heatCapacityRatio,
+                                                                                           ratioOfSpecificHeats,
                                                                                            isLog2Data );
                         }
                         else if( comaSettings->hasTemperatureStokesData( ) )
@@ -508,7 +508,7 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                                                                                            maximumDegree,
                                                                                            maximumOrder,
                                                                                            &temperatureStokesDataset,
-                                                                                           heatCapacityRatio,
+                                                                                           ratioOfSpecificHeats,
                                                                                            isLog2Data );
                         }
                         else if( comaSettings->hasTemperaturePolyData( ) )

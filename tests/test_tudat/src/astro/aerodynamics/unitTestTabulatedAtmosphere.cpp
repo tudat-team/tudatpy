@@ -18,6 +18,7 @@
 
 #define BOOST_TEST_MAIN
 
+#include <algorithm>
 #include <limits>
 
 #include <boost/test/included/unit_test.hpp>
@@ -57,6 +58,10 @@ BOOST_AUTO_TEST_CASE( testTabulatedAtmosphereAtSeaLevel )
     BOOST_CHECK_CLOSE_FRACTION( 1.225, tabulatedAtmosphere.getDensity( altitude ), tolerance );
     BOOST_CHECK_CLOSE_FRACTION( 101325.0, tabulatedAtmosphere.getPressure( altitude ), 1.0e-4 );
     BOOST_CHECK_CLOSE_FRACTION( 288.15, tabulatedAtmosphere.getTemperature( altitude ), tolerance );
+
+    // Specific gas constant from the ideal gas law, with the table entries at 0 m (USSA1976Until100kmPer100mUntil1000kmPer1000m.dat,
+    // line 53)
+    BOOST_CHECK_CLOSE_FRACTION( 101320.0 / ( 1.225 * 288.15 ), tabulatedAtmosphere.getSpecificGasConstant( altitude ), tolerance );
 }
 
 //! Test tabulated atmosphere at 10km altitude including passing arbitrary longitude and latitude.
@@ -239,6 +244,36 @@ BOOST_AUTO_TEST_CASE( testMultiDimensionalTabulatedAtmosphereWithInterpolationAn
     BOOST_CHECK_CLOSE_FRACTION( 395.224168752852, tabulatedAtmosphere.getSpeedOfSound( altitude, longitude, latitude ), tolerance );
 }
 
+//! Check that the specific gas constant follows from the tabulated molar mass, if no specific gas constant is tabulated
+BOOST_AUTO_TEST_CASE( testTabulatedAtmosphereGasConstantFromMolarMass )
+{
+    // The gas constant file is used as molar mass column, only to test which column the specific gas constant follows from
+    std::vector< aerodynamics::AtmosphereDependentVariables > dependentVariables = { aerodynamics::density_dependent_atmosphere,
+                                                                                     aerodynamics::pressure_dependent_atmosphere,
+                                                                                     aerodynamics::temperature_dependent_atmosphere,
+                                                                                     aerodynamics::molar_mass_dependent_atmosphere };
+    std::vector< aerodynamics::AtmosphereIndependentVariables > independentVariables = { aerodynamics::longitude_dependent_atmosphere,
+                                                                                         aerodynamics::latitude_dependent_atmosphere,
+                                                                                         aerodynamics::altitude_dependent_atmosphere };
+    std::map< int, std::string > tabulatedAtmosphereFiles;
+    tabulatedAtmosphereFiles[ 0 ] = paths::getAtmosphereTablesPath( ) + "/MCDMeanAtmosphereTimeAverage/density.dat";
+    tabulatedAtmosphereFiles[ 1 ] = paths::getAtmosphereTablesPath( ) + "/MCDMeanAtmosphereTimeAverage/pressure.dat";
+    tabulatedAtmosphereFiles[ 2 ] = paths::getAtmosphereTablesPath( ) + "/MCDMeanAtmosphereTimeAverage/temperature.dat";
+    tabulatedAtmosphereFiles[ 3 ] = paths::getAtmosphereTablesPath( ) + "/MCDMeanAtmosphereTimeAverage/gasConstant.dat";
+    aerodynamics::TabulatedAtmosphere tabulatedAtmosphere( tabulatedAtmosphereFiles, independentVariables, dependentVariables );
+
+    const double altitude = 236.9862e3;
+    const double longitude = unit_conversions::convertDegreesToRadians( 72.98632 );
+    const double latitude = unit_conversions::convertDegreesToRadians( -65.9762 );
+    const double molarMass = tabulatedAtmosphere.getMolarMass( altitude, longitude, latitude );
+    BOOST_CHECK_CLOSE_FRACTION( physical_constants::MOLAR_GAS_CONSTANT / molarMass,
+                                tabulatedAtmosphere.getSpecificGasConstant( altitude, longitude, latitude ),
+                                std::numeric_limits< double >::epsilon( ) );
+    BOOST_CHECK_CLOSE_FRACTION( molarMass,
+                                tabulatedAtmosphere.getMeanMolarMass( altitude, longitude, latitude, 0.0 ),
+                                std::numeric_limits< double >::epsilon( ) );
+}
+
 //! Check if the atmosphere is calculated correctly when default extrapolation values are used.
 // Values from Mars Climate Database Web Interface (http://www-mars.lmd.jussieu.fr/mcd_python/), avaraged over time.
 BOOST_AUTO_TEST_CASE( testMultiDimensionalTabulatedAtmosphereDefaultExtrapolation )
@@ -361,7 +396,8 @@ BOOST_AUTO_TEST_CASE( testMultiDimensionalTabulatedAtmosphereDefaultExtrapolatio
                 }
             }
 
-            BOOST_CHECK_CLOSE_FRACTION( expectedValue.at( 0 ),
+            // The negative default pressure is set to 0
+            BOOST_CHECK_CLOSE_FRACTION( std::max( expectedValue.at( 0 ), 0.0 ),
                                         tabulatedAtmosphere.getPressure( altitude.at( i ), longitude.at( i ), latitude.at( i ) ),
                                         tolerance );
             BOOST_CHECK_CLOSE_FRACTION( expectedValue.at( 1 ),
@@ -374,6 +410,10 @@ BOOST_AUTO_TEST_CASE( testMultiDimensionalTabulatedAtmosphereDefaultExtrapolatio
             BOOST_CHECK_CLOSE_FRACTION( expectedValue.at( 3 ),
                                         tabulatedAtmosphere.getDensity( altitude.at( i ), longitude.at( i ), latitude.at( i ) ),
                                         tolerance );
+
+            // Zero density or pressure, so the specific gas constant of air is used
+            BOOST_CHECK_EQUAL( physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+                               tabulatedAtmosphere.getSpecificGasConstant( altitude.at( i ), longitude.at( i ), latitude.at( i ) ) );
         }
     }
 }
