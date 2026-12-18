@@ -22,6 +22,7 @@
 #include <map>
 
 #include "scalarTypes.h"
+#include "tudatpy/kernelExternTemplatesSimulateObservations.h"
 #include "tudat/simulation/estimation_setup/observationDataset.h"
 #include "tudat/basics/deprecationWarnings.h"
 #include "tudat/io/serialization/pybind_helpers.h"

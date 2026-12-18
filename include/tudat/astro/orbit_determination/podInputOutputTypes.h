@@ -46,6 +46,12 @@
 namespace tudat
 {
 
+namespace propagators
+{
+template< typename StateScalarType, typename TimeType >
+class SimulationResults;
+}
+
 namespace simulation_setup
 {
 
@@ -1646,7 +1652,7 @@ private:
     }
 };
 
-#if TUDAT_BUILD_EXPLICIT_INSTANTIATIONS
+#if TUDAT_BUILD_TESTS_WITH_EXPLICIT_INSTANTIATIONS
 extern template struct CovarianceAnalysisOutput< double, double >;
 extern template struct EstimationOutput< double, double >;
 #endif

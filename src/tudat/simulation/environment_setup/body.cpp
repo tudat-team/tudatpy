@@ -92,6 +92,7 @@ void Body::setLongState( const Eigen::Matrix< long double, 6, 1 >& longState )
 
 Eigen::Vector7d Body::getRotationalStateVector( )
 {
+    computePendingRotationDerivative( );
     Eigen::Vector7d rotationalStateVector;
     rotationalStateVector.segment( 0, 4 ) =
             linear_algebra::convertQuaternionToVectorFormat( Eigen::Quaterniond( currentRotationToGlobalFrame_ ) );
@@ -105,7 +106,7 @@ Eigen::Vector3d Body::getPosition( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (position only)" );
     }
-    return currentState_.segment( 0, 3 );
+    return currentState_.segment< 3 >( 0 );
 }
 
 Eigen::Vector3d Body::getVelocity( )
@@ -114,7 +115,7 @@ Eigen::Vector3d Body::getVelocity( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (velocity only)" );
     }
-    return currentState_.segment( 3, 3 );
+    return currentState_.segment< 3 >( 3 );
 }
 
 Eigen::Matrix< long double, 6, 1 > Body::getLongState( )
@@ -132,7 +133,7 @@ Eigen::Matrix< long double, 3, 1 > Body::getLongPosition( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (position only)" );
     }
-    return currentLongState_.segment( 0, 3 );
+    return currentLongState_.segment< 3 >( 0 );
 }
 
 Eigen::Matrix< long double, 3, 1 > Body::getLongVelocity( )
@@ -141,11 +142,13 @@ Eigen::Matrix< long double, 3, 1 > Body::getLongVelocity( )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "translational state (velocity only)" );
     }
-    return currentLongState_.segment( 3, 3 );
+    return currentLongState_.segment< 3 >( 3 );
 }
 
 void Body::setCurrentRotationToLocalFrameFromEphemeris( const double time )
 {
+    // A postponed rotation derivative belongs to the rotation that is overwritten here
+    computePendingRotationDerivative( );
     if( rotationalEphemeris_ != nullptr )
     {
         currentRotationToLocalFrame_ = rotationalEphemeris_->getRotationToTargetFrame( time );
@@ -177,7 +180,29 @@ void Body::setCurrentRotationalStateToLocalFrame( const Eigen::Vector7d currentR
     currentRotationToLocalFrameDerivative_ =
             -linear_algebra::getCrossProductMatrix( currentRotationalStateFromLocalToGlobalFrame.block< 3, 1 >( 4, 0 ) ) *
             currentRotationMatrixToLocalFrame;
+    isRotationDerivativePending_ = false;
     isRotationSet_ = true;
+}
+
+void Body::computePendingRotationDerivative( )
+{
+    if( isRotationDerivativePending_ )
+    {
+        if( isPendingRotationDerivativeTimeDouble_ )
+        {
+            currentRotationToLocalFrameDerivative_ = rotationalEphemeris_->getDerivativeOfRotationToTargetFrameTemplated< double >(
+                    static_cast< double >( pendingRotationDerivativeTime_ ) );
+        }
+        else
+        {
+            currentRotationToLocalFrameDerivative_ =
+                    rotationalEphemeris_->getDerivativeOfRotationToTargetFrameTemplated< Time >( pendingRotationDerivativeTime_ );
+        }
+        currentAngularVelocityVectorInGlobalFrame_ = ephemerides::getRotationalVelocityVectorInBaseFrameFromMatrices(
+                Eigen::Matrix3d( currentRotationToLocalFrame_ ), currentRotationToLocalFrameDerivative_.transpose( ) );
+        currentAngularVelocityVectorInLocalFrame_ = currentRotationToLocalFrame_ * currentAngularVelocityVectorInGlobalFrame_;
+        isRotationDerivativePending_ = false;
+    }
 }
 
 Eigen::Quaterniond Body::getCurrentRotationToGlobalFrame( )
@@ -227,6 +252,7 @@ Eigen::Matrix3d Body::getCurrentRotationMatrixToLocalFrame( )
 
 Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToGlobalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (rotation derivative body-fixed to global frame)" );
@@ -241,6 +267,7 @@ Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToGlobalFrame( )
 
 Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToLocalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (rotation derivative global to body-fixed  frame)" );
@@ -255,6 +282,7 @@ Eigen::Matrix3d Body::getCurrentRotationMatrixDerivativeToLocalFrame( )
 
 Eigen::Vector3d Body::getCurrentAngularVelocityVectorInGlobalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (angular velocity vector in global frame)" );
@@ -264,6 +292,7 @@ Eigen::Vector3d Body::getCurrentAngularVelocityVectorInGlobalFrame( )
 
 Eigen::Vector3d Body::getCurrentAngularVelocityVectorInLocalFrame( )
 {
+    computePendingRotationDerivative( );
     if( !isRotationSet_ )
     {
         throw exceptions::BodyDuringPropagationError( bodyName_, "rotational state (angular velocity vector in body-fixed frame)" );
@@ -278,17 +307,29 @@ void Body::setEphemeris( const std::shared_ptr< ephemerides::Ephemeris > bodyEph
 
 void Body::setGravityFieldModel( const std::shared_ptr< gravitation::GravityFieldModel > gravityFieldModel )
 {
+    const std::shared_ptr< FromGravityFieldRigidBodyProperties > gravityLinkedRigidBodyProperties =
+            std::dynamic_pointer_cast< FromGravityFieldRigidBodyProperties >( massProperties_ );
+    if( gravityFieldModel == nullptr && massProperties_ == nullptr )
+    {
+        throw std::runtime_error( "Error when setting gravity field: both the gravity field and rigid-body properties are absent." );
+    }
+    if( gravityFieldModel == nullptr && gravityLinkedRigidBodyProperties != nullptr )
+    {
+        throw std::runtime_error( "Error when setting a null gravity field on a body with gravity-derived rigid-body properties." );
+    }
+
     gravityFieldModel_ = gravityFieldModel;
 
-    if( massProperties_ != nullptr )
+    if( massProperties_ == nullptr )
     {
-        std::cerr << "Warning when settings gravity field model for body, mass interface already found: overrriding existing mass "
-                     "interface"
-                  << std::endl;
-    }
-    else
-    {
+        // Direct Body construction remains useful: it creates gravity-derived mass and center of
+        // mass, but spherical-harmonic inertia remains unavailable until an explicit scaled mean
+        // moment of inertia is supplied through gravity-derived rigid-body properties.
         massProperties_ = std::make_shared< FromGravityFieldRigidBodyProperties >( gravityFieldModel );
+    }
+    else if( gravityLinkedRigidBodyProperties != nullptr )
+    {
+        gravityLinkedRigidBodyProperties->resetGravityFieldModel( gravityFieldModel );
     }
 }
 
@@ -478,13 +519,27 @@ std::shared_ptr< RigidBodyProperties > Body::getMassProperties( )
 
 void Body::setMassProperties( const std::shared_ptr< RigidBodyProperties > massProperties )
 {
-    if( gravityFieldModel_ != nullptr )
+    const bool replacingAutomaticallyCreatedProperties =
+            std::dynamic_pointer_cast< FromGravityFieldRigidBodyProperties >( massProperties_ ) != nullptr &&
+            std::dynamic_pointer_cast< FromGravityFieldRigidBodyProperties >( massProperties ) != nullptr;
+    if( gravityFieldModel_ != nullptr && massProperties != nullptr && !replacingAutomaticallyCreatedProperties )
     {
         std::cerr << "Warning, setting body mass distribution, but existing gravity field model and associated mass properties already "
                      "found; overriding existing body mass properties"
                   << std::endl;
     }
     massProperties_ = massProperties;
+    if( massProperties_ == nullptr && gravityFieldModel_ != nullptr )
+    {
+        massProperties_ = std::make_shared< FromGravityFieldRigidBodyProperties >( gravityFieldModel_ );
+    }
+    const std::shared_ptr< FromGravityFieldRigidBodyProperties > gravityLinkedRigidBodyProperties =
+            std::dynamic_pointer_cast< FromGravityFieldRigidBodyProperties >( massProperties_ );
+    if( gravityLinkedRigidBodyProperties != nullptr && gravityFieldModel_ != nullptr )
+    {
+        // Ensure that gravity-derived properties are derived from the gravity field of this body
+        gravityLinkedRigidBodyProperties->resetGravityFieldModel( gravityFieldModel_ );
+    }
 }
 
 void Body::setBodyMassFunction( const std::function< double( const double ) > bodyMassFunction )
@@ -577,6 +632,16 @@ Eigen::Matrix3d Body::getBodyInertiaTensor( )
     return massProperties_->getCurrentInertiaTensor( );
 }
 
+Eigen::Matrix3d Body::getBodyInertiaTensorDerivative( )
+{
+    if( massProperties_ == nullptr )
+    {
+        throw std::runtime_error( "Error when retrieving the time derivative of the inertia tensor of " + bodyName_ +
+                                  ", no mass properties found" );
+    }
+    return massProperties_->getCurrentDerivativeInertiaTensor( );
+}
+
 void Body::setBodyInertiaTensor( const Eigen::Matrix3d& bodyInertiaTensor )
 {
     if( massProperties_ == nullptr )
@@ -641,11 +706,6 @@ int Body::getIsBodyGlobalFrameOrigin( )
 void Body::setIsBodyGlobalFrameOrigin( const int bodyIsGlobalFrameOrigin )
 {
     bodyIsGlobalFrameOrigin_ = bodyIsGlobalFrameOrigin;
-}
-
-void Body::getPositionByReference( Eigen::Vector3d& position )
-{
-    position = currentState_.segment( 0, 3 );
 }
 
 std::string Body::getBodyName( )

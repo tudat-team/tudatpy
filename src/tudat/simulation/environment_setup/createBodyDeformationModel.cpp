@@ -16,9 +16,9 @@ namespace simulation_setup
 {
 
 std::shared_ptr< basic_astrodynamics::Iers2010EarthDeformation > createDefaultEarthIers2010DeformationModel(
-        const std::shared_ptr< ephemerides::Ephemeris > earthEphemeris,
-        const std::shared_ptr< ephemerides::Ephemeris > lunarEphemeris,
-        const std::shared_ptr< ephemerides::Ephemeris > solarEphemeris,
+        const std::function< Eigen::Vector6d( const double ) > earthStateFunction,
+        const std::function< Eigen::Vector6d( const double ) > lunarStateFunction,
+        const std::function< Eigen::Vector6d( const double ) > solarStateFunction,
         const std::shared_ptr< ephemerides::RotationalEphemeris > earthRotation,
         const std::function< double( ) > gravitionalParametersOfEarth,
         const std::function< double( ) > gravitionalParametersOfMoon,
@@ -35,8 +35,8 @@ std::shared_ptr< basic_astrodynamics::Iers2010EarthDeformation > createDefaultEa
 
     std::vector< std::function< Eigen::Vector6d( const double ) > > ephemerides;
     ephemerides.resize( 2 );
-    ephemerides[ 0 ] = std::bind( &Ephemeris::getCartesianState, lunarEphemeris, std::placeholders::_1 );
-    ephemerides[ 1 ] = std::bind( &Ephemeris::getCartesianState, solarEphemeris, std::placeholders::_1 );
+    ephemerides[ 0 ] = lunarStateFunction;
+    ephemerides[ 1 ] = solarStateFunction;
 
     double equatorialRadius = 6378136.6;
 
@@ -71,7 +71,7 @@ std::shared_ptr< basic_astrodynamics::Iers2010EarthDeformation > createDefaultEa
     std::string diurnalFile = paths::getEarthDeformationDataFilesPath( ) + "/diurnalDisplacementFrequencyDependence2.txt";
 
     std::shared_ptr< Iers2010EarthDeformation > deformationModel = std::make_shared< Iers2010EarthDeformation >(
-            std::bind( &Ephemeris::getCartesianState, earthEphemeris, std::placeholders::_1 ),
+            earthStateFunction,
             ephemerides,
             std::bind( &RotationalEphemeris::getRotationToTargetFrame, earthRotation, std::placeholders::_1 ),
             gravitionalParametersOfEarth,
@@ -196,9 +196,13 @@ std::shared_ptr< basic_astrodynamics::BodyDeformationModel > createBodyDeformati
             }
 
             bodyDeformationModel = createDefaultEarthIers2010DeformationModel(
-                    bodyMap.at( "Earth" )->getEphemeris( ),
-                    bodyMap.at( "Moon" )->getEphemeris( ),
-                    bodyMap.at( "Sun" )->getEphemeris( ),
+                    std::bind( &Body::getStateInBaseFrameFromEphemeris< double, double, false >,
+                               bodyMap.at( "Earth" ),
+                               std::placeholders::_1 ),
+                    std::bind(
+                            &Body::getStateInBaseFrameFromEphemeris< double, double, false >, bodyMap.at( "Moon" ), std::placeholders::_1 ),
+                    std::bind(
+                            &Body::getStateInBaseFrameFromEphemeris< double, double, false >, bodyMap.at( "Sun" ), std::placeholders::_1 ),
                     bodyMap.at( "Earth" )->getRotationalEphemeris( ),
                     std::bind( &gravitation::GravityFieldModel::getGravitationalParameter, bodyMap.at( "Earth" )->getGravityFieldModel( ) ),
                     std::bind( &gravitation::GravityFieldModel::getGravitationalParameter, bodyMap.at( "Moon" )->getGravityFieldModel( ) ),

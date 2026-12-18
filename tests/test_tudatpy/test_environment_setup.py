@@ -1,6 +1,26 @@
 import pytest
 
-from tudatpy.dynamics import environment_setup
+from tudatpy.dynamics import environment, environment_setup
+
+
+def test_deprecated_piecewise_linear_functions_on_multi_band_calculator():
+    x_band_calculator = environment.PiecewiseLinearFrequencyInterpolator(
+        [0.0], [100.0], [0.0], [7.2e9]
+    )
+    calculator = environment.MultiBandFrequencyInterpolator(
+        {environment.FrequencyBands.x_band: x_band_calculator}
+    )
+
+    # Single band: deprecated function is forwarded to the calculator of that band
+    assert list(calculator.start_frequencies) == [7.2e9]
+
+    # Multiple bands: deprecated function is not available
+    calculator.add_band_interpolator(
+        environment.FrequencyBands.s_band,
+        environment.PiecewiseLinearFrequencyInterpolator([0.0], [100.0], [0.0], [2.1e9]),
+    )
+    with pytest.raises(AttributeError, match="only available if the calculator has a single"):
+        calculator.start_frequencies
 
 
 def test_deprecated_mass_properties_alias_preserves_behavior(capfd):

@@ -19,6 +19,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <type_traits>
 
 #include "tudat/math/basic/mathematicalConstants.h"
 
@@ -306,6 +307,27 @@ public:
 
 protected:
 private:
+    //! Function to compute the difference between two independent variable values, cast to ScalarType
+    /*!
+     *  Function to compute the difference between two independent variable values, cast to ScalarType. For Time, the difference
+     *  is computed without creating an intermediate Time object (with identical result), which is considerably faster.
+     *  \param firstValue Independent variable value from which secondValue is subtracted
+     *  \param secondValue Independent variable value that is subtracted
+     *  \return Difference between the two values.
+     */
+    static ScalarType getIndependentVariableDifference( const IndependentVariableType& firstValue,
+                                                        const IndependentVariableType& secondValue )
+    {
+        if constexpr( std::is_same_v< IndependentVariableType, Time > )
+        {
+            return static_cast< ScalarType >( firstValue.getSecondsSince( secondValue ) );
+        }
+        else
+        {
+            return static_cast< ScalarType >( firstValue - secondValue );
+        }
+    }
+
     //! Function to compute the interpolated value, or its derivative w.r.t. the independent variable.
     /*!
      *  Function to compute the interpolated value (see interpolate), or its derivative w.r.t. the independent variable. For the
@@ -351,6 +373,13 @@ private:
             lowerEntry = std::min( std::max( lowerEntry, lowerReliableIntervalIndex ), upperReliableIntervalIndex - 1 );
         }
 
+        // A target at the upper node of the last interval with a centred polynomial is interpolated with this polynomial (as is
+        // a target at the lower node of the first such interval), consistent with getValidInterpolationInterval
+        if( lowerEntry == upperReliableIntervalIndex && targetIndependentVariableValue == independentValues_[ lowerEntry ] )
+        {
+            lowerEntry = upperReliableIntervalIndex - 1;
+        }
+
         if( lowerEntry < lowerReliableIntervalIndex )
         {
             interpolatedValue = performLagrangeBoundaryInterpolation( beginInterpolator_,
@@ -386,8 +415,9 @@ private:
                 numeratorSumDerivative = zeroEntry_;
                 for( int j = referenceEntry + 1; j < lowerEntry - offsetEntries_ + numberOfStages_; j++ )
                 {
-                    if( std::abs( static_cast< ScalarType >( targetIndependentVariableValue - independentValues_[ j ] ) ) <
-                        std::abs( static_cast< ScalarType >( targetIndependentVariableValue - independentValues_[ referenceEntry ] ) ) )
+                    if( std::abs( getIndependentVariableDifference( targetIndependentVariableValue, independentValues_[ j ] ) ) <
+                        std::abs(
+                                getIndependentVariableDifference( targetIndependentVariableValue, independentValues_[ referenceEntry ] ) ) )
                     {
                         referenceEntry = j;
                     }
@@ -397,7 +427,7 @@ private:
             for( int i = 0; i < numberOfStages_; i++ )
             {
                 int j = i + lowerEntry - offsetEntries_;
-                ScalarType diff = static_cast< ScalarType >( targetIndependentVariableValue - independentValues_[ j ] );
+                ScalarType diff = getIndependentVariableDifference( targetIndependentVariableValue, independentValues_[ j ] );
 
                 // Check for exact match to avoid division by zero in barycentric formula.
                 // Using 10 ULP tolerance to catch:
@@ -439,7 +469,8 @@ private:
                                     ( dependentValues_[ otherEntry ] - dependentValues_[ j ] ) *
                                             ( denominators[ lowerEntry ][ i ] /
                                               ( denominators[ lowerEntry ][ k ] *
-                                                static_cast< ScalarType >( independentValues_[ j ] - independentValues_[ otherEntry ] ) ) );
+                                                getIndependentVariableDifference( independentValues_[ j ],
+                                                                                  independentValues_[ otherEntry ] ) ) );
                         }
                     }
                     return nodeDerivative;

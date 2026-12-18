@@ -18,6 +18,9 @@
 
 #include <functional>
 
+#include "tudat/astro/aerodynamics/flightConditions.h"
+#include "tudat/astro/electromagnetism/radiationPressureTargetModel.h"
+#include "tudat/astro/electromagnetism/radiationSourceModel.h"
 #include "tudat/astro/ephemerides/aeordynamicAngleRotationalEphemeris.h"
 #include "tudat/astro/system_models/vehicleSystems.h"
 #include "tudat/simulation/environment_setup/body.h"
@@ -147,7 +150,7 @@ private:
                         // Associate state with current time, so that bodies with an ephemeris defined w.r.t. this body use it
                         bodyList_.at( std::get< 0 >( bodiesWithIntegratedStates[ i ] ) )
                                 ->template setPropagatedState< StateScalarType, TimeType >(
-                                        integratedStateIterator_->second.segment( i * 6, 6 ), currentTime );
+                                        integratedStateIterator_->second.template segment< 6 >( i * 6 ), currentTime );
                     }
                     break;
                 }

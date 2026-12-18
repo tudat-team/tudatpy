@@ -345,7 +345,7 @@ protected:
      */
     virtual void updateTidalAmplitudeAndArgument( const int degree, const int order )
     {
-        tideAmplitude = basic_mathematics::computeLegendrePolynomialExplicit( degree, order, sineOfLatitude );
+        tideAmplitude = basic_mathematics::computeLegendrePolynomial( degree, order, sineOfLatitude );
         tideArgument = static_cast< double >( order ) * iLongitude;
     }
 

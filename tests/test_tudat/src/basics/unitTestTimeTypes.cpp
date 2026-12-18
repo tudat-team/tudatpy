@@ -10,6 +10,10 @@
 
 #define BOOST_TEST_MAIN
 
+#include <cmath>
+#include <limits>
+#include <vector>
+
 #include <boost/test/included/unit_test.hpp>
 
 #include "tudat/basics/testMacros.h"
@@ -514,6 +518,44 @@ BOOST_AUTO_TEST_CASE( testComparisonOperators )
         long double testTimeLongDouble2Rounded = testTimeLongDouble2 * ( 1.0L + 2.0L * std::numeric_limits< long double >::epsilon( ) );
         BOOST_CHECK( testTime2 != testTimeLongDouble2Rounded );
         BOOST_CHECK( testTime2 < testTimeLongDouble2Rounded );
+    }
+}
+
+//! Test Time::getSecondsSince against the exact difference, and against the cast of the difference of two Time objects
+BOOST_AUTO_TEST_CASE( testTimeSecondsSince )
+{
+    const std::vector< int > fullPeriods = { -1500000, -1, 0, 130000 };
+
+    // Seconds into the full period: the first four give exactly representable differences (also where long double is double),
+    // for the others the difference of the seconds, or its shift by one period, is rounded (or vanishes, for 1.0E-20 s)
+    const std::vector< long double > seconds = { 0.0L,     0.125L, 1800.0L,     3599.875L,
+                                                 1.0E-20L, 0.1L,   1234.56789L, std::nextafter( TIME_NORMALIZATION_TERM, 0.0L ) };
+    const unsigned int numberOfExactSeconds = 4;
+
+    for( const int fullPeriods1 : fullPeriods )
+    {
+        for( const int fullPeriods2 : fullPeriods )
+        {
+            for( unsigned int i = 0; i < seconds.size( ); i++ )
+            {
+                for( unsigned int j = 0; j < seconds.size( ); j++ )
+                {
+                    const Time time1( fullPeriods1, seconds.at( i ) );
+                    const Time time2( fullPeriods2, seconds.at( j ) );
+
+                    // Identical (bitwise) to the cast of the difference of the Time objects
+                    BOOST_CHECK_EQUAL( time1.getSecondsSince( time2 ), static_cast< long double >( time1 - time2 ) );
+
+                    // Exact difference
+                    if( i < numberOfExactSeconds && j < numberOfExactSeconds )
+                    {
+                        BOOST_CHECK_EQUAL( time1.getSecondsSince( time2 ),
+                                           static_cast< long double >( fullPeriods1 - fullPeriods2 ) * TIME_NORMALIZATION_TERM +
+                                                   ( seconds.at( i ) - seconds.at( j ) ) );
+                    }
+                }
+            }
+        }
     }
 }
 

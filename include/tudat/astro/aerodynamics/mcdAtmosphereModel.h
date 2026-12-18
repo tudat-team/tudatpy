@@ -24,6 +24,9 @@ namespace tudat
 namespace aerodynamics
 {
 
+//! Vertical coordinate with which positions are passed to the Mars Climate Database (MCD argument zkey)
+enum McdVerticalCoordinate { mcd_radius_from_centre = 1, mcd_height_above_areoid = 2, mcd_height_above_surface = 3 };
+
 //! MCD Atmosphere Model class
 /*!
  * Class for Mars Climate Database atmosphere model.
@@ -36,8 +39,10 @@ namespace aerodynamics
 class McdAtmosphereModel : public AtmosphereModel
 {
 public:
-    McdAtmosphereModel( const std::shared_ptr< mcd_interface::MarsClimateDatabaseClimateModel > marsClimateDatabaseClimateModel ):
-        AtmosphereModel( false, false, false ), marsClimateDatabaseClimateModel_( marsClimateDatabaseClimateModel ),
+    McdAtmosphereModel( const std::shared_ptr< mcd_interface::MarsClimateDatabaseClimateModel > marsClimateDatabaseClimateModel,
+                        const McdVerticalCoordinate verticalCoordinate = mcd_radius_from_centre ):
+        AtmosphereModel( false, false, verticalCoordinate == mcd_radius_from_centre ),
+        marsClimateDatabaseClimateModel_( marsClimateDatabaseClimateModel ), verticalCoordinate_( verticalCoordinate ),
         validateVerticalCoordinateKey_( true )
     {
         requiredExtVar_ = { mcd_interface::ExtVar::ratio_of_specific_heats, mcd_interface::ExtVar::reduced_molecular_gas_constant };
@@ -45,7 +50,7 @@ public:
         requiresClimateModel_ = true;
 
         marsClimateDatabaseClimateModel_->addExtraVariableKeys( requiredExtVar_ );
-        marsClimateDatabaseClimateModel_->setZkey( getMcdAtmosphereVerticalCoordinateKey( ) );
+        marsClimateDatabaseClimateModel_->setZkey( static_cast< int >( verticalCoordinate_ ) );
     }
 
     //! Destructor
@@ -58,6 +63,14 @@ public:
     double getTemperature( double, double, double, double ) override;
 
     double getSpeedOfSound( double, double, double, double ) override;
+
+    //! Specific gas constant from MCD extvar(61). If MCD does not provide it (value not positive, which only happens if the
+    //! extra variable is not requested), 192.0 J/(kg K) is returned (Mars mean molar mass of about 43.3 g/mol).
+    double getSpecificGasConstant( double, double, double, double ) override;
+
+    //! Ratio of specific heats from MCD extvar(60). If MCD does not provide it (value not positive, which only happens if the
+    //! extra variable is not requested), 1.3 is returned (CO2 at Martian atmospheric temperatures).
+    double getRatioOfSpecificHeats( double, double, double, double ) override;
 
     double getZonalWind( double, double, double, double ) const;
 
@@ -73,17 +86,19 @@ public:
         return validateVerticalCoordinateKey_;
     }
 
+    McdVerticalCoordinate getVerticalCoordinate( ) const
+    {
+        return verticalCoordinate_;
+    }
+
 protected:
     void validateMcdVerticalCoordinateKey( ) const;
-
-    static int getMcdAtmosphereVerticalCoordinateKey( )
-    {
-        return 3;
-    }
 
     std::shared_ptr< mcd_interface::MarsClimateDatabaseClimateModel > marsClimateDatabaseClimateModel_;
 
     std::vector< mcd_interface::ExtVar > requiredExtVar_;
+
+    McdVerticalCoordinate verticalCoordinate_;
 
     bool validateVerticalCoordinateKey_;
 };

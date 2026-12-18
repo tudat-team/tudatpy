@@ -275,7 +275,13 @@ protected:
     {
         if( currentTime_ == currentTime_ )
         {
-            scalarFlightConditions_[ utc_time_flight_condition ] = spice_interface::getApproximateUtcFromTdb( currentTime_ );
+            // The UTC depends only on the time: the last conversion is reused (e.g. for the perturbed states of numerical partials)
+            if( !( timeOfLastUtcConversion_ == currentTime_ ) )
+            {
+                utcOfLastUtcConversion_ = spice_interface::getApproximateUtcFromTdb( currentTime_ );
+                timeOfLastUtcConversion_ = currentTime_;
+            }
+            scalarFlightConditions_[ utc_time_flight_condition ] = utcOfLastUtcConversion_;
             isScalarFlightConditionComputed_[ utc_time_flight_condition ] = true;
         }
         else
@@ -325,6 +331,10 @@ protected:
     //! Function from which to compute the geodetic latitude as function of body-fixed position (empty if equal to
     //! geographic latitude).
     std::function< double( const Eigen::Vector3d& ) > geodeticLatitudeFunction_;
+
+    //! Time (TDB) and UTC of the last conversion in computeUtc
+    double timeOfLastUtcConversion_ = TUDAT_NAN;
+    double utcOfLastUtcConversion_ = TUDAT_NAN;
 };
 
 //! Class for calculating aerodynamic flight characteristics of a vehicle during numerical

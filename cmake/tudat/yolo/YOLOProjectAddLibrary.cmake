@@ -23,7 +23,7 @@ function(TUDAT_ADD_LIBRARY arg1 arg2 arg3)
     # TARGET-CONFIGURATION.
     #==========================================================================
     # NOTE: make sure the include directories from the current build
-    # are included first, so that if there is already a pagmo installation
+    # are included first, so that if there is already a Tudat installation
     # in the prefix path we don't risk including the headers from that
     # one instead.
     target_include_directories("${target_name}" PUBLIC
@@ -39,6 +39,12 @@ function(TUDAT_ADD_LIBRARY arg1 arg2 arg3)
     # build-tree and installed consumers see the same interface as the library itself.
     target_compile_definitions("${target_name}"
             PUBLIC TUDAT_BUILD_WITH_SERIALIZATION=$<BOOL:${TUDAT_BUILD_WITH_SERIALIZATION}>)
+
+    target_compile_definitions("${target_name}"
+            PUBLIC TUDAT_BUILD_WITH_OPENMP=$<BOOL:${TUDAT_BUILD_WITH_OPENMP}>)
+    if(TUDAT_BUILD_WITH_OPENMP)
+        target_link_libraries("${target_name}" PUBLIC OpenMP::OpenMP_CXX)
+    endif()
 
     # Keep Cereal private unless the library's installed headers expose Tudat serialization APIs.
     if(PARSED_ARGS_PUBLIC_SERIALIZATION)
@@ -127,7 +133,7 @@ function(TUDAT_ADD_TEST_LIBRARY arg1 arg2 arg3)
     # TARGET-CONFIGURATION.
     #==========================================================================
     # NOTE: make sure the include directories from the current build
-    # are included first, so that if there is already a pagmo installation
+    # are included first, so that if there is already a Tudat installation
     # in the prefix path we don't risk including the headers from that
     # one instead.
     target_include_directories("${target_name}" PUBLIC

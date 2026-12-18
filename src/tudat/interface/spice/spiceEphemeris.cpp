@@ -65,6 +65,10 @@ SpiceEphemeris::SpiceEphemeris( const std::string& targetBodyName,
     {
         aberrationCorrections_.append( " +S" );
     }
+
+    // Retrieve NAIF ids (with the same name conversion as in spice_interface::getBodyCartesianStateAtEpoch)
+    useNaifIds_ = spice_interface::getBodyNaifId( spice_interface::getCorrectedTargetBodyName( targetBodyName_ ), targetBodyNaifId_ ) &&
+            spice_interface::getBodyNaifId( spice_interface::getCorrectedTargetBodyName( referenceFrameOrigin_ ), observerBodyNaifId_ );
 }
 
 //! Get Cartesian state from ephemeris.
@@ -79,13 +83,22 @@ Eigen::Vector6d SpiceEphemeris::getCartesianState( const double secondsSinceEpoc
     const double ephemerisTime = secondsSinceEpoch;
 
     // Retrieve Cartesian state from spice.
-    const Eigen::Vector6d cartesianStateAtEpoch = spice_interface::getBodyCartesianStateAtEpoch( targetBodyName_,
-                                                                                                 referenceFrameOrigin_,
-                                                                                                 referenceFrameOrientation_,
-                                                                                                 aberrationCorrections_,
-                                                                                                 ephemerisTime + referenceDayOffSet_ );
-
-    return cartesianStateAtEpoch;
+    if( useNaifIds_ )
+    {
+        return spice_interface::getBodyCartesianStateFromNaifIdsAtEpoch( targetBodyNaifId_,
+                                                                         observerBodyNaifId_,
+                                                                         referenceFrameOrientation_,
+                                                                         aberrationCorrections_,
+                                                                         ephemerisTime + referenceDayOffSet_ );
+    }
+    else
+    {
+        return spice_interface::getBodyCartesianStateAtEpoch( targetBodyName_,
+                                                              referenceFrameOrigin_,
+                                                              referenceFrameOrientation_,
+                                                              aberrationCorrections_,
+                                                              ephemerisTime + referenceDayOffSet_ );
+    }
 }
 
 }  // namespace ephemerides

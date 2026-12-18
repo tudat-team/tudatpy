@@ -404,7 +404,8 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                 {
                     throw std::runtime_error( "Error when creating MCD atmosphere model: Mars has no MCD climate model set." );
                 }
-                atmosphereModel = std::make_shared< aerodynamics::McdAtmosphereModel >( marsClimateDatabaseClimateModel );
+                atmosphereModel = std::make_shared< aerodynamics::McdAtmosphereModel >( marsClimateDatabaseClimateModel,
+                                                                                        mcdAtmosphereSettings->getVerticalCoordinate( ) );
             }
             break;
         }
@@ -440,7 +441,7 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                 const int maximumDegree = comaSettings->getRequestedDegree( );
                 const int maximumOrder = comaSettings->getRequestedOrder( );
                 const double molecularWeight = comaSettings->getMolecularWeight( );
-                const double heatCapacityRatio = comaSettings->getHeatCapacityRatio( );
+                const double ratioOfSpecificHeats = comaSettings->getRatioOfSpecificHeats( );
                 const bool isLog2Data = comaSettings->getIsLog2Data( );
 
                 // Create ComaModel based on data type
@@ -463,7 +464,7 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                                                                                            maximumDegree,
                                                                                            maximumOrder,
                                                                                            &temperaturePolyDataset,
-                                                                                           heatCapacityRatio,
+                                                                                           ratioOfSpecificHeats,
                                                                                            isLog2Data );
                         }
                         else if( comaSettings->hasTemperatureStokesData( ) )
@@ -507,7 +508,7 @@ std::shared_ptr< aerodynamics::AtmosphereModel > createAtmosphereModel( const st
                                                                                            maximumDegree,
                                                                                            maximumOrder,
                                                                                            &temperatureStokesDataset,
-                                                                                           heatCapacityRatio,
+                                                                                           ratioOfSpecificHeats,
                                                                                            isLog2Data );
                         }
                         else if( comaSettings->hasTemperaturePolyData( ) )

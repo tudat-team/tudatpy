@@ -68,7 +68,8 @@ std::shared_ptr< electromagnetism::LuminosityModel > createLuminosityModel( cons
 
 std::unique_ptr< electromagnetism::SourcePanelRadiosityModel > createPanelRadiosityModel(
         const std::shared_ptr< PanelRadiosityModelSettings >& modelSettings,
-        const std::string& sourceBodyName )
+        const std::string& sourceBodyName,
+        const SystemOfBodies& bodies )
 {
     using namespace tudat::electromagnetism;
 
@@ -96,7 +97,8 @@ std::unique_ptr< electromagnetism::SourcePanelRadiosityModel > createPanelRadios
 
             panelRadiosityModel = std::make_unique< AlbedoSourcePanelRadiosityModel >(
                     albedoPanelRadiosityModelSettings->getOriginalSourceName( ),
-                    createSurfacePropertyDistribution( albedoPanelRadiosityModelSettings->getAlbedoDistribution( ), sourceBodyName ) );
+                    createSurfacePropertyDistribution(
+                            albedoPanelRadiosityModelSettings->getAlbedoDistribution( ), sourceBodyName, bodies ) );
             break;
         }
         case PanelRadiosityModelType::thermal_delayed: {
@@ -109,8 +111,8 @@ std::unique_ptr< electromagnetism::SourcePanelRadiosityModel > createPanelRadios
 
             panelRadiosityModel = std::make_unique< DelayedThermalSourcePanelRadiosityModel >(
                     delayedThermalPanelRadiosityModelSettings->getOriginalSourceName( ),
-                    createSurfacePropertyDistribution( delayedThermalPanelRadiosityModelSettings->getEmissivityDistribution( ),
-                                                       sourceBodyName ) );
+                    createSurfacePropertyDistribution(
+                            delayedThermalPanelRadiosityModelSettings->getEmissivityDistribution( ), sourceBodyName, bodies ) );
             break;
         }
         case PanelRadiosityModelType::thermal_angle_based: {
@@ -126,8 +128,8 @@ std::unique_ptr< electromagnetism::SourcePanelRadiosityModel > createPanelRadios
                     angleBasedThermalPanelRadiosityModelSettings->getOriginalSourceName( ),
                     angleBasedThermalPanelRadiosityModelSettings->getMinTemperature( ),
                     angleBasedThermalPanelRadiosityModelSettings->getMaxTemperature( ),
-                    createSurfacePropertyDistribution( angleBasedThermalPanelRadiosityModelSettings->getEmissivityDistribution( ),
-                                                       sourceBodyName ) );
+                    createSurfacePropertyDistribution(
+                            angleBasedThermalPanelRadiosityModelSettings->getEmissivityDistribution( ), sourceBodyName, bodies ) );
             break;
         }
         default:
@@ -273,7 +275,7 @@ std::shared_ptr< electromagnetism::RadiationSourceModel > createRadiationSourceM
             std::vector< std::unique_ptr< SourcePanelRadiosityModel > > radiosityModels;
             for( auto& radiosityModelSetting : paneledModelSettings->getPanelRadiosityModelSettings( ) )
             {
-                radiosityModels.push_back( createPanelRadiosityModel( radiosityModelSetting, sourceBodyName ) );
+                radiosityModels.push_back( createPanelRadiosityModel( radiosityModelSetting, sourceBodyName, bodies ) );
             }
 
             auto sourcePanelRadiosityModelUpdater =

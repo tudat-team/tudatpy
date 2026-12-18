@@ -31,6 +31,9 @@
 #include "tudat/math/interpolators/interpolator.h"
 #include "tudat/basics/identityElements.h"
 #include "tudat/io/comaModelInputOutput.h"
+#if TUDAT_BUILD_WITH_MCD_INTERFACE
+#include "tudat/astro/aerodynamics/mcdAtmosphereModel.h"
+#endif
 
 namespace tudat
 {
@@ -997,7 +1000,17 @@ private:
 class McdAtmosphereSettings : public AtmosphereSettings
 {
 public:
-    McdAtmosphereSettings( ): AtmosphereSettings( mcd_atmosphere ) {}
+    McdAtmosphereSettings( const aerodynamics::McdVerticalCoordinate verticalCoordinate = aerodynamics::mcd_radius_from_centre ):
+        AtmosphereSettings( mcd_atmosphere ), verticalCoordinate_( verticalCoordinate )
+    {}
+
+    aerodynamics::McdVerticalCoordinate getVerticalCoordinate( ) const
+    {
+        return verticalCoordinate_;
+    }
+
+protected:
+    aerodynamics::McdVerticalCoordinate verticalCoordinate_;
 };
 
 #endif
@@ -1012,11 +1025,14 @@ public:
      *  Default constructor.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling List of methods for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue List of default values to be used for extrapolation, in case of
@@ -1028,7 +1044,7 @@ public:
             const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                            pressure_dependent_atmosphere,
                                                                                            temperature_dependent_atmosphere },
-            const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+            const double specificGasConstant = TUDAT_NAN,
             const double ratioOfSpecificHeats = 1.4,
             const std::vector< interpolators::BoundaryInterpolationType >& boundaryHandling = {},
             const std::vector< std::vector< std::pair< double, double > > >& defaultExtrapolationValue = {} ):
@@ -1044,11 +1060,14 @@ public:
      *  each (in)dependent variable.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue Default value to be used for extrapolation, in case of use_default_value or
@@ -1082,7 +1101,9 @@ public:
      *      should contain four columns of data, containing altitude (first column), and the associated density, pressure and
      *      density values in the second, third and fourth columns.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
-     *  \param specificGasConstant The constant specific gas constant of the atmosphere.
+     *  \param specificGasConstant Constant specific gas constant of the atmosphere, used only if it does not follow from the
+     *      table (see TabulatedAtmosphere::getSpecificGasConstant); if it does, a provided value is discarded with a warning.
+     *      NaN (default) denotes no value, in which case the value for air is used if needed.
      *  \param ratioOfSpecificHeats The constant ratio of specific heats of the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
      *  \param defaultExtrapolationValue Default value to be used for extrapolation, in case of use_default_value or
@@ -1093,7 +1114,7 @@ public:
             const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                            pressure_dependent_atmosphere,
                                                                                            temperature_dependent_atmosphere },
-            const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+            const double specificGasConstant = TUDAT_NAN,
             const double ratioOfSpecificHeats = 1.4,
             const interpolators::BoundaryInterpolationType boundaryHandling = interpolators::use_boundary_value,
             const double defaultExtrapolationValue = IdentityElement::getAdditionIdentity< double >( ) ):
@@ -1115,8 +1136,9 @@ public:
      *  Constructor with no specific gas constant nor ratio of specific heats.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling List of methods for interpolation behavior when independent variable is out of range.
@@ -1130,8 +1152,8 @@ public:
                                  const std::vector< std::vector< std::pair< double, double > > >& defaultExtrapolationValue = {} ):
         AtmosphereSettings( tabulated_atmosphere ), atmosphereFile_( atmosphereTableFile ),
         independentVariables_( independentVariablesNames ), dependentVariables_( dependentVariablesNames ),
-        specificGasConstant_( physical_constants::SPECIFIC_GAS_CONSTANT_AIR ), ratioOfSpecificHeats_( 1.4 ),
-        boundaryHandling_( boundaryHandling ), defaultExtrapolationValue_( defaultExtrapolationValue )
+        specificGasConstant_( TUDAT_NAN ), ratioOfSpecificHeats_( 1.4 ), boundaryHandling_( boundaryHandling ),
+        defaultExtrapolationValue_( defaultExtrapolationValue )
     {}
 
     //  Constructor with no specific gas constant nor ratio of specific heats.
@@ -1141,8 +1163,9 @@ public:
      *  dependent variables vector).
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling List of methods for interpolation behavior when independent variable is out of range.
@@ -1156,8 +1179,7 @@ public:
                                  const std::vector< double >& defaultExtrapolationValue ):
         AtmosphereSettings( tabulated_atmosphere ), atmosphereFile_( atmosphereTableFile ),
         independentVariables_( independentVariablesNames ), dependentVariables_( dependentVariablesNames ),
-        specificGasConstant_( physical_constants::SPECIFIC_GAS_CONSTANT_AIR ), ratioOfSpecificHeats_( 1.4 ),
-        boundaryHandling_( boundaryHandling )
+        specificGasConstant_( TUDAT_NAN ), ratioOfSpecificHeats_( 1.4 ), boundaryHandling_( boundaryHandling )
     {
         // Assign default values
         defaultExtrapolationValue_.resize( dependentVariablesNames.size( ) );
@@ -1189,8 +1211,9 @@ public:
      *  dimension.
      *  \param atmosphereTableFile Map of files containing information on the atmosphere. The order of both
      *      independent and dependent parameters needs to be specified in the independentVariablesNames and
-     *      dependentVariablesNames vectors, respectively. Note that specific gas constant and specific heat ratio
-     *      will be given the default constant values for Earth, unless they are included in the file map.
+     *      dependentVariablesNames vectors, respectively. Note that the specific heat ratio will be given
+     *      the default constant value for Earth, unless it is included in the file map; for the specific gas constant, see
+     *      TabulatedAtmosphere::getSpecificGasConstant.
      *  \param independentVariablesNames List of independent parameters describing the atmosphere.
      *  \param dependentVariablesNames List of dependent parameters output by the atmosphere.
      *  \param boundaryHandling Method for interpolation behavior when independent variable is out of range.
@@ -1206,7 +1229,7 @@ public:
                 atmosphereTableFile,
                 independentVariablesNames,
                 dependentVariablesNames,
-                physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+                TUDAT_NAN,
                 1.4,
                 std::vector< interpolators::BoundaryInterpolationType >( independentVariablesNames.size( ), boundaryHandling ),
                 std::vector< std::vector< std::pair< double, double > > >(
@@ -1526,17 +1549,17 @@ public:
      * \param temperaturePolyData Pre-loaded polynomial coefficient dataset for temperature
      * \param maxDegree Maximum spherical harmonic degree for temperature (-1 for auto)
      * \param maxOrder Maximum spherical harmonic order for temperature (-1 for auto)
-     * \param gamma Heat capacity ratio (default 1.33 for water vapor)
+     * \param ratioOfSpecificHeats Ratio of specific heats (default 1.33 for water vapor)
      */
     void addTemperatureModel( const ComaPolyDataset& temperaturePolyData,
                               const int maxDegree = -1,
                               const int maxOrder = -1,
-                              const double gamma = 1.33 )
+                              const double ratioOfSpecificHeats = 1.33 )
     {
         temperatureData_ = temperaturePolyData;
         temperatureMaxDegree_ = maxDegree;
         temperatureMaxOrder_ = maxOrder;
-        heatCapacityRatio_ = gamma;
+        ratioOfSpecificHeats_ = ratioOfSpecificHeats;
         hasTemperatureModel_ = true;
     }
 
@@ -1545,17 +1568,17 @@ public:
      * \param temperatureStokesData Pre-computed Stokes coefficient dataset for temperature
      * \param maxDegree Maximum spherical harmonic degree for temperature (-1 for auto)
      * \param maxOrder Maximum spherical harmonic order for temperature (-1 for auto)
-     * \param gamma Heat capacity ratio (default 1.33 for water vapor)
+     * \param ratioOfSpecificHeats Ratio of specific heats (default 1.33 for water vapor)
      */
     void addTemperatureModel( const ComaStokesDataset& temperatureStokesData,
                               const int maxDegree = -1,
                               const int maxOrder = -1,
-                              const double gamma = 1.33 )
+                              const double ratioOfSpecificHeats = 1.33 )
     {
         temperatureData_ = temperatureStokesData;
         temperatureMaxDegree_ = maxDegree;
         temperatureMaxOrder_ = maxOrder;
-        heatCapacityRatio_ = gamma;
+        ratioOfSpecificHeats_ = ratioOfSpecificHeats;
         hasTemperatureModel_ = true;
     }
 
@@ -1628,11 +1651,11 @@ public:
     }
 
     /**
-     * \brief Get heat capacity ratio
+     * \brief Get ratio of specific heats
      */
-    double getHeatCapacityRatio( ) const
+    double getRatioOfSpecificHeats( ) const
     {
-        return heatCapacityRatio_;
+        return ratioOfSpecificHeats_;
     }
 
     /**
@@ -1724,12 +1747,12 @@ private:
     int availableMaxOrder_{ 0 };   // Maximum available in data
 
     // Temperature model data members
-    bool hasTemperatureModel_{ false };  // Flag indicating if temperature model is added
-    DataVariant temperatureData_;        // Holds either poly or Stokes data for temperature
-    int temperatureMaxDegree_{ -1 };     // Maximum degree for temperature model
-    int temperatureMaxOrder_{ -1 };      // Maximum order for temperature model
-    double heatCapacityRatio_{ 1.33 };   // Heat capacity ratio (gamma)
-    bool isLog2Data_{ true };            // Whether coefficients represent log2-transformed number density
+    bool hasTemperatureModel_{ false };    // Flag indicating if temperature model is added
+    DataVariant temperatureData_;          // Holds either poly or Stokes data for temperature
+    int temperatureMaxDegree_{ -1 };       // Maximum degree for temperature model
+    int temperatureMaxOrder_{ -1 };        // Maximum order for temperature model
+    double ratioOfSpecificHeats_{ 1.33 };  // Ratio of specific heats (gamma)
+    bool isLog2Data_{ true };              // Whether coefficients represent log2-transformed number density
 };
 
 //! @get_docstring(exponentialAtmosphereSettings,2)
@@ -1788,9 +1811,10 @@ inline std::shared_ptr< AtmosphereSettings > marsDtmAtmosphereSettings( )
 }
 
 #if TUDAT_BUILD_WITH_MCD_INTERFACE
-inline std::shared_ptr< AtmosphereSettings > mcdAtmosphereSettings( )
+inline std::shared_ptr< AtmosphereSettings > mcdAtmosphereSettings(
+        const aerodynamics::McdVerticalCoordinate verticalCoordinate = aerodynamics::mcd_radius_from_centre )
 {
-    return std::make_shared< McdAtmosphereSettings >( );
+    return std::make_shared< McdAtmosphereSettings >( verticalCoordinate );
 }
 #endif
 
@@ -1865,7 +1889,7 @@ inline std::shared_ptr< AtmosphereSettings > tabulatedAtmosphereSettings(
         const std::vector< AtmosphereDependentVariables >& dependentVariablesNames = { density_dependent_atmosphere,
                                                                                        pressure_dependent_atmosphere,
                                                                                        temperature_dependent_atmosphere },
-        const double specificGasConstant = physical_constants::SPECIFIC_GAS_CONSTANT_AIR,
+        const double specificGasConstant = TUDAT_NAN,
         const double ratioOfSpecificHeats = 1.4 )
 {
     return std::make_shared< TabulatedAtmosphereSettings >( atmosphereTableFile,

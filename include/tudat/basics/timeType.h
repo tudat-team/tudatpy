@@ -22,7 +22,8 @@
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/math/basic/mathematicalConstants.h"
 #include "tudat/math/basic/basicMathematicsFunctions.h"
-#include "tudat/io/serialization/core.h"
+#include <cereal/access.hpp>
+#include <cereal/cereal.hpp>
 #include "tudat/io/serialization/file_io_declarations.h"
 
 namespace tudat
@@ -986,6 +987,27 @@ public:
     int getFullPeriods( ) const
     {
         return fullPeriods_;
+    }
+
+    //! Function to get the difference w.r.t. another Time object in seconds
+    /*!
+     *  Function to get the difference w.r.t. another Time object in seconds, giving the same result as
+     *  static_cast< long double >( *this - otherTime ) without creating the intermediate (normalized) Time object. Since both
+     *  objects are normalized, the difference of their seconds into the full period is in the range
+     *  (-TIME_NORMALIZATION_TERM, TIME_NORMALIZATION_TERM), so that normalizeMembers shifts it by at most one period.
+     *  \param otherTime Time that is subtracted from this Time
+     *  \return Difference between this Time and otherTime, in seconds.
+     */
+    long double getSecondsSince( const Time& otherTime ) const
+    {
+        int fullPeriodDifference = fullPeriods_ - otherTime.fullPeriods_;
+        long double secondsDifference = secondsIntoFullPeriod_ - otherTime.secondsIntoFullPeriod_;
+        if( secondsDifference < 0.0L )
+        {
+            secondsDifference += TIME_NORMALIZATION_TERM;
+            fullPeriodDifference -= 1;
+        }
+        return static_cast< long double >( fullPeriodDifference ) * TIME_NORMALIZATION_TERM + secondsDifference;
     }
 
     //! Function to get the number of seconds into current hour

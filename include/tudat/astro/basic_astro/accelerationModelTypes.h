@@ -66,7 +66,8 @@ enum AvailableAcceleration {
     rtg_acceleration,
     relativistic_acceleration_from_metric,
     three_coefficient_radiation_pressure,
-    gravitational_parameter_rate_acceleration
+    gravitational_parameter_rate_acceleration,
+    marsden_acceleration
 };
 
 // Function to get a string representing a 'named identification' of an acceleration type

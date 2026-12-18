@@ -12,10 +12,13 @@
  *             Delft University of Technology, 2022.
  *      Knocke, Philip et al. "Earth radiation pressure effects on satellites."
  *          Astrodynamics Conference. American Institute of Aeronautics and Astronautics, 1988.
+ *      Lemoine, F.G. "Mars: The dynamics of orbiting satellites and gravity model development." PhD dissertation,
+ *          University of Colorado, 1992.
  */
 
 #define BOOST_TEST_MAIN
 
+#include <algorithm>
 #include <memory>
 #include <tuple>
 
@@ -1496,6 +1499,109 @@ BOOST_AUTO_TEST_CASE( testRadiationPressureAcceleration_DynamicallyPanelunitestr
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION( ( 0.8 * originalAccelerationInEarthDirection ), scaledAccelerationInEarthDirection, 1.0E-12 );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
                 ( 1.5 * originalAccelerationPerpendicularToEarthDirection ), scaledAccelerationPerpendicularToEarthDirection, 1.0E-12 );
+    }
+}
+
+//! Test radiation pressure acceleration from Mars, with the albedo and thermal emission models of Lemoine (1992), on Mars Observer in its
+//! mapping orbit, by comparison with Lemoine (1992), Sec. 9.7.1
+BOOST_AUTO_TEST_CASE( testRadiationPressureAcceleration_DynamicallyPaneledSource_CannonballTarget_MarsObserver )
+{
+    using namespace tudat::simulation_setup;
+
+    spice_interface::loadStandardSpiceKernels( );
+
+    // Mars Observer mapping orbit (Lemoine, 1992, p. 317): mean altitude of 379 km (for a mean Mars radius of 3394 km) and descending
+    // node at 2 PM local time, here taken circular, with the 92.87 deg inclination of the mission design. Arc of 240 minutes from
+    // 6 December 1993, 00:00, at a solar longitude of about 180 deg (Fig. 9.36)
+    const double startTime = spice_interface::convertDateStringToEphemerisTime( "1993-12-06" );
+    const double orbitRadius = 3394.0E3 + 379.0E3;
+    const double inclination = unit_conversions::convertDegreesToRadians( 92.87 );
+    const double solarLongitude = unit_conversions::convertDegreesToRadians( 180.0 );
+
+    // Test albedo only and thermal emission only, with the peak and RMS accelerations (nm/s^2) over seven days quoted by Lemoine (1992,
+    // p. 317): 5.7 and 2.7 for the albedo, 14 and 6.8 for the thermal emission (the peaks in Fig. 9.36 are about 20 % lower)
+    const std::vector< std::shared_ptr< PanelRadiosityModelSettings > > radiosityModelSettingsPerTest = {
+        albedoPanelRadiosityModelSettingsGeneric(
+                sphericalHarmonicsSurfacePropertyDistributionSettings(
+                        SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992, solarLongitude ),
+                "Sun" ),
+        delayedThermalPanelRadiosityModelSettingsGeneric(
+                sphericalHarmonicsSurfacePropertyDistributionSettings(
+                        SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992, solarLongitude ),
+                "Sun" )
+    };
+    const std::vector< double > referencePeakAccelerations = { 5.7E-9, 14.0E-9 };
+    const std::vector< double > referenceRmsAccelerations = { 2.7E-9, 6.8E-9 };
+    for( unsigned int test = 0; test < radiosityModelSettingsPerTest.size( ); test++ )
+    {
+        // Create Sun, Mars and Mars Observer, with an area-to-mass ratio of 0.023 m^2/kg and a radiation pressure coefficient of 1
+        // (Lemoine, 1992, Fig. 9.3)
+        BodyListSettings bodySettings = getDefaultBodySettings( { "Sun", "Mars" }, "Mars", "J2000" );
+        bodySettings.at( "Mars" )->radiationSourceModelSettings =
+                extendedRadiationSourceModelSettings( { radiosityModelSettingsPerTest.at( test ) }, { 6, 12 } );
+        bodySettings.addSettings( "Vehicle" );
+        bodySettings.at( "Vehicle" )->rigidBodyPropertiesSettings = constantRigidBodyPropertiesSettings( 1.0 );
+        bodySettings.at( "Vehicle" )->radiationPressureTargetModelSettings = cannonballRadiationPressureTargetModelSettings( 0.023, 1.0 );
+        SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+        const std::shared_ptr< Body > vehicle = bodies.at( "Vehicle" );
+        const std::shared_ptr< Body > mars = bodies.at( "Mars" );
+        const std::shared_ptr< Body > sun = bodies.at( "Sun" );
+        const std::shared_ptr< RadiationPressureAcceleration > accelerationModel =
+                createRadiationPressureAccelerationModel( vehicle, mars, "Vehicle", "Mars", bodies );
+
+        // Orbit plane, with the ascending node at 2 AM local time (opposite to the descending node, 30 deg east of the noon meridian)
+        sun->setStateFromEphemeris( startTime );
+        mars->setCurrentRotationalStateToLocalFrameFromEphemeris( startTime );
+        const Eigen::Vector3d marsPole = mars->getCurrentRotationToGlobalFrame( ) * Eigen::Vector3d::UnitZ( );
+        const Eigen::Vector3d sunPosition = sun->getPosition( );
+        const Eigen::Vector3d noonDirection = ( sunPosition - sunPosition.dot( marsPole ) * marsPole ).normalized( );
+        const Eigen::Vector3d ascendingNodeDirection = -( std::cos( mathematical_constants::PI / 6.0 ) * noonDirection +
+                                                          std::sin( mathematical_constants::PI / 6.0 ) * marsPole.cross( noonDirection ) );
+        const Eigen::Vector3d orbitNormal =
+                std::cos( inclination ) * marsPole - std::sin( inclination ) * marsPole.cross( ascendingNodeDirection );
+        const Eigen::Vector3d inPlaneDirection = orbitNormal.cross( ascendingNodeDirection );
+        const double meanMotion = std::sqrt( mars->getGravitationalParameter( ) / ( orbitRadius * orbitRadius * orbitRadius ) );
+
+        // Compute acceleration every minute
+        double maximumAcceleration = 0.0;
+        double sumOfSquaredAccelerations = 0.0;
+        double maximumTransverseOrNormalAcceleration = 0.0;
+        const int numberOfMinutes = 240;
+        for( int minute = 0; minute <= numberOfMinutes; minute++ )
+        {
+            const double currentTime = startTime + 60.0 * minute;
+            sun->setStateFromEphemeris( currentTime );
+            mars->setStateFromEphemeris( currentTime );
+            mars->setCurrentRotationalStateToLocalFrameFromEphemeris( currentTime );
+
+            const double argumentOfLatitude = meanMotion * ( currentTime - startTime );
+            const Eigen::Vector3d position = orbitRadius *
+                    ( std::cos( argumentOfLatitude ) * ascendingNodeDirection + std::sin( argumentOfLatitude ) * inPlaneDirection );
+            const Eigen::Vector3d velocity = orbitRadius * meanMotion *
+                    ( -std::sin( argumentOfLatitude ) * ascendingNodeDirection + std::cos( argumentOfLatitude ) * inPlaneDirection );
+            Eigen::Vector6d vehicleState;
+            vehicleState << position, velocity;
+            vehicle->setState( vehicleState );
+
+            sun->getRadiationSourceModel( )->updateMembers( currentTime );
+            mars->getRadiationSourceModel( )->updateMembers( currentTime );
+            vehicle->getRadiationPressureTargetModel( )->updateMembers( currentTime );
+            accelerationModel->updateMembers( currentTime );
+            const Eigen::Vector3d acceleration = accelerationModel->getAcceleration( );
+
+            const Eigen::Vector3d transverseDirection = orbitNormal.cross( position.normalized( ) );
+            maximumAcceleration = std::max( maximumAcceleration, acceleration.norm( ) );
+            sumOfSquaredAccelerations += acceleration.squaredNorm( );
+            maximumTransverseOrNormalAcceleration = std::max( { maximumTransverseOrNormalAcceleration,
+                                                                std::fabs( acceleration.dot( transverseDirection ) ),
+                                                                std::fabs( acceleration.dot( orbitNormal ) ) } );
+        }
+
+        // Compare peak and RMS with Lemoine (1992), and check that the acceleration is predominantly radial (Fig. 9.37)
+        BOOST_CHECK_CLOSE_FRACTION( maximumAcceleration, referencePeakAccelerations.at( test ), 0.2 );
+        BOOST_CHECK_CLOSE_FRACTION(
+                std::sqrt( sumOfSquaredAccelerations / ( numberOfMinutes + 1 ) ), referenceRmsAccelerations.at( test ), 0.2 );
+        BOOST_CHECK_LT( maximumTransverseOrNormalAcceleration, 0.2 * maximumAcceleration );
     }
 }
 

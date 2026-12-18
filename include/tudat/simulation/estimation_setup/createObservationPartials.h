@@ -705,21 +705,29 @@ public:
                 }
                 const std::function< double( std::vector< basic_astrodynamics::FrequencyBands >, double ) > receivedFrequencyFunction =
                         createLinkFrequencyFunction( bodies, linkEnds, observation_models::retransmitter, observation_models::receiver );
-
+                const std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter =
+                        dsnObservationModel->getTimeScaleConverter( );
                 const std::function< double( const observation_models::LinkEndType,
                                              const std::vector< Eigen::Vector6d >&,
                                              const std::vector< double >&,
                                              const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings >,
                                              const bool ) >
-                        scalingFactorFunction = std::bind( observation_models::getDsnNWayAveragedDopplerScalingFactor< ScalarType >,
-                                                           receivedFrequencyFunction,
-                                                           subtractDopplerSignature,
-                                                           std::placeholders::_1,
-                                                           std::placeholders::_2,
-                                                           std::placeholders::_3,
-                                                           std::placeholders::_4,
-                                                           std::placeholders::_5 );
-
+                        scalingFactorFunction = [ receivedFrequencyFunction, subtractDopplerSignature, timeScaleConverter ](
+                                                        const observation_models::LinkEndType linkEnd,
+                                                        const std::vector< Eigen::Vector6d >& states,
+                                                        const std::vector< double >& times,
+                                                        const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings >
+                                                                ancillarySettings,
+                                                        const bool isFirstPartial ) -> double {
+                    return observation_models::getDsnNWayAveragedDopplerScalingFactor< ScalarType >( receivedFrequencyFunction,
+                                                                                                     subtractDopplerSignature,
+                                                                                                     timeScaleConverter,
+                                                                                                     linkEnd,
+                                                                                                     states,
+                                                                                                     times,
+                                                                                                     ancillarySettings,
+                                                                                                     isFirstPartial );
+                };
                 differencedPartial = std::make_shared< DifferencedObservablePartial< 1 > >(
                         firstPartial,
                         secondPartial,

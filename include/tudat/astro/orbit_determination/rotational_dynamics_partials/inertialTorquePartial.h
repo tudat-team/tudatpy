@@ -17,6 +17,7 @@
 #include "tudat/astro/orbit_determination/estimatable_parameters/sphericalHarmonicCosineCoefficients.h"
 #include "tudat/astro/orbit_determination/estimatable_parameters/sphericalHarmonicSineCoefficients.h"
 #include "tudat/math/basic/linearAlgebra.h"
+#include "tudat/simulation/environment_setup/rigidBodyProperties.h"
 
 namespace tudat
 {
@@ -33,19 +34,25 @@ public:
      * Constructor
      * \param angularVelocityFunction Function that returns body's body-fixed angular velocity vector
      * \param inertiaTensorFunction Function that returns body's inertia tensor
-     * \param inertiaTensorNormalizationFunction Function the inertia tensor normalization factor
-     * \param bodyGravitationalParameterFunction Function returning body gravitational parameter
+     * \param rigidBodyProperties Rigid body properties of body undergoing torque (inertia tensor depends on gravitational parameter
+     * and degree two gravity field coefficients only if these are derived from the gravity field)
      * \param acceleratedBody Name of body undergoing torque
+     * \param inertiaTensorDerivativeFunction Function that returns time derivative of body's inertia tensor (empty if
+     * this derivative is not included in the inertial torque)
      */
-    InertialTorquePartial( const std::function< Eigen::Vector3d( ) > angularVelocityFunction,
-                           const std::function< Eigen::Matrix3d( ) > inertiaTensorFunction,
-                           const std::function< double( ) > inertiaTensorNormalizationFunction,
-                           const std::function< double( ) > bodyGravitationalParameterFunction,
-                           const std::string acceleratedBody ):
+    InertialTorquePartial(
+            const std::function< Eigen::Vector3d( ) > angularVelocityFunction,
+            const std::function< Eigen::Matrix3d( ) > inertiaTensorFunction,
+            const std::shared_ptr< simulation_setup::RigidBodyProperties > rigidBodyProperties,
+            const std::string acceleratedBody,
+            const std::function< Eigen::Matrix3d( ) > inertiaTensorDerivativeFunction = std::function< Eigen::Matrix3d( ) >( ) ):
         TorquePartial( acceleratedBody, acceleratedBody, basic_astrodynamics::torque_free ),
         angularVelocityFunction_( angularVelocityFunction ), inertiaTensorFunction_( inertiaTensorFunction ),
-        getInertiaTensorNormalizationFactor_( inertiaTensorNormalizationFunction ),
-        bodyGravitationalParameterFunction_( bodyGravitationalParameterFunction )
+        getInertiaTensorNormalizationFactor_(
+                simulation_setup::getInertiaTensorNormalizationFunctionOfGravityDerivedProperties( rigidBodyProperties ) ),
+        bodyGravitationalParameterFunction_(
+                simulation_setup::getGravitationalParameterFunctionOfGravityDerivedProperties( rigidBodyProperties ) ),
+        inertiaTensorDerivativeFunction_( inertiaTensorDerivativeFunction )
     {}
 
     ~InertialTorquePartial( ) {}
@@ -123,8 +130,15 @@ public:
             currentAngularVelocityVector_ = angularVelocityFunction_( );
             currentAngularVelocityCrossProductMatrix_ = linear_algebra::getCrossProductMatrix( currentAngularVelocityVector_ );
 
-            currentInertiaTensorNormalizationFactor_ = getInertiaTensorNormalizationFactor_( );
-            currentGravitationalParameter_ = bodyGravitationalParameterFunction_( );
+            // These functions are not defined for all bodies, and are only used by partials that check for their existence
+            if( getInertiaTensorNormalizationFactor_ != nullptr )
+            {
+                currentInertiaTensorNormalizationFactor_ = getInertiaTensorNormalizationFactor_( );
+            }
+            if( bodyGravitationalParameterFunction_ != nullptr )
+            {
+                currentGravitationalParameter_ = bodyGravitationalParameterFunction_( );
+            }
 
             currentInertiaTensor_ = inertiaTensorFunction_( );
             currentInverseInertiaTensor_ = currentInertiaTensor_.inverse( );
@@ -132,6 +146,13 @@ public:
             currentPartialDerivativeWrtAngularVelocity_ =
                     -linear_algebra::getCrossProductMatrix( currentAngularVelocityVector_ ) * currentInertiaTensor_ +
                     linear_algebra::getCrossProductMatrix( currentInertiaTensor_ * currentAngularVelocityVector_ );
+
+            // Add contribution of inertia tensor derivative (-dI/dt * omega) to torque
+            if( inertiaTensorDerivativeFunction_ != nullptr )
+            {
+                currentInertiaTensorDerivative_ = inertiaTensorDerivativeFunction_( );
+                currentPartialDerivativeWrtAngularVelocity_ -= currentInertiaTensorDerivative_;
+            }
         }
     }
 
@@ -188,6 +209,9 @@ protected:
     //!  Function returning body gravitational parameter
     std::function< double( ) > bodyGravitationalParameterFunction_;
 
+    //! Function returning time derivative of body inertia tensor (empty if not included in torque)
+    std::function< Eigen::Matrix3d( ) > inertiaTensorDerivativeFunction_;
+
     //! Current angular velocity vector
     Eigen::Vector3d currentAngularVelocityVector_;
 
@@ -199,6 +223,9 @@ protected:
 
     //! Current inverse inertia tensor
     Eigen::Matrix3d currentInverseInertiaTensor_;
+
+    //! Current time derivative of inertia tensor (only set if included in torque)
+    Eigen::Matrix3d currentInertiaTensorDerivative_;
 
     //! Current partial derivative w.r.t. angular velocity vector
     Eigen::Matrix3d currentPartialDerivativeWrtAngularVelocity_;
