@@ -48,7 +48,7 @@ INPUT_FILES = {
     "kernels/sclk/JNO_SCLKSCET.00212.tsc": f"{NAIF}JUNO/kernels/sclk/JNO_SCLKSCET.00212.tsc",
     "kernels/spk/juno_rec_orbit.bsp": f"{NAIF}JUNO/kernels/spk/juno_rec_orbit.bsp",
     "kernels/spk/de440s.bsp": f"{NAIF}generic_kernels/spk/planets/de440s.bsp",
-    "kernels/spk/jup380s.bsp": f"{NAIF}generic_kernels/spk/satellites/jup380s.bsp",
+    "kernels/spk/jup380s.bsp": f"{NAIF}JUNO/kernels/spk/jup380s.bsp",
 }
 RESOURCE_KERNELS = (
     "naif0012.tls",

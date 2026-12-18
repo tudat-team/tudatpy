@@ -136,9 +136,8 @@ def test_all_contract_entries_are_in_api_docs():
         documented factory names.
     """
 
-    repository_root = Path(__file__).parents[2]
-    contract_root = repository_root / "src/tudatpy/json_interface/contracts"
-    docs_root = repository_root / "docs/tudatpy/source"
+    contract_root = CONTRACT_ROOT
+    docs_root = Path(__file__).parents[2] / "docs/tudatpy/source"
     pattern = re.compile(
         r"^\.\. auto(?:function|class):: (tudatpy\.(?:dynamics|estimation|math|astro|data_input|json_interface)\.[\w.]+)$",
         re.MULTILINE,
