@@ -48,6 +48,8 @@ Functions
 
    mass
 
+   multi_arc_processing_settings
+
    custom_state
 
    multitype
@@ -85,6 +87,8 @@ Functions
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.rotational
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.mass
+
+.. autofunction:: tudatpy.dynamics.propagation_setup.propagator.multi_arc_processing_settings
 
 .. autofunction:: tudatpy.dynamics.propagation_setup.propagator.custom_state
 
