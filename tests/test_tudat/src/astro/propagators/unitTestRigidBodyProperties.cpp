@@ -32,7 +32,11 @@
 #include "tudat/simulation/environment_setup/createRotationModel.h"
 #include "tudat/simulation/environment_setup/createBodiesFactory.h"
 #include "tudat/simulation/environment_setup/createSystemModel.h"
+#include "tudat/astro/gravitation/gravityFieldVariations.h"
+#include "tudat/astro/gravitation/polynomialGravityFieldVariations.h"
 #include "tudat/astro/gravitation/sphericalHarmonicsGravityField.h"
+#include "tudat/astro/gravitation/timeDependentSphericalHarmonicsGravityField.h"
+#include "tudat/simulation/propagation_setup/createTorqueModel.h"
 #include <limits>
 #include <string>
 
@@ -89,7 +93,7 @@ BOOST_AUTO_TEST_CASE( testGravityLinkedInertiaAvailabilityAndOwnership )
     body->setGravityFieldModel( std::make_shared< GravityFieldModel >( 4.0E5 ) );
     BOOST_CHECK( !body->getMassProperties( )->isInertiaTensorAvailable( ) );
 
-    // Check inertia tensor from static degree two field and scaled mean moment of inertia, against principal
+    // Check inertia tensor (and zero derivative) from static degree two field and scaled mean moment of inertia, against principal
     // moments computed from the unnormalized coefficients
     Eigen::MatrixXd cosineCoefficients = Eigen::MatrixXd::Zero( 3, 3 );
     cosineCoefficients( 0, 0 ) = 1.0;
@@ -106,6 +110,7 @@ BOOST_AUTO_TEST_CASE( testGravityLinkedInertiaAvailabilityAndOwnership )
     const Eigen::Matrix3d expectedInertiaTensor =
             ( 4.0E5 / physical_constants::GRAVITATIONAL_CONSTANT ) * ( 2.0E3 * 2.0E3 ) * scaledPrincipalMoments.asDiagonal( );
     TUDAT_CHECK_MATRIX_CLOSE_FRACTION( body->getBodyInertiaTensor( ), expectedInertiaTensor, 5.0E-15 );
+    BOOST_CHECK_SMALL( body->getBodyInertiaTensorDerivative( ).norm( ), 1.0E-30 );
 
     // Check that explicitly set rigid body properties are retained when resetting the gravity field
     const Eigen::Matrix3d explicitInertiaTensor = 7.0 * Eigen::Matrix3d::Identity( );
@@ -287,6 +292,136 @@ BOOST_AUTO_TEST_CASE( testGravityDerivedSettingsCompatibilityAndSynchronization 
                         Eigen::Vector3d( 1.0, 1.0, -2.0 ).asDiagonal( ).toDenseMatrix( );
         TUDAT_CHECK_MATRIX_CLOSE_FRACTION(
                 propagators::getMatrixFromVectorRotationRepresentation( inertiaTensorEntry.second ), expectedInertiaTensor, 1.0E-13 );
+    }
+}
+
+//! Test inertia tensor derivative from linearly varying degree two coefficients against numerical derivatives, and its contribution to
+//! the inertial torque.
+BOOST_AUTO_TEST_CASE( testPrescribedGravityVariationUpdatesInertiaAndDerivative )
+{
+    using namespace gravitation;
+    using namespace simulation_setup;
+
+    Eigen::MatrixXd nominalCosine = Eigen::MatrixXd::Zero( 3, 3 );
+    Eigen::MatrixXd nominalSine = Eigen::MatrixXd::Zero( 3, 3 );
+    nominalCosine( 0, 0 ) = 1.0;
+    nominalCosine( 2, 0 ) = -1.0e-3;
+    nominalCosine( 2, 2 ) = 2.0e-4;
+
+    Eigen::MatrixXd cosineRate = Eigen::MatrixXd::Zero( 1, 3 );
+    Eigen::MatrixXd sineRate = Eigen::MatrixXd::Zero( 1, 3 );
+    cosineRate << 2.0e-8, -3.0e-8, 5.0e-8;
+    sineRate << 0.0, 7.0e-8, -11.0e-8;
+    // Create body with gravity-derived rigid body properties, with linearly varying degree two coefficients
+    BodyListSettings bodySettings;
+    bodySettings.addSettings( "TestBody" );
+    bodySettings.at( "TestBody" )->gravityFieldSettings =
+            std::make_shared< SphericalHarmonicsGravityFieldSettings >( 4.0e5, 2.0e3, nominalCosine, nominalSine, "BodyFixed" );
+    bodySettings.at( "TestBody" )->rigidBodyPropertiesSettings = fromGravityFieldRigidBodyPropertiesSettings( 0.4 );
+    bodySettings.at( "TestBody" )
+            ->gravityFieldVariationSettings.push_back(
+                    polynomialGravityFieldVariationsSettings( std::map< int, Eigen::MatrixXd >( { { 1, cosineRate } } ),
+                                                              std::map< int, Eigen::MatrixXd >( { { 1, sineRate } } ),
+                                                              0.0,
+                                                              2,
+                                                              0 ) );
+    const SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+    const std::shared_ptr< Body > body = bodies.at( "TestBody" );
+    const std::shared_ptr< TimeDependentSphericalHarmonicsGravityField > gravityField =
+            std::dynamic_pointer_cast< TimeDependentSphericalHarmonicsGravityField >( body->getGravityFieldModel( ) );
+    BOOST_REQUIRE( gravityField != nullptr );
+    body->setIsBodyInPropagation( true );
+
+    BOOST_CHECK( body->getMassProperties( )->isInertiaTensorDerivativeAvailable( ) );
+
+    const Eigen::Vector3d angularVelocity = ( Eigen::Vector3d( ) << 1.0e-4, -2.0e-4, 3.0e-4 ).finished( );
+    Eigen::Vector7d rotationalState = Eigen::Vector7d::Zero( );
+    rotationalState( 0 ) = 1.0;
+    rotationalState.tail( 3 ) = angularVelocity;
+    body->setCurrentRotationalStateToLocalFrame( rotationalState );
+    const auto inertialTorque = createInertialTorqueModel( body, "TestBody" );
+
+    // Update gravity field, and rigid body properties derived from it, to given time
+    std::function< void( const double ) > updateEnvironment = [ = ]( const double time ) {
+        gravityField->update( time );
+        body->getMassProperties( )->resetCurrentTime( );
+        body->getMassProperties( )->update( time );
+    };
+
+    for( const double time : { 0.0, 10.0, 40.0 } )
+    {
+        const double step = 1.0;
+        updateEnvironment( time - step );
+        const Eigen::Matrix3d previousInertia = body->getBodyInertiaTensor( );
+        updateEnvironment( time + step );
+        const Eigen::Matrix3d nextInertia = body->getBodyInertiaTensor( );
+        const Eigen::Matrix3d numericalDerivative = ( nextInertia - previousInertia ) / ( 2.0 * step );
+        updateEnvironment( time );
+        const Eigen::Matrix3d inertiaDerivative = body->getBodyInertiaTensorDerivative( );
+
+        // Compare inertia tensor derivative with numerical derivative
+        BOOST_REQUIRE_GT( inertiaDerivative.norm( ), 0.0 );
+        BOOST_CHECK_SMALL( ( inertiaDerivative - numericalDerivative ).norm( ) / inertiaDerivative.norm( ), 1.0e-9 );
+
+        inertialTorque->updateMembers( time );
+        const Eigen::Vector3d derivativeTorque =
+                inertialTorque->getTorque( ) + angularVelocity.cross( body->getBodyInertiaTensor( ) * angularVelocity );
+        const Eigen::Vector3d expectedDerivativeTorque = -inertiaDerivative * angularVelocity;
+        // Check that the inertial torque includes -dI/dt * omega
+        BOOST_REQUIRE_GT( expectedDerivativeTorque.norm( ), 0.0 );
+        BOOST_CHECK_SMALL( ( derivativeTorque - expectedDerivativeTorque ).norm( ) / expectedDerivativeTorque.norm( ), 1.0e-13 );
+    }
+}
+
+//! Test conservation of inertial angular momentum in torque-free rotational motion, for a body with a time-varying inertia tensor (and
+//! its time derivative) defined by rigid body properties settings
+BOOST_AUTO_TEST_CASE( testAngularMomentumConservationWithInertiaTensorDerivative )
+{
+    using namespace simulation_setup;
+    using namespace propagators;
+
+    // Create body with linearly varying inertia tensor
+    const Eigen::Matrix3d initialInertiaTensor = Eigen::Vector3d( 1000.0, 1200.0, 1500.0 ).asDiagonal( );
+    const Eigen::Matrix3d inertiaTensorDerivative = ( Eigen::Matrix3d( ) << -1.0, 0.1, 0.0, 0.1, -2.0, 0.2, 0.0, 0.2, -1.5 ).finished( );
+    BodyListSettings bodySettings;
+    bodySettings.addSettings( "Vehicle" );
+    bodySettings.at( "Vehicle" )->rigidBodyPropertiesSettings = fromFunctionRigidBodyPropertiesSettings(
+            []( const double ) { return 100.0; },
+            nullptr,
+            [ = ]( const double time ) -> Eigen::Matrix3d { return initialInertiaTensor + inertiaTensorDerivative * time; },
+            [ = ]( const double ) -> Eigen::Matrix3d { return inertiaTensorDerivative; } );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+
+    // Propagate torque-free rotational motion (inertial torque only)
+    const std::vector< std::string > bodiesToIntegrate = { "Vehicle" };
+    Eigen::VectorXd initialRotationalState = Eigen::VectorXd::Zero( 7 );
+    initialRotationalState( 0 ) = 1.0;
+    initialRotationalState.segment( 4, 3 ) << 1.0E-2, -2.0E-2, 1.5E-2;
+    SingleArcDynamicsSimulator< double, double > dynamicsSimulator(
+            bodies,
+            std::make_shared< RotationalStatePropagatorSettings< double > >(
+                    createTorqueModelsMap( bodies, SelectedTorqueMap( ), bodiesToIntegrate ),
+                    bodiesToIntegrate,
+                    initialRotationalState,
+                    0.0,
+                    std::make_shared< numerical_integrators::IntegratorSettings<> >( numerical_integrators::rungeKutta4, 0.5 ),
+                    std::make_shared< PropagationTimeTerminationSettings >( 100.0 ),
+                    quaternions,
+                    std::vector< std::shared_ptr< SingleDependentVariableSaveSettings > >(
+                            { inertialToBodyFixedRotationMatrixVariable( "Vehicle" ),
+                              inertiaTensorVariableSaveSettings( "Vehicle" ) } ) ) );
+
+    // Check that inertial angular momentum is conserved (it changes by about 10 % without the inertia tensor derivative)
+    const std::map< double, Eigen::VectorXd >& stateHistory = dynamicsSimulator.getEquationsOfMotionNumericalSolution( );
+    const std::map< double, Eigen::VectorXd >& dependentVariableHistory = dynamicsSimulator.getDependentVariableHistory( );
+    const Eigen::Vector3d initialAngularMomentum = initialInertiaTensor * initialRotationalState.segment( 4, 3 );
+    for( const auto& stateEntry : stateHistory )
+    {
+        const Eigen::VectorXd& dependentVariables = dependentVariableHistory.at( stateEntry.first );
+        const Eigen::Vector3d inertialAngularMomentum =
+                getMatrixFromVectorRotationRepresentation( dependentVariables.segment( 0, 9 ) ).transpose( ) *
+                getMatrixFromVectorRotationRepresentation( dependentVariables.segment( 9, 9 ) ) * stateEntry.second.segment( 4, 3 );
+        TUDAT_CHECK_MATRIX_CLOSE_FRACTION( inertialAngularMomentum, initialAngularMomentum, 1.0E-8 );
     }
 }
 
