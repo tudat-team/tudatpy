@@ -97,7 +97,6 @@
   "ionex_ionospheric_light_time_correction": {
     "properties": {
       "body_with_ionosphere_name": "string",
-      "ionosphere_height": "float",
       "first_order_delay_coefficient": "float"
     },
     "optional": {
