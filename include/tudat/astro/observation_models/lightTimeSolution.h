@@ -1131,6 +1131,9 @@ public:
             }
             linkEndsStatesOutput.push_back( transmitterState.template cast< double >( ) );
             linkEndsStatesOutput.push_back( receiverState.template cast< double >( ) );
+            currentLinkEndTimes_ = isTimeAtReception
+                    ? std::vector< TimeType >( { static_cast< TimeType >( linkEndTime - lightTime ), linkEndTime } )
+                    : std::vector< TimeType >( { linkEndTime, static_cast< TimeType >( linkEndTime + lightTime ) } );
             return totalSignalTime;
         }
 
@@ -1194,6 +1197,7 @@ public:
             linkEndsStatesOutput.at( i ) = linkEndStates.at( i ).template cast< double >( );
             linkEndsTimesOutput.at( i ) = linkEndTimes.at( i );
         }
+        currentLinkEndTimes_ = linkEndTimes;
         return newLightTimeEstimate;
     }
 
@@ -1235,6 +1239,12 @@ public:
     std::vector< std::shared_ptr< LightTimeCalculator< ObservationScalarType, TimeType > > > getLightTimeCalculators( )
     {
         return lightTimeCalculators_;
+    }
+
+    //! Link-end times of the last call to calculateLightTimeWithLinkEndsStates, in TimeType (the output argument there is double)
+    const std::vector< TimeType >& getCurrentLinkEndTimes( ) const
+    {
+        return currentLinkEndTimes_;
     }
 
     bool isSingleLegCalculator( ) const
@@ -1357,6 +1367,8 @@ private:
     const unsigned int numberOfLinkEnds_;
 
     std::vector< double > linkEndsDelays_;
+
+    std::vector< TimeType > currentLinkEndTimes_;
 
     std::vector< std::function< double( ) > > defaultLinkEndDelayFunctions_;
 

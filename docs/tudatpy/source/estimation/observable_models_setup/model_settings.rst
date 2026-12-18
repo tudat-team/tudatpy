@@ -48,6 +48,8 @@ Functions
 
    dsn_n_way_doppler_averaged
 
+   dsn_doppler_quadrature_settings
+
    one_way_doppler_instantaneous
 
    two_way_doppler_instantaneous
@@ -111,6 +113,8 @@ Functions
 .. autofunction:: tudatpy.estimation.observable_models_setup.model_settings.n_way_doppler_averaged_from_one_way_links
 
 .. autofunction:: tudatpy.estimation.observable_models_setup.model_settings.dsn_n_way_doppler_averaged
+
+.. autofunction:: tudatpy.estimation.observable_models_setup.model_settings.dsn_doppler_quadrature_settings
 
 .. autofunction:: tudatpy.estimation.observable_models_setup.model_settings.one_way_doppler_instantaneous
 
@@ -182,6 +186,8 @@ Classes
 
    NWayRangeObservationModelSettings
 
+   DsnDopplerQuadratureSettings
+
 .. autoclass:: tudatpy.estimation.observable_models_setup.model_settings.DopplerProperTimeRateSettings
    :members:
 
@@ -193,4 +199,7 @@ Classes
 
 .. autoclass:: tudatpy.estimation.observable_models_setup.model_settings.NWayRangeObservationModelSettings
 
+   :members:
+
+.. autoclass:: tudatpy.estimation.observable_models_setup.model_settings.DsnDopplerQuadratureSettings
    :members:

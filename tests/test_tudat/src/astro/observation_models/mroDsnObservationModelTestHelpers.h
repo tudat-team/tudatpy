@@ -349,7 +349,8 @@ inline std::vector< std::shared_ptr< LightTimeCorrectionSettings > > getMroDsnLi
 
 inline std::vector< std::shared_ptr< ObservationModelSettings > > createMroObservationModelSettings(
         const std::shared_ptr< ObservationCollection< long double, Time > >& observationCollection,
-        const bool includeSolarCoronaCorrection )
+        const bool includeSolarCoronaCorrection,
+        const std::shared_ptr< DsnDopplerQuadratureSettings > dsnDopplerQuadratureSettings = nullptr )
 {
     std::vector< std::shared_ptr< ObservationModelSettings > > observationModelSettings;
     const std::vector< std::shared_ptr< LightTimeCorrectionSettings > > lightTimeCorrections =
@@ -362,8 +363,13 @@ inline std::vector< std::shared_ptr< ObservationModelSettings > > createMroObser
         {
             if( observableAndLinkEnds.first == dsn_n_way_averaged_doppler )
             {
-                observationModelSettings.push_back( dsnNWayAveragedDopplerObservationSettings(
-                        LinkDefinition( linkEnds ), lightTimeCorrections, nullptr, std::make_shared< LightTimeConvergenceCriteria >( ) ) );
+                observationModelSettings.push_back(
+                        dsnNWayAveragedDopplerObservationSettings( LinkDefinition( linkEnds ),
+                                                                   lightTimeCorrections,
+                                                                   nullptr,
+                                                                   std::make_shared< LightTimeConvergenceCriteria >( ),
+                                                                   true,
+                                                                   dsnDopplerQuadratureSettings ) );
             }
             else if( observableAndLinkEnds.first == dsn_n_way_range )
             {
@@ -374,12 +380,14 @@ inline std::vector< std::shared_ptr< ObservationModelSettings > > createMroObser
     return observationModelSettings;
 }
 
-inline Eigen::VectorXd simulateAndGetResiduals( const std::shared_ptr< ObservationCollection< long double, Time > >& observationCollection,
-                                                SystemOfBodies& bodies,
-                                                const bool includeSolarCoronaCorrection )
+inline Eigen::VectorXd simulateAndGetResiduals(
+        const std::shared_ptr< ObservationCollection< long double, Time > >& observationCollection,
+        SystemOfBodies& bodies,
+        const bool includeSolarCoronaCorrection,
+        const std::shared_ptr< DsnDopplerQuadratureSettings > dsnDopplerQuadratureSettings = nullptr )
 {
     std::vector< std::shared_ptr< ObservationModelSettings > > observationModelSettings =
-            createMroObservationModelSettings( observationCollection, includeSolarCoronaCorrection );
+            createMroObservationModelSettings( observationCollection, includeSolarCoronaCorrection, dsnDopplerQuadratureSettings );
     std::vector< std::shared_ptr< ObservationSimulatorBase< long double, Time > > > observationSimulators =
             createObservationSimulators< long double, Time >( observationModelSettings, bodies );
     std::vector< std::shared_ptr< ObservationSimulationSettings< Time > > > observationSimulationSettings =

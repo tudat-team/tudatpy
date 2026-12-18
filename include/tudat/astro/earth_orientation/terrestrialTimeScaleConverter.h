@@ -423,7 +423,7 @@ public:
         return dailyUtcUt1CorrectionInterpolator_;
     }
 
-private:
+    //! Function to get TDB - TT (s) at a ground station (position in the Earth-fixed frame), at a TT or TDB epoch
     double getTDBminusTT( const double ttOrTdbSinceJ2000, const Eigen::Vector3d earthFixedPosition )
     {
         auto tupleToCheck = std::make_tuple( earthFixedPosition[ 0 ], earthFixedPosition[ 1 ], earthFixedPosition[ 2 ] );
@@ -444,6 +444,7 @@ private:
         }
     }
 
+private:
     //! Function to get current time list at requested numerical precision
     /*!
      *  Function to get current time list at requested numerical precision
@@ -610,6 +611,34 @@ TimeType convertToTimeScale( const basic_astrodynamics::DateTime inputDateTime,
 {
     Time time = inputDateTime.epoch< Time >( );
     return static_cast< TimeType >( timeConverter->getCurrentTime( inputScale, outputScale, time, earthFixedPosition ) );
+}
+
+/*! Change of TDB - UTC at a ground station between two epochs, without differencing the epochs, whose rounding to the resolution of
+ * TimeType would remain in the result. The change of TDB - TT is evaluated directly (TerrestrialTimeScaleConverter::getTDBminusTT).
+ * The change of TT - UTC is normally zero; where the epochs show a change well above their rounding (1E-9 s), it is used as is.
+ *
+ * @param timeConverter Time scale converter with which the UTC epochs were converted from (or to) the TDB epochs.
+ * @param tdbStartTime TDB start epoch.
+ * @param tdbEndTime TDB end epoch.
+ * @param utcStartTime UTC start epoch (same instant as tdbStartTime).
+ * @param utcEndTime UTC end epoch (same instant as tdbEndTime).
+ * @param earthFixedPosition Position of the ground station in the Earth-fixed frame.
+ * @return Change (s) of TDB - UTC from the start to the end epoch.
+ */
+template< typename ScalarType, typename TimeType >
+ScalarType getTdbMinusUtcChange( const std::shared_ptr< TerrestrialTimeScaleConverter > timeConverter,
+                                 const TimeType& tdbStartTime,
+                                 const TimeType& tdbEndTime,
+                                 const TimeType& utcStartTime,
+                                 const TimeType& utcEndTime,
+                                 const Eigen::Vector3d& earthFixedPosition )
+{
+    const ScalarType tdbMinusTtChange =
+            static_cast< ScalarType >( timeConverter->getTDBminusTT( static_cast< double >( tdbEndTime ), earthFixedPosition ) -
+                                       timeConverter->getTDBminusTT( static_cast< double >( tdbStartTime ), earthFixedPosition ) );
+    const ScalarType ttMinusUtcChange =
+            static_cast< ScalarType >( ( tdbEndTime - utcEndTime ) - ( tdbStartTime - utcStartTime ) ) - tdbMinusTtChange;
+    return tdbMinusTtChange + ( std::fabs( ttMinusUtcChange ) > 1.0E-9 ? ttMinusUtcChange : 0.0 );
 }
 
 }  // namespace earth_orientation

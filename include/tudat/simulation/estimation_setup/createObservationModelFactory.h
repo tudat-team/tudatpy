@@ -668,6 +668,34 @@ std::shared_ptr< ground_stations::StationFrequencyInterpolator > getTransmitting
         const simulation_setup::SystemOfBodies& bodies,
         const LinkEnds& linkEnds );
 
+/*! Create the object that computes the change of the light time over a DSN averaged Doppler count from the motion of the link ends.
+ *
+ * Without it, the Doppler observable uses the difference of the light times at the end and at the start of the count. Each light
+ * time (up to about 1.0E4 s for an outer-planet link) is rounded at about 1.0E-12 s, while its change over a 1 s count is about
+ * 1.0E-4 s, so the difference has only about 8 significant digits; the resulting rounding error in the observable scales with
+ * 1 / (count time).
+ *
+ * With it, the change of the light time is computed directly from the displacement of each link end over the count, without ever
+ * subtracting two large numbers:
+ *  - displacement of a link end: velocity of its body integrated over the count with a composite Gauss-Legendre quadrature, plus
+ *    the change of the position of its reference point (ground station or vehicle reference point, e.g. antenna) w.r.t. the body;
+ *  - change of the length of each leg from the start-of-count leg vector and the difference of the displacements of its two link
+ *    ends, with |r + Delta r| - |r| = ( 2 r . Delta r + |Delta r|^2 ) / ( |r + Delta r| + |r| );
+ *  - change of the light-time corrections from the two light-time solutions, as before.
+ * The result equals the difference of the two light times up to the quadrature error, but its rounding error is set by the
+ * resolution of the Time epochs instead of by the size of the light times. See LinkEndMotionQuadrature for the computation.
+ * The velocity of each body must be consistent with its position (its time derivative); this is not checked.
+ *
+ * \param bodies System of bodies
+ * \param linkEnds Link ends of the observable
+ * \param quadratureSettings Settings of the quadrature (its maximumCountTime_ is used by the observation model)
+ * \return Object computing the change of the light time over the count
+ */
+std::shared_ptr< LinkEndMotionQuadrature > createLinkEndMotionQuadrature(
+        const simulation_setup::SystemOfBodies& bodies,
+        const LinkEnds& linkEnds,
+        const std::shared_ptr< DsnDopplerQuadratureSettings > quadratureSettings );
+
 //! Function to create a position angle, separation distance, or combined position angle and separation observation model.
 template< int ObservationSize, typename ObservationScalarType, typename TimeType >
 std::shared_ptr< ObservationModel< ObservationSize, ObservationScalarType, TimeType > > createPositionAngleAndSeparationObservationModel(
@@ -1351,17 +1379,27 @@ public:
                     }
                 }
 
-                observationModel = std::make_shared< DsnNWayAveragedDopplerObservationModel< ObservationScalarType, TimeType > >(
-                        linkEnds,
-                        arcStartObservationModel,
-                        arcEndObservationModel,
-                        bodies.getBody( linkEnds.at( observation_models::transmitter ).bodyName_ )
-                                ->getGroundStation( linkEnds.at( observation_models::transmitter ).getReferencePointName( ) )
-                                ->getTransmittingFrequencyCalculator( ),
-                        turnaroundRatioFunction,
-                        observationBias,
-                        stationStates,
-                        dsnNWayAveragedDopplerObservationSettings->getSubtractDopplerSignature( ) );
+                std::shared_ptr< DsnNWayAveragedDopplerObservationModel< ObservationScalarType, TimeType > > dsnNWayAveragedDopplerModel =
+                        std::make_shared< DsnNWayAveragedDopplerObservationModel< ObservationScalarType, TimeType > >(
+                                linkEnds,
+                                arcStartObservationModel,
+                                arcEndObservationModel,
+                                bodies.getBody( linkEnds.at( observation_models::transmitter ).bodyName_ )
+                                        ->getGroundStation( linkEnds.at( observation_models::transmitter ).getReferencePointName( ) )
+                                        ->getTransmittingFrequencyCalculator( ),
+                                turnaroundRatioFunction,
+                                observationBias,
+                                stationStates,
+                                dsnNWayAveragedDopplerObservationSettings->getSubtractDopplerSignature( ) );
+
+                if( dsnNWayAveragedDopplerObservationSettings->getDsnDopplerQuadratureSettings( ) != nullptr )
+                {
+                    std::shared_ptr< DsnDopplerQuadratureSettings > quadratureSettings =
+                            dsnNWayAveragedDopplerObservationSettings->getDsnDopplerQuadratureSettings( );
+                    dsnNWayAveragedDopplerModel->setLinkEndMotionQuadrature(
+                            createLinkEndMotionQuadrature( bodies, linkEnds, quadratureSettings ), quadratureSettings->maximumCountTime_ );
+                }
+                observationModel = dsnNWayAveragedDopplerModel;
                 break;
             }
             case dsn_n_way_range: {
