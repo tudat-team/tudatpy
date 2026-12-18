@@ -20,6 +20,7 @@
 #include "tudat/interface/spice/spiceInterface.h"
 #include "tudat/simulation/environment_setup/body.h"
 #include "tudat/simulation/environment_setup/createBodiesFactory.h"
+#include "tudat/simulation/environment_setup/createRotationModel.h"
 #include "tudat/simulation/environment_setup/defaultBodies.h"
 
 namespace tudat
@@ -355,6 +356,43 @@ BOOST_AUTO_TEST_CASE( test_ItrsToGcrsRotationDerivativeAgainstNumerical )
             }
         }
     }
+}
+
+//! Test ITRS -> GCRS rotation derivative with IAU 2000B for the precession-nutation rates only, against the default derivative.
+BOOST_AUTO_TEST_CASE( test_ItrsToGcrsRotationDerivativeWithOverriddenPrecessionNutationTheory )
+{
+    std::shared_ptr< RotationalEphemeris > defaultRotationModel =
+            createRotationModel( gcrsToItrsRotationModelSettings( iau_2006, "GCRS" ), "Earth" );
+    std::shared_ptr< RotationalEphemeris > overriddenRotationModel =
+            createRotationModel( gcrsToItrsRotationModelSettings( iau_2006, "GCRS", nullptr, nullptr, nullptr, iau_2000_b ), "Earth" );
+
+    double maximumDerivativeDifference = 0.0, maximumVelocityDifference = 0.0;
+    for( double initialTime : { 0.0, 1.0E7, 1.0E8, 4.0E8, 7.0E8 } )
+    {
+        for( int hour = 0; hour < 24; hour++ )
+        {
+            const double testTime = initialTime + 3600.0 * hour;
+
+            // The rotation itself is not affected
+            Eigen::Matrix3d rotationDifference = overriddenRotationModel->getRotationToBaseFrame( testTime ).toRotationMatrix( ) -
+                    defaultRotationModel->getRotationToBaseFrame( testTime ).toRotationMatrix( );
+            BOOST_CHECK_EQUAL( rotationDifference.cwiseAbs( ).maxCoeff( ), 0.0 );
+
+            // Difference in derivative, and in velocity of a point at the equatorial radius (ground station)
+            Eigen::Matrix3d derivativeDifference = overriddenRotationModel->getDerivativeOfRotationToBaseFrame( testTime ) -
+                    defaultRotationModel->getDerivativeOfRotationToBaseFrame( testTime );
+            maximumDerivativeDifference = std::max( maximumDerivativeDifference, derivativeDifference.cwiseAbs( ).maxCoeff( ) );
+            for( const Eigen::Vector3d& bodyFixedPosition :
+                 { Eigen::Vector3d( 6378.0E3, 0.0, 0.0 ), Eigen::Vector3d( 0.0, 6378.0E3, 0.0 ), Eigen::Vector3d( 0.0, 0.0, 6357.0E3 ) } )
+            {
+                maximumVelocityDifference = std::max( maximumVelocityDifference, ( derivativeDifference * bodyFixedPosition ).norm( ) );
+            }
+        }
+    }
+    std::cout << "Rotation derivative with IAU 2000B rates, maximum difference: " << maximumDerivativeDifference
+              << " /s, station velocity: " << maximumVelocityDifference << " m/s" << std::endl;
+    BOOST_CHECK( maximumDerivativeDifference > 0.0 );
+    BOOST_CHECK_SMALL( maximumVelocityDifference, 1.0E-6 );
 }
 
 BOOST_AUTO_TEST_SUITE_END( )

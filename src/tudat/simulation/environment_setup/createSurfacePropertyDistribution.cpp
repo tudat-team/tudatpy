@@ -9,8 +9,16 @@
  */
 
 #include "tudat/simulation/environment_setup/createSurfacePropertyDistribution.h"
+#include "tudat/simulation/environment_setup/body.h"
+
+#include <cmath>
+#include <utility>
+#include <vector>
 
 #include "tudat/interface/spice/spiceInterface.h"
+#include "tudat/io/basicInputOutput.h"
+#include "tudat/simulation/environment_setup/createGravityField.h"
+#include "tudat/math/basic/mathematicalConstants.h"
 #include "tudat/astro/basic_astro/physicalConstants.h"
 
 namespace tudat
@@ -18,9 +26,48 @@ namespace tudat
 namespace simulation_setup
 {
 
+namespace
+{
+
+// File of the Lemoine (1992) Mars model for a quantity ("albedo" or "emission") at a solar longitude (rad). The model is
+// selected from the 18 consecutive windows covering one Mars year (1976-78), with the 168-185 deg model used for 170-185 deg.
+std::string getLemoine1992MarsModelFile( const std::string& quantity, const double solarLongitude )
+{
+    if( !std::isfinite( solarLongitude ) )
+    {
+        throw std::runtime_error( "Error, Lemoine (1992) Mars surface property distribution requires the solar longitude" );
+    }
+
+    // Upper bound of each window (deg, from 10 deg onwards) and the corresponding file suffix
+    static const std::vector< std::pair< double, std::string > > windows = {
+        { 30.0, "010_030" },  { 50.0, "030_050" },  { 70.0, "050_070" },  { 90.0, "070_090" },  { 110.0, "090_110" }, { 130.0, "110_130" },
+        { 150.0, "130_150" }, { 170.0, "150_170" }, { 185.0, "168_185" }, { 205.0, "185_205" }, { 225.0, "205_225" }, { 250.0, "225_250" },
+        { 274.0, "250_274" }, { 290.0, "274_290" }, { 310.0, "290_310" }, { 330.0, "310_330" }, { 350.0, "330_350" }, { 370.0, "350_010" }
+    };
+
+    double solarLongitudeDegrees = std::fmod( solarLongitude * 180.0 / mathematical_constants::PI, 360.0 );
+    if( solarLongitudeDegrees < 10.0 )
+    {
+        solarLongitudeDegrees += 360.0;
+    }
+
+    std::string windowSuffix;
+    for( const auto& window : windows )
+    {
+        if( solarLongitudeDegrees < window.first )
+        {
+            windowSuffix = window.second;
+            break;
+        }
+    }
+    return paths::getPlanetaryRadiationModelsPath( ) + "/Mars/lemoine1992/" + quantity + "_ls" + windowSuffix + ".txt";
+}
+
+}  // namespace
+
 SphericalHarmonicsSurfacePropertyDistributionSettings::SphericalHarmonicsSurfacePropertyDistributionSettings(
-        SphericalHarmonicsSurfacePropertyDistributionModel model ):
-    SphericalHarmonicsSurfacePropertyDistributionSettings( Eigen::MatrixXd( ), Eigen::MatrixXd( ) )
+        SphericalHarmonicsSurfacePropertyDistributionModel model,
+        const double solarLongitude ): SphericalHarmonicsSurfacePropertyDistributionSettings( Eigen::MatrixXd( ), Eigen::MatrixXd( ) )
 {
     model_ = model;
 
@@ -116,6 +163,23 @@ SphericalHarmonicsSurfacePropertyDistributionSettings::SphericalHarmonicsSurface
 
             break;
         }
+        case SphericalHarmonicsSurfacePropertyDistributionModel::albedo_mars_lemoine1992: {
+            // Zonal model up to degree 9
+            std::pair< Eigen::MatrixXd, Eigen::MatrixXd > coefficients;
+            readGravityFieldFile( getLemoine1992MarsModelFile( "albedo", solarLongitude ), 9, 0, coefficients, -1, -1, false );
+            cosineCoefficients_ = coefficients.first;
+            sineCoefficients_ = coefficients.second;
+            break;
+        }
+        case SphericalHarmonicsSurfacePropertyDistributionModel::emissivity_mars_lemoine1992: {
+            // Degree and order 3, in local time w.r.t. the Sun
+            std::pair< Eigen::MatrixXd, Eigen::MatrixXd > coefficients;
+            readGravityFieldFile( getLemoine1992MarsModelFile( "emission", solarLongitude ), 3, 3, coefficients, -1, -1, false );
+            cosineCoefficients_ = coefficients.first;
+            sineCoefficients_ = coefficients.second;
+            localTimeReferenceBody_ = "Sun";
+            break;
+        }
         default:
             throw std::runtime_error( "Error, do not recognize spherical harmonics surface distribution model" );
     }
@@ -168,7 +232,8 @@ SecondDegreeZonalPeriodicSurfacePropertyDistributionSettings::SecondDegreeZonalP
 
 std::shared_ptr< electromagnetism::SurfacePropertyDistribution > createSurfacePropertyDistribution(
         const std::shared_ptr< SurfacePropertyDistributionSettings >& distributionSettings,
-        const std::string& body )
+        const std::string& body,
+        const SystemOfBodies& bodies )
 {
     using namespace tudat::electromagnetism;
 
@@ -196,9 +261,28 @@ std::shared_ptr< electromagnetism::SurfacePropertyDistribution > createSurfacePr
                 throw std::runtime_error( "Error, expected spherical harmonics surface property distribution for body " + body );
             }
 
+            // Direction to the local-time reference body in the body-fixed frame, if any
+            std::function< Eigen::Vector3d( ) > referenceBodyDirectionFunction;
+            const std::string& referenceBodyName = sphericalHarmonicsSurfacePropertyDistributionSettings->getLocalTimeReferenceBody( );
+            if( referenceBodyName != "" )
+            {
+                if( !bodies.doesBodyExist( body ) || !bodies.doesBodyExist( referenceBodyName ) )
+                {
+                    throw std::runtime_error( "Error when creating local-time spherical harmonics surface property distribution for body " +
+                                              body + ": body or reference body " + referenceBodyName + " not found" );
+                }
+                std::shared_ptr< Body > surfaceBody = bodies.getBody( body );
+                std::shared_ptr< Body > referenceBody = bodies.getBody( referenceBodyName );
+                referenceBodyDirectionFunction = [ surfaceBody, referenceBody ]( ) {
+                    return Eigen::Vector3d( surfaceBody->getCurrentRotationToLocalFrame( ) *
+                                            ( referenceBody->getPosition( ) - surfaceBody->getPosition( ) ) );
+                };
+            }
+
             surfacePropertyDistribution = std::make_shared< SphericalHarmonicsSurfacePropertyDistribution >(
                     sphericalHarmonicsSurfacePropertyDistributionSettings->getCosineCoefficients( ),
-                    sphericalHarmonicsSurfacePropertyDistributionSettings->getSineCoefficients( ) );
+                    sphericalHarmonicsSurfacePropertyDistributionSettings->getSineCoefficients( ),
+                    referenceBodyDirectionFunction );
             break;
         }
         case SurfacePropertyDistributionType::second_degree_zonal_periodic: {

@@ -648,12 +648,29 @@ Returns
            )doc" );
 
     // IONEX-based VTEC correction (DEPRECATED)
-    m.def( "ionex_ionospheric_light_time_correction",
-           &tom::ionexIonosphericCorrectionSettings,
-           py::arg( "body_with_ionosphere_name" ),
-           py::arg( "ionosphere_height" ),
-           py::arg( "first_order_delay_coefficient" ) = 40.3,
-           R"doc(
+    m.def(
+            "ionex_ionospheric_light_time_correction",
+            []( const std::string& bodyWithIonosphere,
+                const std::optional< double >& ionosphereHeight,
+                const double firstOrderDelayCoefficient ) {
+                if( ionosphereHeight.has_value( ) &&
+                    PyErr_WarnEx(
+                            PyExc_FutureWarning,
+                            "The ionosphere_height argument of "
+                            "tudatpy.estimation.observable_models_setup.light_time_corrections.ionex_ionospheric_light_time_correction "
+                            "is deprecated, is not used, and will be removed in a future version. The reference ionosphere height "
+                            "is now read from the 'HGT1 / HGT2 / DHGT' header record of the IONEX files loaded with "
+                            "tudatpy.estimation.observable_models_setup.light_time_corrections.set_ionosphere_model_from_ionex.",
+                            1 ) < 0 )
+                {
+                    throw py::error_already_set( );
+                }
+                return tom::ionexIonosphericCorrectionSettings( bodyWithIonosphere, firstOrderDelayCoefficient );
+            },
+            py::arg( "body_with_ionosphere_name" ),
+            py::arg( "ionosphere_height" ) = py::none( ),
+            py::arg( "first_order_delay_coefficient" ) = 40.3,
+            R"doc(
 
 .. deprecated::
     Use :func:`nequick2_ionospheric_light_time_correction` instead, which provides physically
@@ -665,12 +682,16 @@ Modified Single Layer Model (MSLM). This approximation maps VTEC to STEC via
 and the transmitter is above it. For receivers inside the ionosphere (e.g., ISS at ~420 km), this
 mapping is geometrically meaningless.
 
+The height of the single-layer shell and the radius of the body used in this mapping are the values in the headers of the
+IONEX files (``HGT1`` and ``BASE RADIUS``) :cite:p:`Schaer1998`, see :func:`set_ionosphere_model_from_ionex`.
+
 Parameters
 ----------
 body_with_ionosphere_name : str
     Name of the body with the ionosphere (e.g., ``"Earth"``).
-ionosphere_height : float
-    Height of the ionospheric single-layer shell [m]. Typically 450e3 for IONEX maps.
+ionosphere_height : float, default = None
+    Deprecated and not used; will be removed in a future version. The reference ionosphere height is read from the
+    ``HGT1 / HGT2 / DHGT`` header record of the IONEX files loaded with :func:`set_ionosphere_model_from_ionex`.
 first_order_delay_coefficient : float, default = 40.3
     Coefficient relating STEC to range delay [m :sup:`3` /s :sup:`2`].
 
@@ -1072,6 +1093,7 @@ retrieve_mapping_internally : bool, default = False
            py::arg( "interpolator_settings" ) = std::shared_ptr< ti::InterpolatorSettings >( ),
            py::arg( "station_subset" ) = std::vector< std::pair< std::string, std::string > >( ),
            py::arg( "subset_padding_deg" ) = 30.0,
+           py::arg( "use_rotated_map_interpolation" ) = false,
            R"doc(
 
 Load IONEX global ionosphere map data and set the resulting ionosphere model on the Earth body.
@@ -1080,6 +1102,15 @@ Reads one or more IONEX files (e.g., from IGS, CODE, JPL, ESA, UPC analysis cent
 interpolator over [time, latitude, longitude], and attaches the resulting
 :class:`TabulatedIonosphereModel` to the ``"Earth"`` body. This model provides VTEC values at arbitrary
 locations and times, which can then be used by the NeQuick-2 ionospheric light-time correction.
+
+The vertical TEC is obtained by multi-linear interpolation of the maps (see ``interpolator_settings``). By default,
+this interpolation is done directly at the requested time :math:`t`, latitude :math:`\phi` and longitude :math:`\lambda`.
+With ``use_rotated_map_interpolation``, it is instead done at :math:`(t_{1},\phi,\lambda_{1})` and
+:math:`(t_{2},\phi,\lambda_{2})`, with :math:`t_{1}` and :math:`t_{2}` the epochs of the maps before and after :math:`t`,
+:math:`\lambda_{i}=\lambda+\omega(t-t_{i})` and :math:`\omega` the rotation rate of the Earth w.r.t. the Sun (360 degrees
+per day). The vertical TEC is then interpolated linearly in time between these two values :cite:p:`Schaer1998`. Since the
+ionosphere is approximately fixed w.r.t. the Sun, time and longitude do not vary independently; this keeps both maps at
+the same local time and avoids kinks in the vertical TEC at the map epochs.
 
 When ``station_subset`` is provided, the IONEX map is spatially cropped to a bounding box around the
 specified ground stations (plus ``subset_padding_deg`` on each side). This significantly reduces memory
@@ -1093,15 +1124,18 @@ data_files : list[str]
     (COD, EMR, ESA, IGS, JPL, UPC) and any temporal resolution (15 min to 2 hours) are supported.
 bodies : :class:`~tudatpy.numerical_simulation.environment.SystemOfBodies`
     System of bodies. The ionosphere model will be set on the ``"Earth"`` body.
-interpolator_settings : InterpolatorSettings, default = math.interpolators.cubic_spline_interpolation()
-    Settings for the 3D multi-linear interpolator. If not provided, defaults to multi-linear
-    interpolation with hunting algorithm and boundary value extrapolation.
+interpolator_settings : InterpolatorSettings, default = None
+    Settings of the interpolator over time, latitude and longitude; only multi-linear interpolation is supported. If not
+    provided, multi-linear interpolation with a hunting lookup scheme and boundary-value extrapolation is used.
 station_subset : list[tuple[str, str]], default = []
     List of ``(body_name, station_name)`` pairs defining the ground stations around which to crop
     the IONEX grid. When empty (default), the full global grid is loaded. Example:
     ``[("Earth", "OPMT"), ("Earth", "WTZR")]``.
 subset_padding_deg : float, default = 30.0
     Padding in degrees of latitude and longitude around the bounding box of the station locations.
+use_rotated_map_interpolation : bool, default = False
+    If ``True``, interpolate the two maps at the same local time and then linearly in time (see above). If ``False``,
+    interpolate directly at the requested time, latitude and longitude.
 
 Examples
 --------

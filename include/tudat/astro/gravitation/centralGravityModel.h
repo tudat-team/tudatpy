@@ -268,6 +268,7 @@ public:
                 this->currentPotential_ = computeGravitationalPotential(
                         this->positionOfBodySubjectToAcceleration, this->gravitationalParameter, this->positionOfBodyExertingAcceleration );
             }
+            this->currentTime_ = currentTime;
         }
     }
 

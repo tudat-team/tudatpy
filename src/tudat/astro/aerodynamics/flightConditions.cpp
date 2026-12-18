@@ -209,6 +209,13 @@ double AtmosphericFlightConditions::getAerodynamicCoefficientIndependentVariable
         case velocity_dependent:
             currentIndependentVariable = getCurrentAirspeed( );
             break;
+        case specific_gas_constant_dependent:
+            updateAtmosphereInput( );
+            currentIndependentVariable = atmosphereModel_->getSpecificGasConstant( getAtmosphereAltitudeInput( ),
+                                                                                   scalarFlightConditions_.at( longitude_flight_condition ),
+                                                                                   getAtmosphereLatitudeInput( ),
+                                                                                   getAtmosphereTimeInput( ) );
+            break;
 
         // number density of atmospheric species
         case he_number_density_dependent:

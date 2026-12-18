@@ -23,7 +23,9 @@
 #include "tudat/astro/gravitation/mutualSphericalHarmonicGravityModel.h"
 #include "tudat/interface/spice/spiceInterface.h"
 #include "tudat/io/basicInputOutput.h"
+#include "tudat/math/integrators/createNumericalIntegrator.h"
 #include "tudat/simulation/propagation_setup/createAccelerationModels.h"
+#include "tudat/simulation/propagation_setup/singleArcDynamicsSimulator.h"
 #include "tudat/simulation/environment_setup/createBodiesFactory.h"
 #include "tudat/simulation/environment_setup/createGravityField.h"
 #include "tudat/simulation/environment_setup/defaultBodies.h"
@@ -338,6 +340,107 @@ BOOST_AUTO_TEST_CASE( testMutualSphericalHarmonicGravity )
         BOOST_CHECK_SMALL( mutualThirdBodyIoOnEuropaShGravityAcceleration( i ) -
                                    ( directAccelerationFromThirdBodyModel( i ) - centralBodyAccelerationFromThirdBodyModel( i ) ),
                            ( std::numeric_limits< double >::epsilon( ) * mutualThirdBodyIoOnEuropaShGravityAcceleration.norm( ) ) );
+    }
+}
+
+//! Test third-body mutual spherical harmonic acceleration of the Moon on a spacecraft without gravity field and rotation model
+//! (Earth as central body), during a propagation, against manually combined spherical harmonic accelerations. The spacecraft is
+//! a point mass in this model, which includes the coupling of the Earth's field with the Moon's mass (indirect oblateness). The
+//! degree 2 gravity fields of the Earth and Moon are exaggerated to perform a more robust test.
+BOOST_AUTO_TEST_CASE( testMutualSphericalHarmonicGravityOnBodyWithoutGravityField )
+{
+    using namespace tudat::propagators;
+    using namespace tudat::numerical_integrators;
+
+    // Load spice kernels.
+    spice_interface::loadStandardSpiceKernels( );
+
+    // Create bodies, with exaggerated degree 2 gravity fields for the Earth and Moon
+    BodyListSettings bodySettings = getDefaultBodySettings( { "Earth", "Moon" }, "Earth", "ECLIPJ2000" );
+    std::vector< std::string > bodiesWithGravityField = { "Earth", "Moon" };
+    for( unsigned int i = 0; i < bodiesWithGravityField.size( ); i++ )
+    {
+        std::string bodyName = bodiesWithGravityField.at( i );
+        std::pair< Eigen::MatrixXd, Eigen::MatrixXd > coefficients = generateCosineSineCoefficients( 2, 2, i );
+        bodySettings.at( bodyName )->gravityFieldSettings = std::make_shared< SphericalHarmonicsGravityFieldSettings >(
+                getBodyGravitationalParameter( bodyName ),
+                10.0 * getAverageRadius( bodyName ),
+                coefficients.first,
+                coefficients.second,
+                bodySettings.at( bodyName )->rotationModelSettings->getTargetFrame( ) );
+    }
+    bodySettings.addSettings( "Spacecraft" );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+
+    // Create accelerations on spacecraft
+    SelectedAccelerationMap accelerationSettings;
+    accelerationSettings[ "Spacecraft" ][ "Earth" ].push_back( pointMassGravityAcceleration( ) );
+    accelerationSettings[ "Spacecraft" ][ "Moon" ].push_back( mutualSphericalHarmonicAcceleration( 2, 2, 0, 0, 2, 2 ) );
+    std::vector< std::string > bodiesToPropagate = { "Spacecraft" };
+    std::vector< std::string > centralBodies = { "Earth" };
+    AccelerationMap accelerationModels = createAccelerationModelsMap( bodies, accelerationSettings, bodiesToPropagate, centralBodies );
+
+    // Propagate spacecraft for a few time steps, saving the mutual spherical harmonic acceleration
+    double initialTime = 1.0E7;
+    Eigen::Vector6d initialState = orbital_element_conversions::convertKeplerianToCartesianElements(
+            ( Eigen::Vector6d( ) << 1.0E8, 0.1, 0.5, 1.0, 2.0, 3.0 ).finished( ), getBodyGravitationalParameter( "Earth" ) );
+    std::vector< std::shared_ptr< SingleDependentVariableSaveSettings > > dependentVariables = { singleAccelerationDependentVariable(
+            mutual_spherical_harmonic_gravity, "Spacecraft", "Moon" ) };
+    std::shared_ptr< TranslationalStatePropagatorSettings< double > > propagatorSettings =
+            std::make_shared< TranslationalStatePropagatorSettings< double > >(
+                    centralBodies,
+                    accelerationModels,
+                    bodiesToPropagate,
+                    initialState,
+                    initialTime,
+                    std::make_shared< IntegratorSettings<> >( rungeKutta4, 600.0 ),
+                    std::make_shared< PropagationTimeTerminationSettings >( initialTime + 10.0 * 600.0 ),
+                    cowell,
+                    dependentVariables );
+    SingleArcDynamicsSimulator<> dynamicsSimulator( bodies, propagatorSettings );
+    std::map< double, Eigen::VectorXd > stateHistory = dynamicsSimulator.getEquationsOfMotionNumericalSolution( );
+    std::map< double, Eigen::VectorXd > dependentVariableHistory = dynamicsSimulator.getDependentVariableHistory( );
+
+    // Create spherical harmonic accelerations of the Moon on the spacecraft and Earth, and spherical harmonic and point mass
+    // accelerations of the Earth on the Moon
+    std::shared_ptr< AccelerationSettings > sphericalHarmonicSettings = std::make_shared< SphericalHarmonicAccelerationSettings >( 2, 2 );
+    std::shared_ptr< AccelerationModel3d > sphericalHarmonicGravityOnSpacecraftFromMoon =
+            createAccelerationModel( bodies.at( "Spacecraft" ), bodies.at( "Moon" ), sphericalHarmonicSettings, "Spacecraft", "Moon" );
+    std::shared_ptr< AccelerationModel3d > sphericalHarmonicGravityOnEarthFromMoon =
+            createAccelerationModel( bodies.at( "Earth" ), bodies.at( "Moon" ), sphericalHarmonicSettings, "Earth", "Moon" );
+    std::shared_ptr< AccelerationModel3d > sphericalHarmonicGravityOnMoonFromEarth =
+            createAccelerationModel( bodies.at( "Moon" ), bodies.at( "Earth" ), sphericalHarmonicSettings, "Moon", "Earth" );
+    std::shared_ptr< AccelerationModel3d > pointMassGravityOnMoonFromEarth =
+            createAccelerationModel( bodies.at( "Moon" ), bodies.at( "Earth" ), pointMassGravityAcceleration( ), "Moon", "Earth" );
+    double massRatio = getBodyGravitationalParameter( "Moon" ) / getBodyGravitationalParameter( "Earth" );
+
+    BOOST_CHECK_EQUAL( dependentVariableHistory.size( ), 11 );
+    for( auto it : dependentVariableHistory )
+    {
+        // Set environment at current time
+        double currentTime = it.first;
+        bodies.at( "Earth" )->setStateFromEphemeris( currentTime );
+        bodies.at( "Moon" )->setStateFromEphemeris( currentTime );
+        bodies.at( "Earth" )->setCurrentRotationToLocalFrameFromEphemeris( currentTime );
+        bodies.at( "Moon" )->setCurrentRotationToLocalFrameFromEphemeris( currentTime );
+        bodies.at( "Spacecraft" )->setState( stateHistory.at( currentTime ) + bodies.at( "Earth" )->getState( ) );
+
+        sphericalHarmonicGravityOnSpacecraftFromMoon->updateMembers( currentTime );
+        sphericalHarmonicGravityOnEarthFromMoon->updateMembers( currentTime );
+        sphericalHarmonicGravityOnMoonFromEarth->updateMembers( currentTime );
+        pointMassGravityOnMoonFromEarth->updateMembers( currentTime );
+
+        // Acceleration of the spacecraft due to the Moon's field, minus that of the Earth due to the Moon's field and due to the
+        // coupling of the Earth's field with the Moon's mass
+        Eigen::Vector3d expectedAcceleration = sphericalHarmonicGravityOnSpacecraftFromMoon->getAcceleration( ) -
+                sphericalHarmonicGravityOnEarthFromMoon->getAcceleration( ) +
+                massRatio *
+                        ( sphericalHarmonicGravityOnMoonFromEarth->getAcceleration( ) -
+                          pointMassGravityOnMoonFromEarth->getAcceleration( ) );
+        for( unsigned int i = 0; i < 3; i++ )
+        {
+            BOOST_CHECK_SMALL( it.second( i ) - expectedAcceleration( i ), 1.0E-13 * expectedAcceleration.norm( ) );
+        }
     }
 }
 

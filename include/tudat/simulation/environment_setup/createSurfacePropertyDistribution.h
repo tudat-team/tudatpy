@@ -12,6 +12,7 @@
 #define TUDATBUNDLE_CREATESURFACEPROPERTYDISTRIBUTION_H
 
 #include <memory>
+#include <string>
 
 #include "tudat/astro/electromagnetism/surfacePropertyDistribution.h"
 
@@ -19,6 +20,8 @@ namespace tudat
 {
 namespace simulation_setup
 {
+
+class SystemOfBodies;
 
 /*!
  * Types of surface property distributions.
@@ -76,8 +79,11 @@ private:
 
 enum class SphericalHarmonicsSurfacePropertyDistributionModel {
     custom,
-    albedo_dlam1 /**< DLAM-1 lunar albedo model: Floberghagen, R. et al. "Lunar Albedo Force Modeling and its Effect on Low Lunar Orbit and
-                    Gravity Field Determination". ASR 23. 4(1999): 733-738. */
+    albedo_dlam1, /**< DLAM-1 lunar albedo model: Floberghagen, R. et al. "Lunar Albedo Force Modeling and its Effect on Low Lunar Orbit
+                    and Gravity Field Determination". ASR 23. 4(1999): 733-738. */
+    albedo_mars_lemoine1992,    /**< Mars albedo model (zonal) of Lemoine (1992), Tables 9.8-9.10, selected by solar longitude */
+    emissivity_mars_lemoine1992 /**< Mars thermal emission model of Lemoine (1992), Tables D.1-D.21, normalized by the solar
+                                   irradiance / 4 and expanded in local time w.r.t. the Sun; selected by solar longitude */
 };
 
 /*!
@@ -94,20 +100,25 @@ public:
      *
      * @param cosineCoefficients Cosine spherical harmonic coefficients (not normalized)
      * @param sineCoefficients Sine spherical harmonic coefficients (not normalized)
+     * @param localTimeReferenceBody Body w.r.t. which the longitude argument is the local time (typically the Sun); if empty,
+     * the longitude argument is the body-fixed longitude
      */
     explicit SphericalHarmonicsSurfacePropertyDistributionSettings( const Eigen::MatrixXd& cosineCoefficients,
-                                                                    const Eigen::MatrixXd& sineCoefficients ):
+                                                                    const Eigen::MatrixXd& sineCoefficients,
+                                                                    const std::string& localTimeReferenceBody = "" ):
         SurfacePropertyDistributionSettings( SurfacePropertyDistributionType::spherical_harmonics ),
         model_( SphericalHarmonicsSurfacePropertyDistributionModel::custom ), cosineCoefficients_( cosineCoefficients ),
-        sineCoefficients_( sineCoefficients )
+        sineCoefficients_( sineCoefficients ), localTimeReferenceBody_( localTimeReferenceBody )
     {}
 
     /*!
      * Constructor with model included in Tudat.
      *
      * @param model Spherical harmonics model to be used
+     * @param solarLongitude Solar longitude (rad) of the body, used to select the seasonal model (Mars models only)
      */
-    explicit SphericalHarmonicsSurfacePropertyDistributionSettings( SphericalHarmonicsSurfacePropertyDistributionModel model );
+    explicit SphericalHarmonicsSurfacePropertyDistributionSettings( SphericalHarmonicsSurfacePropertyDistributionModel model,
+                                                                    const double solarLongitude = TUDAT_NAN );
 
     const Eigen::MatrixXd& getCosineCoefficients( ) const
     {
@@ -119,6 +130,11 @@ public:
         return sineCoefficients_;
     }
 
+    const std::string& getLocalTimeReferenceBody( ) const
+    {
+        return localTimeReferenceBody_;
+    }
+
 private:
     SphericalHarmonicsSurfacePropertyDistributionModel model_;
 
@@ -127,6 +143,9 @@ private:
 
     // Sine spherical harmonic coefficients (not normalized)
     Eigen::MatrixXd sineCoefficients_;
+
+    // Body w.r.t. which the longitude argument is the local time (empty: body-fixed longitude)
+    std::string localTimeReferenceBody_;
 };
 
 enum class KnockeTypeSurfacePropertyDistributionModel {
@@ -256,25 +275,31 @@ inline std::shared_ptr< SurfacePropertyDistributionSettings > constantSurfacePro
  *
  * @param cosineCoefficients Cosine spherical harmonic coefficients (not normalized)
  * @param sineCoefficients Sine spherical harmonic coefficients (not normalized)
+ * @param localTimeReferenceBody Body w.r.t. which the longitude argument is the local time (typically the Sun); if empty,
+ * the longitude argument is the body-fixed longitude
  * @return Shared pointer to settings for a spherical harmonics surface property distribution.
  */
 inline std::shared_ptr< SurfacePropertyDistributionSettings > sphericalHarmonicsSurfacePropertyDistributionSettings(
         const Eigen::MatrixXd& cosineCoefficients,
-        const Eigen::MatrixXd& sineCoefficients )
+        const Eigen::MatrixXd& sineCoefficients,
+        const std::string& localTimeReferenceBody = "" )
 {
-    return std::make_shared< SphericalHarmonicsSurfacePropertyDistributionSettings >( cosineCoefficients, sineCoefficients );
+    return std::make_shared< SphericalHarmonicsSurfacePropertyDistributionSettings >(
+            cosineCoefficients, sineCoefficients, localTimeReferenceBody );
 }
 
 /*!
  * Create settings for spherical harmonics surface property distribution from model included in Tudat.
  *
  * @param model Spherical harmonics model to be used
+ * @param solarLongitude Solar longitude (rad) of the body, used to select the seasonal model (Mars models only)
  * @return Shared pointer to settings for a spherical harmonics surface property distribution.
  */
 inline std::shared_ptr< SurfacePropertyDistributionSettings > sphericalHarmonicsSurfacePropertyDistributionSettings(
-        SphericalHarmonicsSurfacePropertyDistributionModel model )
+        SphericalHarmonicsSurfacePropertyDistributionModel model,
+        const double solarLongitude = TUDAT_NAN )
 {
-    return std::make_shared< SphericalHarmonicsSurfacePropertyDistributionSettings >( model );
+    return std::make_shared< SphericalHarmonicsSurfacePropertyDistributionSettings >( model, solarLongitude );
 }
 
 /*!
@@ -312,11 +337,13 @@ inline std::shared_ptr< SurfacePropertyDistributionSettings > customSurfacePrope
  *
  * @param distributionSettings Settings of the surface property distribution
  * @param body Body to which the surface property distribution belongs
+ * @param bodies System of bodies (used for a local-time spherical harmonics distribution)
  * @return Shared pointer to surface property distribution
  */
 std::shared_ptr< electromagnetism::SurfacePropertyDistribution > createSurfacePropertyDistribution(
         const std::shared_ptr< SurfacePropertyDistributionSettings >& distributionSettings,
-        const std::string& body );
+        const std::string& body,
+        const SystemOfBodies& bodies );
 
 }  // namespace simulation_setup
 }  // namespace tudat

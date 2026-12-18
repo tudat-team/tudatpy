@@ -239,6 +239,31 @@ int addTrackingDataToObservationDataset( const std::shared_ptr< data::TrackingDa
         epochsTdb = epochsInput;
     }
 
+    // Time biases and uncertainties are currently only supported for angular position observations, for which they are converted
+    // to corrections and uncertainties of the observations using the rates of right ascension and declination
+    const std::shared_ptr< data::TimingBasedCorrectionSettings > timeBiases =
+            trackingData->getCorrectionSettings( )->getTimingBasedCorrectionSettings( );
+    const std::shared_ptr< data::TimingBasedUncertaintySettings > timeUncertainties =
+            trackingData->getWeightSettings( )->getTimingBasedUncertaintySettings( );
+    if( ( timeBiases != nullptr || timeUncertainties != nullptr ) && observableType != observation_models::angular_position )
+    {
+        throw std::runtime_error(
+                "Error when adding tracking data to an observation dataset, observation time biases and uncertainties are only "
+                "supported for angular position observations." );
+    }
+    std::vector< Eigen::Vector2d > angularRates;
+    if( ( applyCorrections && timeBiases != nullptr ) || timeUncertainties != nullptr )
+    {
+        angularRates = getRightAscensionAndDeclinationRates< TimeType >( bodies, rawLinkEnds, epochsTdb );
+    }
+    if( applyCorrections && timeBiases != nullptr )
+    {
+        for( unsigned int i = 0; i < timeBiases->timeBiases_.size( ); ++i )
+        {
+            observations[ i ] -= ( timeBiases->timeBiases_.at( i ) * angularRates.at( i ) ).template cast< ObservationScalarType >( );
+        }
+    }
+
     // Evaluate environment-dependent corrections at TDB reception times using the original observations.
     if( applyCorrections && trackingData->getCorrectionSettings( )->hasObservationCorrectionSettings( ) )
     {
@@ -274,7 +299,7 @@ int addTrackingDataToObservationDataset( const std::shared_ptr< data::TrackingDa
 
     // Compute the weights from the weight settings of the tracking data
     const std::shared_ptr< ObservationWeightSettings > observationWeightSettings =
-            computeObservationWeights( trackingData, bodies, rawLinkEnds, referenceLinkEnd );
+            computeObservationWeights( trackingData, bodies, rawLinkEnds, referenceLinkEnd, angularRates );
 
     int setId;
     if( observationWeightSettings != nullptr )
@@ -424,6 +449,21 @@ void setRotationalStateSupplementaryDataInBodies(
         const std::map< std::pair< std::string, std::string >, std::vector< data::RotationalStateSupplementaryData > >&
                 rotationalStateSupplementaryData );
 
+/*! Function to set transmitted frequency calculators in bodies from frequency supplementary data.
+ *
+ * Function to set transmitted frequency calculators in bodies from frequency supplementary data. For each body and reference
+ * point, the frequency data is combined into a single calculator: a piecewise linear calculator if the data has no
+ * frequency band, or a multi-band calculator with a piecewise linear calculator per band otherwise (where data of the same
+ * band is merged). Data with and without frequency band cannot be combined for a single body and reference point. The
+ * calculator is added to the ground station (or to the vehicle systems of the body if the reference point is empty).
+ *
+ * For each body and reference point, all data is checked and combined before the calculator is added, so that the existing
+ * calculator is unchanged if an exception is thrown. Body and reference point combinations that were processed before the
+ * exception keep their added calculators.
+ *
+ * @param bodies System of bodies in which the calculators are set.
+ * @param frequencySupplementaryData Frequency supplementary data per body and reference point.
+ */
 void setFrequencySupplementaryDataInBodies(
         simulation_setup::SystemOfBodies& bodies,
         const std::map< std::pair< std::string, std::string >, std::vector< std::shared_ptr< data::FrequencySupplementaryData > > >&

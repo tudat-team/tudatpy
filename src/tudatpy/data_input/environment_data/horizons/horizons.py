@@ -832,7 +832,7 @@ class HorizonsQuery:
         df = self._add_time_columns(raw, input_scale="TDB").to_pandas()
 
         # Horizons outputs 'n.a.' for bodies without covariance, these become NaN
-        uncertainties = df[uncertainty_columns].to_numpy(dtype=float, na_value=np.nan)
+        uncertainties = df[uncertainty_columns].to_numpy(dtype=float, na_value=np.nan, copy=True)
         uncertainties[:, :3] *= constants.ASTRONOMICAL_UNIT
         uncertainties[:, 3:] *= constants.ASTRONOMICAL_UNIT / constants.JULIAN_DAY
 

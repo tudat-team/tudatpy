@@ -30,6 +30,7 @@
 #include "tudat/simulation/estimation_setup/podProcessing.h"
 #include "tudat/simulation/estimation_setup/simulateObservations.h"
 #include "tudat/astro/ephemerides/constantRotationalEphemeris.h"
+#include "tudat/simulation/estimation_setup/estimationExternTemplatesTestCase.h"
 
 namespace tudat
 {
@@ -389,7 +390,7 @@ BOOST_AUTO_TEST_CASE( test_RadiationPressureMultiArcVariationalEquations )
                         stateTolerance = 1.0E-4;
                         parameterTolerance = 1.0E-10;
                     }
-                    else if( test == 5 )
+                    else if( test == 5 || test == 6 )
                     {
                         stateTolerance = 5.0E-2;
                     }

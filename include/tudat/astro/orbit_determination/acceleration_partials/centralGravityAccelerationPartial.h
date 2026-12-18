@@ -89,11 +89,11 @@ public:
     {
         if( addContribution )
         {
-            partialMatrix.block( startRow, startColumn, 3, 3 ) += currentPartialWrtPosition_;
+            partialMatrix.template block< 3, 3 >( startRow, startColumn ) += getCurrentPartialWrtPosition( );
         }
         else
         {
-            partialMatrix.block( startRow, startColumn, 3, 3 ) -= currentPartialWrtPosition_;
+            partialMatrix.template block< 3, 3 >( startRow, startColumn ) -= getCurrentPartialWrtPosition( );
         }
     }
 
@@ -115,11 +115,11 @@ public:
     {
         if( addContribution )
         {
-            partialMatrix.block( startRow, startColumn, 3, 3 ) -= currentPartialWrtPosition_;
+            partialMatrix.template block< 3, 3 >( startRow, startColumn ) -= getCurrentPartialWrtPosition( );
         }
         else
         {
-            partialMatrix.block( startRow, startColumn, 3, 3 ) += currentPartialWrtPosition_;
+            partialMatrix.template block< 3, 3 >( startRow, startColumn ) += getCurrentPartialWrtPosition( );
         }
     }
 
@@ -179,16 +179,17 @@ public:
      */
     void update( const double currentTime = TUDAT_NAN )
     {
-        accelerationUpdateFunction_( currentTime );
+        gravitationalAcceleration_->updateMembers( currentTime );
 
         if( !( currentTime_ == currentTime ) )
         {
-            acceleratedBodyState_( currentAcceleratedBodyState_ );
-            centralBodyState_( currentCentralBodyState_ );
-            currentGravitationalParameter_ = gravitationalParameterFunction_( );
+            // Retrieve the values used by the (updated) acceleration model
+            currentAcceleratedBodyState_ = gravitationalAcceleration_->getCurrentPositionOfBodySubjectToAcceleration( );
+            currentCentralBodyState_ = gravitationalAcceleration_->getCurrentPositionOfBodyExertingAcceleration( );
+            currentGravitationalParameter_ = gravitationalAcceleration_->getCurrentGravitationalParameter( );
 
-            currentPartialWrtPosition_ = calculatePartialOfPointMassGravityWrtPositionOfAcceleratedBody(
-                    currentAcceleratedBodyState_, currentCentralBodyState_, currentGravitationalParameter_ );
+            // Partial w.r.t. position is computed when first needed (see getCurrentPartialWrtPosition)
+            isCurrentPartialWrtPositionSet_ = false;
 
             currentTime_ = currentTime;
         }
@@ -208,15 +209,6 @@ protected:
 
     //! Function to calculate central gravity partial w.r.t. central body gravitational parameter.
     void wrtGravitationalParameterOfCentralBody( Eigen::MatrixXd& gravitationalParameterPartial );
-
-    //! Function to retrieve current gravitational parameter of central body.
-    std::function< double( ) > gravitationalParameterFunction_;
-
-    //! Function to retrieve current state of body exerting acceleration.
-    std::function< void( Eigen::Vector3d& ) > centralBodyState_;
-
-    //! Function to retrieve current state of body undergoing acceleration.
-    std::function< void( Eigen::Vector3d& ) > acceleratedBodyState_;
 
     //! Boolean denoting whether the gravitational attraction of the central body on the accelerated body is included.
     bool accelerationUsesMutualAttraction_;
@@ -238,8 +230,23 @@ protected:
      */
     Eigen::Matrix3d currentPartialWrtPosition_;
 
-    //! Function to update the gravitational acceleration model.
-    std::function< void( const double ) > accelerationUpdateFunction_;
+    //! Boolean denoting whether currentPartialWrtPosition_ has been computed for the current state
+    bool isCurrentPartialWrtPositionSet_ = false;
+
+    //! Function to retrieve currentPartialWrtPosition_, computing it if this has not yet been done for the current state
+    const Eigen::Matrix3d& getCurrentPartialWrtPosition( )
+    {
+        if( !isCurrentPartialWrtPositionSet_ )
+        {
+            currentPartialWrtPosition_ = calculatePartialOfPointMassGravityWrtPositionOfAcceleratedBody(
+                    currentAcceleratedBodyState_, currentCentralBodyState_, currentGravitationalParameter_ );
+            isCurrentPartialWrtPositionSet_ = true;
+        }
+        return currentPartialWrtPosition_;
+    }
+
+    //! Acceleration model for which the partials are computed
+    std::shared_ptr< gravitation::CentralGravitationalAccelerationModel3d > gravitationalAcceleration_;
 };
 
 }  // namespace acceleration_partials

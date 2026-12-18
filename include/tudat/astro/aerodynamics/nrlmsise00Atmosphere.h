@@ -17,7 +17,7 @@
 #include <algorithm>
 
 #include <functional>
-#include <boost/functional/hash.hpp>
+#include <array>
 
 #include "tudat/astro/basic_astro/physicalConstants.h"
 #include "tudat/astro/aerodynamics/atmosphereModel.h"
@@ -42,7 +42,8 @@ namespace aerodynamics
  *  density and temperature. The GTD7 function is used: Neutral Atmosphere Empircial Model from the surface to lower
  *  exosphere.
  *  Currently the ideal gas law is used to compute the speed of sound.
- *  The specific heat ratio is assumed to be constant and equal to 1.4.
+ *  The mean molar mass and the ratio of specific heats follow from the number densities of the species, with three
+ *  (translational) degrees of freedom for the atoms and five (translational and rotational) for N2 and O2.
  */
 class NRLMSISE00Atmosphere : public AtmosphereModel
 {
@@ -67,7 +68,6 @@ public:
         useAnomalousOxygen_( useAnomalousOxygen )
     {
         resetHashKey( );
-        specificHeatRatio_ = 1.4;
     }
 
     NRLMSISE00Atmosphere( const tudat::input_output::solar_activity::SolarActivityDataMap solarActivityData,
@@ -88,7 +88,6 @@ public:
                                               useStormConditions ? -1 : 1 );
 
         resetHashKey( );
-        specificHeatRatio_ = 1.4;
     }
 
     //! Get local density.
@@ -183,11 +182,23 @@ public:
      * \param time Time at which mean molar mass  is to be computed (seconds since J2000).
      * \return mean molar mass.
      */
-    double getMeanMolarMass( const double altitude, const double longitude, const double geodeticLatitude, const double time )
+    double getMeanMolarMass( const double altitude, const double longitude, const double geodeticLatitude, const double time ) override
     {
         computeProperties( altitude, longitude, geodeticLatitude, time );
         return meanMolarMass_;
     }
+
+    //! Get local specific gas constant in J/(kg K), from the mean molar mass of the species.
+    double getSpecificGasConstant( const double altitude,
+                                   const double longitude,
+                                   const double geodeticLatitude,
+                                   const double time ) override;
+
+    //! Get local ratio of specific heats, from the degrees of freedom of the species.
+    double getRatioOfSpecificHeats( const double altitude,
+                                    const double longitude,
+                                    const double geodeticLatitude,
+                                    const double time ) override;
 
     //! get local number density of the gas components.
     /*!
@@ -209,7 +220,8 @@ public:
 
     //! Get local total number density.
     /*!
-     * Returns the summed number density of all NRLMSISE-00 gas components in m^-3.
+     * Returns the summed number density of the NRLMSISE-00 gas components in m^-3 (anomalous oxygen only if it is included
+     * in the mass density).
      * \param altitude Altitude at which number density is to be computed [m].
      * \param longitude Longitude at which number density is to be computed [rad].
      * \param geodeticLatitude Geodetic latitude at which number density is to be computed [rad].
@@ -297,15 +309,15 @@ public:
                                                                              const double geodeticLatitude,
                                                                              const double time );
 
-    //! Reset the hash key
+    //! Reset the inputs of the last computation
     /*!
-     * Resets the hash key, this allows re-computation even if the
+     * Resets the inputs of the last computation, this allows re-computation even if the
      * independent parameters haven't changed. Such as in the case of
      * changes to the model.
      */
     void resetHashKey( )
     {
-        hashKey_ = 0;
+        currentInputs_.fill( TUDAT_NAN );
     }
 
     input_output::solar_activity::SolarActivityContainer& getSolarActivityContainer( )
@@ -339,8 +351,8 @@ private:
     //! Shared pointer to solar activity function
     NRLMSISE00InputFunction nrlmsise00InputFunction_;
 
-    //! Current key hash
-    size_t hashKey_;
+    //! Inputs (altitude, longitude, geodetic latitude, time) of the last computation (NaN if none)
+    std::array< double, 4 > currentInputs_;
 
     //!  Current local density (kg/m3)
     double density_;
@@ -455,25 +467,6 @@ private:
      *        in this model, INCLUDING anomalous oxygen.
      */
     nrlmsise_output output_;
-
-    //! Get Hash Key.
-    /*!
-     * Returns hash key value based on a vector of keys
-     * \param altitude Altitude [m].
-     * \param longitude Longitude [rad].
-     * \param geodeticLatitude Latitude [rad].
-     * \param time time.
-     * \return hash key value.
-     */
-    size_t hashFunc( const double altitude, const double longitude, const double geodeticLatitude, const double time )
-    {
-        size_t seed = 0;
-        boost::hash_combine( seed, boost::hash< double >( )( altitude ) );
-        boost::hash_combine( seed, boost::hash< double >( )( longitude ) );
-        boost::hash_combine( seed, boost::hash< double >( )( geodeticLatitude ) );
-        boost::hash_combine( seed, boost::hash< double >( )( time ) );
-        return seed;
-    }
 
     //! Compute the local atmospheric properties.
     /*!

@@ -19,11 +19,13 @@
 #include "tudat/astro/basic_astro/physicalConstants.h"
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/astro/earth_orientation/terrestrialTimeScaleConverter.h"
+#include "tudat/astro/ground_stations/groundStation.h"
 #include "tudat/astro/ground_stations/transmittingFrequencies.h"
 #include "tudat/astro/observation_models/linkTypeDefs.h"
 #include "tudat/astro/observation_models/observableTypes.h"
 #include "tudat/astro/observation_models/observationAncillarySettings.h"
 #include "tudat/astro/system_models/transponderTurnaroundRatios.h"
+#include "tudat/astro/system_models/vehicleSystems.h"
 #include "tudat/basics/utilities.h"
 #include "tudat/io/readOdfFile.h"
 #include "tudat/math/interpolators/lookupScheme.h"
@@ -705,7 +707,7 @@ private:
                 continue;
             }
 
-            observation_models::LinkEnds linkEnds = getLinkEndsFromOdfBlock( rawDataBlocks.at( i ), spacecraftName_ );
+            observation_models::LinkEnds linkEnds = observation_models::getLinkEndsFromOdfBlock( rawDataBlocks.at( i ), spacecraftName_ );
 
             // Check if observation is valid and should be processed
             if( isObservationValid( rawDataBlocks.at( i ), linkEnds, currentObservableType ) )

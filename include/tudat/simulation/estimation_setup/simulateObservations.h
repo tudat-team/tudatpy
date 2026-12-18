@@ -21,7 +21,7 @@
 #include "tudat/simulation/estimation_setup/observationCollection.h"
 #include "tudat/simulation/estimation_setup/observationDataset.h"
 #include "tudat/basics/utilities.h"
-#include "tudat/math/basic/leastSquaresEstimation.h"
+#include "tudat/math/basic/linearAlgebra.h"
 #include "tudat/math/statistics/randomVariableGenerator.h"
 #include "tudat/simulation/environment_setup/body.h"
 #include "tudat/simulation/estimation_setup/createObservationModelSettings.h"
@@ -29,7 +29,7 @@
 #include "tudat/simulation/estimation_setup/observationOutputSettings.h"
 #include "tudat/simulation/estimation_setup/observationOutput.h"
 #include "tudat/simulation/estimation_setup/observationSimulationSettings.h"
-#include "tudat/simulation/estimation_setup/orbitDeterminationManagerHelpers.h"
+#include "tudat/simulation/estimation_setup/wrapObservationResiduals.h"
 
 namespace tudat
 {
@@ -718,12 +718,6 @@ removeLinkIdFromSimulatedObservations(
     }
     return observationsWithoutLinkEndId;
 }
-
-std::map< double, Eigen::VectorXd > getTargetAnglesAndRange( const simulation_setup::SystemOfBodies& bodies,
-                                                             const std::pair< std::string, std::string > groundStationId,
-                                                             const std::string& targetBody,
-                                                             const std::vector< double > times,
-                                                             const bool transmittingToTarget );
 
 /*!
  * Creates observation simulation settings to be used when simulating observations consistent with an observed observation

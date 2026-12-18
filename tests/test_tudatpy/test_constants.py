@@ -28,11 +28,15 @@ def test_constant_values():
 
     assert constants.MOLAR_GAS_CONSTANT == 8.3144598
 
-    assert constants.PLANCK_CONSTANT == 6.62606957e-34
+    assert constants.PLANCK_CONSTANT == 6.626070040e-34
 
-    assert constants.BOLTZMANN_CONSTANT == 1.3806488e-23
+    assert constants.AVOGADRO_CONSTANT == 6.022140857e23
 
-    assert constants.STEFAN_BOLTZMANN_CONSTANT == 5.6703726225913323e-08
+    assert (
+        constants.BOLTZMANN_CONSTANT == constants.MOLAR_GAS_CONSTANT / constants.AVOGADRO_CONSTANT
+    )
+
+    assert constants.STEFAN_BOLTZMANN_CONSTANT == 5.670366648454343e-08
 
     assert constants.INVERSE_SQUARE_SPEED_OF_LIGHT == 1.1126500560536185e-17
 

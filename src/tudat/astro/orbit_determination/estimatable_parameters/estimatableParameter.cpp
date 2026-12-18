@@ -261,6 +261,12 @@ std::string getParameterTypeString( const EstimatebleParametersEnum parameterTyp
         case displacement_shida_number:
             parameterDescription = "displacement Shida number ";
             break;
+        case marsden_acceleration_coefficients:
+            parameterDescription = "Marsden acceleration coefficients ";
+            break;
+        case marsden_time_offset:
+            parameterDescription = "Marsden acceleration time offset ";
+            break;
         default:
             std::string errorMessage =
                     "Error when getting parameter string, did not recognize parameter " + std::to_string( parameterType );
@@ -514,6 +520,12 @@ bool isDoubleParameter( const EstimatebleParametersEnum parameterType )
         case displacement_love_number:
         case displacement_shida_number:
             isDoubleParameter = false;
+            break;
+        case marsden_acceleration_coefficients:
+            isDoubleParameter = false;
+            break;
+        case marsden_time_offset:
+            isDoubleParameter = true;
             break;
         default:
             throw std::runtime_error( "Error, parameter type " + std::to_string( parameterType ) +
@@ -797,6 +809,8 @@ bool isParameterArcWiseDynamicalProperty( const EstimatebleParametersEnum parame
         case ground_station_linear_velocity:
         case displacement_love_number:
         case displacement_shida_number:
+        case marsden_acceleration_coefficients:
+        case marsden_time_offset:
             return false;
     }
     throw std::runtime_error( "Error, parameter type " + std::to_string( parameterType ) +

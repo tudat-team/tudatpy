@@ -16,6 +16,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -23,12 +24,14 @@
 #include "tudat/astro/observation_models/linkTypeDefs.h"
 #include "tudat/astro/observation_models/observableTypes.h"
 #include "tudat/astro/basic_astro/frequencyBands.h"
-#include "tudat/astro/ground_stations/groundStation.h"
 #include "tudat/basics/basicTypedefs.h"
 #include "tudat/basics/timeType.h"
 #include "tudat/basics/tudatTypeTraits.h"
 #include "tudat/basics/utilities.h"
-#include "tudat/io/serialization/core.h"
+#include <cereal/access.hpp>
+#include <cereal/cereal.hpp>
+#include <cereal/types/map.hpp>
+#include <cereal/types/vector.hpp>
 #include "tudat/io/serialization/file_io_declarations.h"
 
 namespace tudat
@@ -411,6 +414,29 @@ private:
         ar( CEREAL_NVP( doubleIntermediateData_ ) );
     }
 };
+
+/*!
+ * Function to retrieve the frequency band of the transmitter of an observation, i.e. the band of the first leg of the
+ * link (uplink band for two-way and n-way observables, downlink band for one-way observables).
+ *
+ * @param ancillarySettings Ancillary settings of the observation (may be null).
+ * @return Frequency band of the transmitter, or no value if the frequency bands are not defined in the ancillary settings.
+ */
+inline std::optional< basic_astrodynamics::FrequencyBands > getTransmitterFrequencyBand(
+        const std::shared_ptr< ObservationAncillarySimulationSettings >& ancillarySettings )
+{
+    if( ancillarySettings == nullptr )
+    {
+        return std::nullopt;
+    }
+
+    std::vector< double > frequencyBands = ancillarySettings->getAncillaryDoubleVectorData( frequency_bands, false );
+    if( frequencyBands.empty( ) )
+    {
+        return std::nullopt;
+    }
+    return basic_astrodynamics::convertDoubleToFrequencyBand( frequencyBands.at( 0 ) );
+}
 
 inline std::shared_ptr< ObservationAncillarySimulationSettings > getAveragedDopplerAncillarySettings( const double integrationTime = 60.0 )
 {
