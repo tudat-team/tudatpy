@@ -26,6 +26,8 @@
 #include "tudat/astro/ephemerides/synchronousRotationalEphemeris.h"
 #include "tudat/astro/ephemerides/customRotationalEphemeris.h"
 
+#include <Eigen/SVD>
+
 namespace tudat
 {
 
@@ -395,6 +397,24 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createTrimmedAerodynamicAngl
     return rotationModel;
 }
 
+//! Function to project a 3x3 matrix onto the nearest rotation matrix (Frobenius norm), U V^T of its singular value
+//! decomposition, with the sign of the last column of U flipped if needed to exclude reflections (det = -1)
+static Eigen::Matrix3d getNearestRotationMatrix( const Eigen::Matrix3d& matrix )
+{
+    if( !matrix.allFinite( ) )
+    {
+        throw std::runtime_error( "Error when orthonormalising custom rotation matrix, matrix contains NaN or Inf entries" );
+    }
+
+    Eigen::JacobiSVD< Eigen::Matrix3d, Eigen::ComputeFullU | Eigen::ComputeFullV > singularValueDecomposition( matrix );
+    Eigen::Matrix3d leftSingularVectors = singularValueDecomposition.matrixU( );
+    if( ( leftSingularVectors * singularValueDecomposition.matrixV( ).transpose( ) ).determinant( ) < 0.0 )
+    {
+        leftSingularVectors.col( 2 ) *= -1.0;
+    }
+    return leftSingularVectors * singularValueDecomposition.matrixV( ).transpose( );
+}
+
 //! Function to create a rotation model.
 std::shared_ptr< ephemerides::RotationalEphemeris > createRotationModel(
         const std::shared_ptr< RotationModelSettings > rotationModelSettings,
@@ -710,7 +730,13 @@ std::shared_ptr< ephemerides::RotationalEphemeris > createRotationModel(
             }
             else
             {
+                // The projected matrix is used for the rotation R, and for the two evaluations of R from which the
+                // finite-difference derivative R_dot is computed (R_dot itself is not orthonormal, and is not projected)
                 std::function< Eigen::Quaterniond( const double ) > customOrientationFunction = [ = ]( const double time ) {
+                    if( customRotationSettings->orthonormaliseCustomFunctionReturn_ )
+                    {
+                        return Eigen::Quaterniond( getNearestRotationMatrix( customRotationSettings->customOrientationFunction_( time ) ) );
+                    }
                     return Eigen::Quaterniond( customRotationSettings->customOrientationFunction_( time ) );
                 };
 
