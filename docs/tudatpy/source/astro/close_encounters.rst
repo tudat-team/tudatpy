@@ -20,6 +20,16 @@ Functions
 
    make_b_plane
 
+   compute_b_plane_coordinates_partials
+
+   compute_close_approach_epoch_partials
+
+   compute_close_approach_state_variation_matrix
+
+   compute_b_plane_coordinates_reference_direction_partials
+
+   compute_close_approach_b_plane_coordinates_partials
+
    compute_incoming_asymptote_direction
 
    compute_outgoing_asymptote_direction
@@ -29,6 +39,16 @@ Functions
 
 
 .. autofunction:: tudatpy.astro.close_encounters.make_b_plane
+
+.. autofunction:: tudatpy.astro.close_encounters.compute_b_plane_coordinates_partials
+
+.. autofunction:: tudatpy.astro.close_encounters.compute_close_approach_epoch_partials
+
+.. autofunction:: tudatpy.astro.close_encounters.compute_close_approach_state_variation_matrix
+
+.. autofunction:: tudatpy.astro.close_encounters.compute_b_plane_coordinates_reference_direction_partials
+
+.. autofunction:: tudatpy.astro.close_encounters.compute_close_approach_b_plane_coordinates_partials
 
 .. autofunction:: tudatpy.astro.close_encounters.compute_incoming_asymptote_direction
 
