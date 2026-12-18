@@ -44,8 +44,10 @@ def read_tnf_data(
         Optional spacecraft body name used in generated link definitions (to be
         used for all files).
     open_ramp_handling : OpenRampHandling, default OpenRampHandling.print_warning_once
-        Policy for handling ramp intervals that do not have an explicit end
-        record (to be used for all files).
+        Policy for handling ramping intervals that are not ended by a later
+        ramp record, i.e. the last interval of a station and band if its rate
+        is non-zero (to be used for all files). Last intervals with zero rate
+        hold a constant frequency and are closed without applying this policy.
 
     Returns
     -------
