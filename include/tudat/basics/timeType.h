@@ -32,10 +32,10 @@ namespace tudat
 
 // Length [s] of the period counted by Time::fullPeriods_; the seconds into the current period are held in a long double.
 // Where long double has only double precision (e.g. arm64 macOS, MSVC), its grid gets coarser at each power of two of the
-// seconds (4.5e-13 s above 2048 s), so a 3600 s period loses precision in the second half of each hour. With 900 s the
-// seconds stay below 1024 s (grid <= 1.1e-13 s). Must divide 43200 s, so that midnight (half a day from the J2000 noon epoch) is
-// a period boundary.
-static constexpr int TIME_NORMALIZATION_INTEGER_TERM = 900;
+// seconds (4.5e-13 s above 2048 s), so a 3600 s period loses precision in the second half of each hour; with 900 s the
+// seconds would stay below 1024 s (grid <= 1.1e-13 s). Must divide 43200 s, so that midnight (half a day from the J2000 noon
+// epoch) is a period boundary.
+static constexpr int TIME_NORMALIZATION_INTEGER_TERM = 3600;
 static_assert( 43200 % TIME_NORMALIZATION_INTEGER_TERM == 0, "TIME_NORMALIZATION_INTEGER_TERM must divide 43200 s" );
 
 static constexpr long double TIME_NORMALIZATION_TERM =
@@ -53,9 +53,9 @@ static constexpr int J2000_JULIAN_DAY_IN_FULL_PERIODS = physical_constants::JULI
  *  precision as a representation of time, the issue of reduced quality will occur that over long time-period. For instance,
  *  over a period of 10^8 seconds (about 3 years), double and long double representations have resolution of about 10^-8 and
  *  10^-11 s respectively, which is insufficient for various applications. This type uses an int to represent the number of
- *  full periods (of TIME_NORMALIZATION_INTEGER_TERM = 900 s) since an epoch, and long double to represent the number of
+ *  full periods (of TIME_NORMALIZATION_INTEGER_TERM = 3600 s) since an epoch, and long double to represent the number of
  *  seconds into the present period. This provides a resolution of < 1 femtosecond (where long double has extended
- *  precision), over a range of 2147483647 periods (about 60,000 years), which is more than sufficient for practical
+ *  precision), over a range of 2147483647 periods (about 245,000 years), which is more than sufficient for practical
  *  applications.
  */
 class Time
