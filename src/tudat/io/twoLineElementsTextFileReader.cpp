@@ -45,6 +45,7 @@
 #include "tudat/astro/basic_astro/stateVectorIndices.h"
 #include "tudat/io/basicInputOutput.h"
 #include "tudat/io/twoLineElementsTextFileReader.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -336,22 +337,23 @@ void TwoLineElementsTextFileReader::storeTwoLineElementData( )
         }
 
         // Get epoch day double from string.
-        twoLineElementData_[ objectNumberCounter_ ].epochDay = std::stod( trim_copy( twoLineElementString_.at( 1 ).substr( 20, 12 ) ) );
+        twoLineElementData_[ objectNumberCounter_ ].epochDay =
+                utilities::stringToDouble( trim_copy( twoLineElementString_.at( 1 ).substr( 20, 12 ) ) );
 
         // Get "first-derivative of mean motion divided by two" double from string.
         twoLineElementData_[ objectNumberCounter_ ].firstDerivativeOfMeanMotionDividedByTwo =
-                std::stod( trim_copy( twoLineElementString_.at( 1 ).substr( 33, 10 ) ) );
+                utilities::stringToDouble( trim_copy( twoLineElementString_.at( 1 ).substr( 33, 10 ) ) );
 
         // Get coefficient of scientific notation of "second-derivative of mean motion divided
         // by six" double from string,
         // Apply implied leading decimal point.
         twoLineElementData_[ objectNumberCounter_ ].coefficientOfSecondDerivativeOfMeanMotionDividedBySix =
-                std::stod( trim_copy( twoLineElementString_.at( 1 ).substr( 44, 6 ) ) ) / 100000.0;
+                utilities::stringToDouble( trim_copy( twoLineElementString_.at( 1 ).substr( 44, 6 ) ) ) / 100000.0;
 
         // Get exponent of scientific notation of "second-derivative of mean motion divided
         // by six" integer from string.
         twoLineElementData_[ objectNumberCounter_ ].exponentOfSecondDerivativeOfMeanMotionDividedBySix =
-                std::stod( trim_copy( twoLineElementString_.at( 1 ).substr( 50, 2 ) ) );
+                utilities::stringToDouble( trim_copy( twoLineElementString_.at( 1 ).substr( 50, 2 ) ) );
 
         // Calculate "second-derivative of mean motion divided by six" double from the above two.
         twoLineElementData_[ objectNumberCounter_ ].secondDerivativeOfMeanMotionDividedBySix =
@@ -361,7 +363,7 @@ void TwoLineElementsTextFileReader::storeTwoLineElementData( )
         // Get coefficient of scientific notation of "B* divided by six" double
         // from string; apply implied leading decimal point.
         twoLineElementData_[ objectNumberCounter_ ].coefficientOfBStar =
-                std::stod( trim_copy( twoLineElementString_.at( 1 ).substr( 53, 6 ) ) ) / 100000.0;
+                utilities::stringToDouble( trim_copy( twoLineElementString_.at( 1 ).substr( 53, 6 ) ) ) / 100000.0;
 
         // Get exponent of scientific notation of B* integer from string
         twoLineElementData_[ objectNumberCounter_ ].exponentOfBStar =
@@ -418,7 +420,7 @@ void TwoLineElementsTextFileReader::storeTwoLineElementData( )
 
         // Get mean motion double from line-2 string.
         twoLineElementData_[ objectNumberCounter_ ].meanMotionInRevolutionsPerDay =
-                std::stod( trim_copy( twoLineElementString_[ 2 ].substr( 52, 11 ) ) );
+                utilities::stringToDouble( trim_copy( twoLineElementString_[ 2 ].substr( 52, 11 ) ) );
 
         // Get revolution number integer from line-2 string.
         twoLineElementData_[ objectNumberCounter_ ].revolutionNumber = std::stoi( trim_copy( twoLineElementString_[ 2 ].substr( 63, 5 ) ) );

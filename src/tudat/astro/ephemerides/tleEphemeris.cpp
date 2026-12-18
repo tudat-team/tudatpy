@@ -332,7 +332,7 @@ Tle::Tle( const std::string& lines )
             boost::algorithm::trim_copy( line1.substr( 14, 3 ) ).empty( ) ? "A" : boost::algorithm::trim_copy( line1.substr( 14, 3 ) );
 
     int epochYear = std::stoi( line1.substr( 18, 2 ) );
-    double epochDayFraction = std::stod( line1.substr( 20, 12 ) );
+    double epochDayFraction = utilities::stringToDouble( line1.substr( 20, 12 ) );
 
     // Convert to seconds since J2000
     // TLE day number starts with a 1, so a day fraction of 1.0 would mean Jan 1st, 0:00. Hence, we have to subtract 1.5 days
@@ -354,33 +354,33 @@ Tle::Tle( const std::string& lines )
     epoch_ += sofa_interface::getTDBminusTT( epoch_, Eigen::Vector3d::Zero( ) );
 
     // Mean motion first derivative (rev/day^2)
-    meanMotionFirstDerivative_ = std::stod( line1.substr( 33, 10 ) );
+    meanMotionFirstDerivative_ = utilities::stringToDouble( line1.substr( 33, 10 ) );
     meanMotionFirstDerivative_ *= 2.0 * mathematical_constants::PI / ( ( 60.0 * 24.0 ) * ( 60.0 * 24.0 ) );
     // Mean motion second derivative (rev/day^3), mantissa+exponent format
-    const double nDdotMantissa = std::stod( line1.substr( 44, 6 ) );
+    const double nDdotMantissa = utilities::stringToDouble( line1.substr( 44, 6 ) );
     const int nDdotExponent = std::stoi( line1.substr( 50, 2 ) );
     meanMotionSecondDerivative_ = nDdotMantissa * 1.0e-5 * std::pow( 10.0, nDdotExponent );
     meanMotionSecondDerivative_ *= 2.0 * mathematical_constants::PI / ( ( 60.0 * 24.0 ) * ( 60.0 * 24.0 ) * ( 60.0 * 24.0 ) );
 
-    double bStar = std::stod( line1.substr( 53, 6 ) );
-    double bStarExp = std::stod( line1.substr( 59, 2 ) );
+    double bStar = utilities::stringToDouble( line1.substr( 53, 6 ) );
+    double bStarExp = utilities::stringToDouble( line1.substr( 59, 2 ) );
     bStar_ = bStar * std::pow( 10, bStarExp - 5 );
 
     ephemerisType_ = std::stoi( line1.substr( 62, 1 ) );
     elementSetNumber_ = std::stoi( line1.substr( 64, 4 ) );
 
     // ---- Line 2: classical elements ----
-    inclination_ = unit_conversions::convertDegreesToRadians( std::stod( line2.substr( 8, 8 ) ) );
-    rightAscension_ = unit_conversions::convertDegreesToRadians( std::stod( line2.substr( 17, 8 ) ) );
+    inclination_ = unit_conversions::convertDegreesToRadians( utilities::stringToDouble( line2.substr( 8, 8 ) ) );
+    rightAscension_ = unit_conversions::convertDegreesToRadians( utilities::stringToDouble( line2.substr( 17, 8 ) ) );
 
     std::string eccentricityString = "0." + line2.substr( 26, 7 );
-    eccentricity_ = std::stod( eccentricityString );
+    eccentricity_ = utilities::stringToDouble( eccentricityString );
 
-    argOfPerigee_ = unit_conversions::convertDegreesToRadians( std::stod( line2.substr( 34, 8 ) ) );
-    meanAnomaly_ = unit_conversions::convertDegreesToRadians( std::stod( line2.substr( 43, 8 ) ) );
+    argOfPerigee_ = unit_conversions::convertDegreesToRadians( utilities::stringToDouble( line2.substr( 34, 8 ) ) );
+    meanAnomaly_ = unit_conversions::convertDegreesToRadians( utilities::stringToDouble( line2.substr( 43, 8 ) ) );
 
     // Convert mean motion to radians per min (as opposed to rev/day as given in TLE)
-    double meanMotionRevDay = std::stod( line2.substr( 52, 11 ) );
+    double meanMotionRevDay = utilities::stringToDouble( line2.substr( 52, 11 ) );
     meanMotion_ = meanMotionRevDay * 2.0 * mathematical_constants::PI / ( 60.0 * 24.0 );
 
     revolutionNumberAtEpoch_ = std::stoi( line2.substr( 63, 5 ) );

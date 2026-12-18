@@ -124,7 +124,7 @@ public:
     {
         try
         {
-            return std::stod( rawField );
+            return utilities::stringToDouble( rawField );
         }
         catch( std::invalid_argument& )
         {

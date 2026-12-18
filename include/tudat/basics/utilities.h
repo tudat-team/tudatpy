@@ -16,6 +16,7 @@
 #include <map>
 #include <vector>
 #include <set>
+#include <string>
 #include <iostream>
 #include <stdexcept>
 #include <sstream>
@@ -1254,6 +1255,20 @@ bool checkOrderPreserved( const std::vector< T >& A, const std::vector< T >& B )
     // the order is preserved.
     return true;
 }
+
+//! Function to read a double from a string, always with a point as decimal separator
+/*!
+ *  Function to read a double from a string, as std::stod does, but independent of the C locale. std::stod reads
+ *  with the decimal separator of the C locale, which other code in the same process may change (Qt, for instance,
+ *  sets it to the user's system settings when it starts), after which "6051.8" would be read as 6051.0 without any
+ *  error. Leading whitespace and a leading '+' are skipped, as by std::stod.
+ *  \param text String from which the double is read
+ *  \param position If not nullptr, set to the number of characters read (including skipped whitespace)
+ *  \return Double read from the start of the string
+ *  \throws std::invalid_argument if no number could be read, std::out_of_range if it is out of the range of a double
+ */
+double stringToDouble( const std::string& text, std::size_t* position = nullptr );
+
 }  // namespace utilities
 
 }  // namespace tudat

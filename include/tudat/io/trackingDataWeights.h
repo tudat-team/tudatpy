@@ -26,6 +26,7 @@
 #include "tudat/basics/tudatTypeTraits.h"
 #include "tudat/io/trackingData.h"
 #include "tudat/math/basic/mathematicalConstants.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -357,9 +358,9 @@ void setAdesWeights( const std::shared_ptr< TrackingData< ObservationScalarType,
         }
 
         const double declination = static_cast< double >( observations.at( i )( 1 ) );
-        const double raUncertainty =
-                unit_conversions::convertArcSecondsToRadians( std::stod( rmsRaIterator->second ) ) / std::cos( declination );
-        const double decUncertainty = unit_conversions::convertArcSecondsToRadians( std::stod( rmsDecIterator->second ) );
+        const double raUncertainty = unit_conversions::convertArcSecondsToRadians( utilities::stringToDouble( rmsRaIterator->second ) ) /
+                std::cos( declination );
+        const double decUncertainty = unit_conversions::convertArcSecondsToRadians( utilities::stringToDouble( rmsDecIterator->second ) );
 
         Eigen::Matrix< double, Eigen::Dynamic, 1 > weight( 2 );
         weight << 1.0 / ( raUncertainty * raUncertainty ), 1.0 / ( decUncertainty * decUncertainty );

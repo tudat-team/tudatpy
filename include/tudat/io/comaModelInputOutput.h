@@ -38,6 +38,7 @@
 #include "tudat/basics/identityElements.h"
 #include "tudat/io/basicInputOutput.h"
 #include "tudat/math/interpolators/interpolator.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -615,11 +616,11 @@ private:
                 std::size_t start = ( !pwrtok.empty( ) && !std::all_of( pwrtok[ 0 ].begin( ), pwrtok[ 0 ].end( ), ::isdigit ) ) ? 1 : 0;
                 auto count = static_cast< Eigen::Index >( pwrtok.size( ) - start );
                 powers.resize( count );
-                for( Eigen::Index j = 0; j < count; ++j ) powers[ j ] = std::stod( pwrtok[ start + j ] );
+                for( Eigen::Index j = 0; j < count; ++j ) powers[ j ] = utilities::stringToDouble( pwrtok[ start + j ] );
             }
             else if( boost::iequals( key, "R" ) )
             {
-                double R_km = std::stod( line.substr( line.find_last_of( " \t" ) + 1 ) );
+                double R_km = utilities::stringToDouble( line.substr( line.find_last_of( " \t" ) + 1 ) );
                 fileMeta[ fileIdx ].referenceRadius = R_km * 1000.0;  // Convert km to meters
             }
             else if( line.find( "N(r)" ) != std::string::npos && line.find( "N(T)" ) != std::string::npos )
@@ -706,8 +707,8 @@ private:
 
                     try
                     {
-                        double startJ2000 = std::stod( startJ2000Str );
-                        double endJ2000 = std::stod( endJ2000Str );
+                        double startJ2000 = utilities::stringToDouble( startJ2000Str );
+                        double endJ2000 = utilities::stringToDouble( endJ2000Str );
 
                         // Add time period to metadata
                         fileMeta[ fileIdx ].timePeriods.emplace_back( startJ2000, endJ2000 );
@@ -754,7 +755,8 @@ private:
                 ++coefIndex;
                 currentShDegreeAndOrder( 0, coefIndex ) = std::stoi( tokens[ 0 ] );  // n
                 currentShDegreeAndOrder( 1, coefIndex ) = std::stoi( tokens[ 1 ] );  // m
-                for( Eigen::Index j = 0; j < numTerms; ++j ) currentPolyCoefficients( j, coefIndex ) = std::stod( tokens[ j + 2 ] );
+                for( Eigen::Index j = 0; j < numTerms; ++j )
+                    currentPolyCoefficients( j, coefIndex ) = utilities::stringToDouble( tokens[ j + 2 ] );
             }
         } while( std::getline( file, line ) );
 
@@ -941,9 +943,9 @@ public:
             while( std::getline( ss, token, ',' ) )
             {
                 if( token.find( "start_epoch=" ) == 0 )
-                    startEpoch = std::stod( token.substr( 12 ) );
+                    startEpoch = utilities::stringToDouble( token.substr( 12 ) );
                 else if( token.find( "end_epoch=" ) == 0 )
-                    endEpoch = std::stod( token.substr( 10 ) );
+                    endEpoch = utilities::stringToDouble( token.substr( 10 ) );
                 else if( token.find( "max_degree=" ) == 0 )
                     maximumDegree = std::stoi( token.substr( 11 ) );
                 else if( token.find( "max_order=" ) == 0 )
@@ -957,7 +959,7 @@ public:
                 else if( token.find( "has_reduced_coeffs=" ) == 0 )
                     hasReducedCoefficients = ( token.substr( 19 ) == "true" );
                 else if( token.find( "ref_radius=" ) == 0 )
-                    referenceRadius = std::stod( token.substr( 11 ) );
+                    referenceRadius = utilities::stringToDouble( token.substr( 11 ) );
                 else if( token.find( "source=" ) == 0 )
                     source = token.substr( 7 );
             }
@@ -989,14 +991,14 @@ public:
         std::string token;
         std::getline( radiiStream, token, ',' );  // skip "radii [meter]"
         std::vector< double > radii;
-        while( std::getline( radiiStream, token, ',' ) ) radii.push_back( std::stod( token ) );
+        while( std::getline( radiiStream, token, ',' ) ) radii.push_back( utilities::stringToDouble( token ) );
 
         // Parse longitudes line
         std::getline( ifs, line );
         std::istringstream lonsStream( line );
         std::getline( lonsStream, token, ',' );  // skip "longitudes [degree]"
         std::vector< double > lons;
-        while( std::getline( lonsStream, token, ',' ) ) lons.push_back( std::stod( token ) );
+        while( std::getline( lonsStream, token, ',' ) ) lons.push_back( utilities::stringToDouble( token ) );
 
         // Create dataset with single file
         std::vector< ComaStokesDataset::FileMeta > files( 1 );
@@ -1044,8 +1046,8 @@ public:
 
                         int n = std::stoi( nStr );
                         int m = std::stoi( mStr );
-                        double C = std::stod( cStr );
-                        double S = std::stod( sStr );
+                        double C = utilities::stringToDouble( cStr );
+                        double S = utilities::stringToDouble( sStr );
 
                         dataset.setReducedCoeff( 0, li, n, m, C, S );
                     }
@@ -1068,8 +1070,8 @@ public:
 
                         int n = std::stoi( nStr );
                         int m = std::stoi( mStr );
-                        double C = std::stod( cStr );
-                        double S = std::stod( sStr );
+                        double C = utilities::stringToDouble( cStr );
+                        double S = utilities::stringToDouble( sStr );
 
                         dataset.setCoeff( 0, ri, li, n, m, C, S );
                     }

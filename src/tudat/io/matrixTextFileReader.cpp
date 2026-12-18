@@ -24,6 +24,7 @@
 #include <boost/iostreams/filtering_stream.hpp>
 #include "tudat/io/matrixTextFileReader.h"
 #include "tudat/io/streamFilters.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -110,7 +111,7 @@ Eigen::MatrixXd readMatrixFromFile( const std::string& relativePath, const std::
         for( int columnIndex = 0; columnIndex < dataMatrix_.cols( ); columnIndex++ )
         {
             boost::trim( lineSplit_.at( columnIndex ) );
-            dataMatrix_( rowIndex, columnIndex ) = std::stod( lineSplit_.at( columnIndex ) );
+            dataMatrix_( rowIndex, columnIndex ) = utilities::stringToDouble( lineSplit_.at( columnIndex ) );
         }
     }
 

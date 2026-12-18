@@ -10,6 +10,7 @@
  */
 
 #include "tudat/io/linearFieldTransform.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -20,7 +21,7 @@ namespace input_output
 std::shared_ptr< std::string > LinearFieldTransform::transform( const std::string& input )
 {
     // Transform string to double.
-    const double number = std::stod( input );
+    const double number = utilities::stringToDouble( input );
 
     // Perform transformation.
     const double result = slope * number + intercept;

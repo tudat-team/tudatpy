@@ -26,6 +26,7 @@
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/math/interpolators/chebyshevApproximation.h"
 #include "tudat/astro/ephemerides/tabulatedEphemeris.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -113,7 +114,7 @@ std::map< double, std::vector< DifferenceScalarType > > readInpopTimeEphemeris(
                 std::istringstream( tokens.at( i + 2 ) ) >> currentCoefficients[ i ];
             }
 
-            double timeSinceJ2000 = ( std::stod( tokens.at( 0 ) ) - referenceJulianDay ) * physical_constants::JULIAN_DAY;
+            double timeSinceJ2000 = ( utilities::stringToDouble( tokens.at( 0 ) ) - referenceJulianDay ) * physical_constants::JULIAN_DAY;
             chebyshevCoefficients[ timeSinceJ2000 ] = currentCoefficients;
         }
     }

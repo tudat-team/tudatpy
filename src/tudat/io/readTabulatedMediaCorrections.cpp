@@ -19,6 +19,7 @@
 
 #include "tudat/astro/basic_astro/timeConversions.h"
 #include "tudat/simulation/environment_setup/defaultGroundStationSettings.h"
+#include "tudat/basics/utilities.h"
 
 namespace tudat
 {
@@ -55,7 +56,7 @@ AtmosphericCorrectionCspCommand::AtmosphericCorrectionCspCommand( std::vector< s
             {
                 try
                 {
-                    computationCoefficients_.push_back( std::stod( cspCommand.at( i ) ) );
+                    computationCoefficients_.push_back( utilities::stringToDouble( cspCommand.at( i ) ) );
                 }
                 catch( ... )
                 {
@@ -129,7 +130,7 @@ double AtmosphericCorrectionCspCommand::convertTime( std::string yearMonthDay, s
     double seconds = 0.0;
     if( vectorOfIndividualStrings.size( ) == 3 )
     {
-        seconds = std::stod( vectorOfIndividualStrings.at( 2 ) );
+        seconds = utilities::stringToDouble( vectorOfIndividualStrings.at( 2 ) );
     }
 
     return basic_astrodynamics::convertCalendarDateToJulianDaysSinceEpoch(
