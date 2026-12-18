@@ -147,6 +147,23 @@ namespace dynamics
 namespace environment
 {
 
+//! Function to retrieve the single existing interpolator of a multi-band interpolator, to call a deprecated function on
+std::shared_ptr< tgs::PiecewiseLinearFrequencyInterpolator > getSingleInterpolator( const tgs::MultiBandFrequencyInterpolator& multiBand,
+                                                                                    const std::string& functionName )
+{
+    const auto& interpolators = multiBand.getBandInterpolators( );
+    auto interpolator = std::dynamic_pointer_cast< tgs::PiecewiseLinearFrequencyInterpolator >( interpolators.begin( )->second );
+    if( interpolators.size( ) != 1 || interpolator == nullptr )
+    {
+        throw py::attribute_error( functionName +
+                                   " is only available if the calculator has a single (piecewise linear) frequency band, use "
+                                   "get_band_interpolator(band) instead." );
+    }
+    tudat::utilities::printDeprecationWarning( "MultiBandFrequencyInterpolator." + functionName,
+                                               "MultiBandFrequencyInterpolator.get_band_interpolator(band)." + functionName );
+    return interpolator;
+}
+
 void expose_environment( py::module& m )
 {
     // Register types that occur in signatures before their detailed binding
@@ -1984,9 +2001,9 @@ bool
 
     py::class_< tss::RigidBodyProperties, std::shared_ptr< tss::RigidBodyProperties > >( m, "RigidBodyProperties", R"doc(
 
-         Object that defines the mass, center of mass, and inertia tensor as a function of time.
+         Object that defines the mass, center of mass, and inertia tensor (and its time derivative) as a function of time.
 
-         Object that defines the mass, center of mass, and inertia tensor as a function of time, typically used for evaluation of torques and non-conservative forces
+         Object that defines the mass, center of mass, and inertia tensor (and its time derivative) as a function of time, typically used for evaluation of torques and non-conservative forces
          in numerical state propagation. Note that this object does *not* define properties of a gravity field (it defines the inertial mass rather than the gravitational mass).
          When these properties are derived from the body's gravity field, they are recomputed from the gravity field by the ``update`` function.
 
@@ -2031,12 +2048,29 @@ bool
 
         :type: numpy.ndarray[numpy.float64[3, 3]]
       )doc" )
+            .def_property_readonly( "current_inertia_tensor_derivative",
+                                    &tss::RigidBodyProperties::getCurrentDerivativeInertiaTensor,
+                                    R"doc(
+
+        Time derivative of the inertia tensor of the object (with axes along those of the body-fixed frame), as set by the latest call to the ``update`` function of this object.
+        An exception is thrown if no inertia tensor derivative is defined (see ``inertia_tensor_derivative_available``).
+
+        :type: numpy.ndarray[numpy.float64[3, 3]]
+      )doc" )
             .def_property_readonly( "inertia_tensor_available",
                                     &tss::RigidBodyProperties::isInertiaTensorAvailable,
                                     R"doc(
 
         Boolean denoting whether these properties define an inertia tensor. For properties derived from a gravity field, this is
         the case for a polyhedron field, and for a spherical harmonic field with degree 2 coefficients and a defined scaled mean moment of inertia.
+
+        :type: bool
+      )doc" )
+            .def_property_readonly( "inertia_tensor_derivative_available",
+                                    &tss::RigidBodyProperties::isInertiaTensorDerivativeAvailable,
+                                    R"doc(
+
+        Boolean denoting whether these properties define a time derivative of the inertia tensor.
 
         :type: bool
       )doc" );
@@ -3826,7 +3860,47 @@ bool
 
                 :type: list[FrequencyBands]
 
-                )doc" );
+                )doc" )
+            .def_property_readonly(
+                    "start_times",
+                    []( const tgs::MultiBandFrequencyInterpolator& self ) {
+                        return getSingleInterpolator( self, "start_times" )->getStartTimes( );
+                    },
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.start_times` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
+            .def_property_readonly(
+                    "end_times",
+                    []( const tgs::MultiBandFrequencyInterpolator& self ) {
+                        return getSingleInterpolator( self, "end_times" )->getEndTimes( );
+                    },
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.end_times` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
+            .def_property_readonly(
+                    "ramp_rates",
+                    []( const tgs::MultiBandFrequencyInterpolator& self ) {
+                        return getSingleInterpolator( self, "ramp_rates" )->getRampRates( );
+                    },
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.ramp_rates` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
+            .def_property_readonly(
+                    "start_frequencies",
+                    []( const tgs::MultiBandFrequencyInterpolator& self ) {
+                        return getSingleInterpolator( self, "start_frequencies" )->getStartFrequencies( );
+                    },
+                    R"doc(Deprecated. Use :attr:`PiecewiseLinearFrequencyInterpolator.start_frequencies` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
+            .def(
+                    "compute_current_frequency",
+                    []( const tgs::MultiBandFrequencyInterpolator& self, const tudat::Time& lookupTimeOriginal ) {
+                        return getSingleInterpolator( self, "compute_current_frequency" )
+                                ->computeCurrentFrequency< double, tudat::Time >( lookupTimeOriginal );
+                    },
+                    py::arg( "lookup_time_original" ),
+                    R"doc(Deprecated. Use :meth:`PiecewiseLinearFrequencyInterpolator.compute_current_frequency` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" )
+            .def(
+                    "add_frequency_interpolator",
+                    []( const tgs::MultiBandFrequencyInterpolator& self,
+                        const std::shared_ptr< tgs::PiecewiseLinearFrequencyInterpolator >& frequencyInterpolatorToAdd ) {
+                        getSingleInterpolator( self, "add_frequency_interpolator" )->addFrequencyInterpolator( frequencyInterpolatorToAdd );
+                    },
+                    py::arg( "frequency_interpolator_to_add" ),
+                    R"doc(Deprecated. Use :meth:`PiecewiseLinearFrequencyInterpolator.add_frequency_interpolator` of :meth:`~MultiBandFrequencyInterpolator.get_band_interpolator`.)doc" );
 
     py::class_< tgs::PointingAnglesCalculator, std::shared_ptr< tgs::PointingAnglesCalculator > >( m, "PointingAnglesCalculator", R"doc(
 

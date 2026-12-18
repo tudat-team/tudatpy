@@ -648,12 +648,29 @@ Returns
            )doc" );
 
     // IONEX-based VTEC correction (DEPRECATED)
-    m.def( "ionex_ionospheric_light_time_correction",
-           &tom::ionexIonosphericCorrectionSettings,
-           py::arg( "body_with_ionosphere_name" ),
-           py::arg( "ionosphere_height" ),
-           py::arg( "first_order_delay_coefficient" ) = 40.3,
-           R"doc(
+    m.def(
+            "ionex_ionospheric_light_time_correction",
+            []( const std::string& bodyWithIonosphere,
+                const std::optional< double >& ionosphereHeight,
+                const double firstOrderDelayCoefficient ) {
+                if( ionosphereHeight.has_value( ) &&
+                    PyErr_WarnEx(
+                            PyExc_FutureWarning,
+                            "The ionosphere_height argument of "
+                            "tudatpy.estimation.observable_models_setup.light_time_corrections.ionex_ionospheric_light_time_correction "
+                            "is deprecated, is not used, and will be removed in a future version. The reference ionosphere height "
+                            "is now read from the 'HGT1 / HGT2 / DHGT' header record of the IONEX files loaded with "
+                            "tudatpy.estimation.observable_models_setup.light_time_corrections.set_ionosphere_model_from_ionex.",
+                            1 ) < 0 )
+                {
+                    throw py::error_already_set( );
+                }
+                return tom::ionexIonosphericCorrectionSettings( bodyWithIonosphere, firstOrderDelayCoefficient );
+            },
+            py::arg( "body_with_ionosphere_name" ),
+            py::arg( "ionosphere_height" ) = py::none( ),
+            py::arg( "first_order_delay_coefficient" ) = 40.3,
+            R"doc(
 
 .. deprecated::
     Use :func:`nequick2_ionospheric_light_time_correction` instead, which provides physically
@@ -665,12 +682,16 @@ Modified Single Layer Model (MSLM). This approximation maps VTEC to STEC via
 and the transmitter is above it. For receivers inside the ionosphere (e.g., ISS at ~420 km), this
 mapping is geometrically meaningless.
 
+The height of the single-layer shell and the radius of the body used in this mapping are the values in the headers of the
+IONEX files (``HGT1`` and ``BASE RADIUS``) :cite:p:`Schaer1998`, see :func:`set_ionosphere_model_from_ionex`.
+
 Parameters
 ----------
 body_with_ionosphere_name : str
     Name of the body with the ionosphere (e.g., ``"Earth"``).
-ionosphere_height : float
-    Height of the ionospheric single-layer shell [m]. Typically 450e3 for IONEX maps.
+ionosphere_height : float, default = None
+    Deprecated and not used; will be removed in a future version. The reference ionosphere height is read from the
+    ``HGT1 / HGT2 / DHGT`` header record of the IONEX files loaded with :func:`set_ionosphere_model_from_ionex`.
 first_order_delay_coefficient : float, default = 40.3
     Coefficient relating STEC to range delay [m :sup:`3` /s :sup:`2`].
 

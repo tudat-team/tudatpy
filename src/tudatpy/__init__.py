@@ -1,7 +1,7 @@
 # Copyright 2025 - Tudat Development Team
 # This file is part of tudatpy.
 
-__version__ = "1.1.0.dev7"
+__version__ = "1.1.0.dev8"
 
 
 import os as _os

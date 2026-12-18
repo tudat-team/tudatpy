@@ -8,6 +8,8 @@
  *    http://tudat.tudelft.nl/LICENSE.
  */
 
+#include <iostream>
+
 #include "tudat/astro/aerodynamics/aerodynamicTorque.h"
 #include "tudat/astro/aerodynamics/flightConditions.h"
 #include "tudat/astro/basic_astro/customTorque.h"
@@ -44,11 +46,22 @@ std::shared_ptr< basic_astrodynamics::InertialTorqueModel > createInertialTorque
         const std::shared_ptr< simulation_setup::Body > bodyUndergoingTorque,
         const std::string& nameOfBodyUndergoingTorque )
 {
+    if( bodyUndergoingTorque == nullptr || bodyUndergoingTorque->getMassProperties( ) == nullptr )
+    {
+        throw std::runtime_error( "Error when creating inertial torque for " + nameOfBodyUndergoingTorque +
+                                  ": rigid-body properties are missing." );
+    }
     checkInertiaTensorAvailability( bodyUndergoingTorque, nameOfBodyUndergoingTorque, "inertial torque" );
-    std::function< Eigen::Vector3d( ) > angularVelocityFunction =
-            std::bind( &Body::getCurrentAngularVelocityVectorInLocalFrame, bodyUndergoingTorque );
-    std::function< Eigen::Matrix3d( ) > inertiaTensorFunction = std::bind( &Body::getBodyInertiaTensor, bodyUndergoingTorque );
-    return std::make_shared< basic_astrodynamics::InertialTorqueModel >( angularVelocityFunction, inertiaTensorFunction );
+    if( !bodyUndergoingTorque->getMassProperties( )->isInertiaTensorDerivativeAvailable( ) )
+    {
+        std::cerr << "Warning when creating inertial torque for " << nameOfBodyUndergoingTorque
+                  << ": no time derivative of the inertia tensor is defined, the term -(dI/dt) omega is not included. For a time-varying "
+                     "inertia tensor, define the inertia tensor derivative function in the rigid body properties settings."
+                  << std::endl;
+    }
+    return std::make_shared< basic_astrodynamics::InertialTorqueModel >(
+            std::bind( &Body::getCurrentAngularVelocityVectorInLocalFrame, bodyUndergoingTorque ),
+            bodyUndergoingTorque->getMassProperties( ) );
 }
 
 //! Function to create an aerodynamic torque model.
