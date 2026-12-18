@@ -8,8 +8,9 @@
  *    http://tudat.tudelft.nl/LICENSE.
  */
 
-#include <cctype>
-#include <charconv>
+#include <cmath>
+#include <limits>
+#include <locale>
 
 #include "tudat/basics/utilities.h"
 
@@ -162,32 +163,45 @@ std::map< std::string, std::string > getMapFromFile< std::string, std::string >(
 //! Function to read a double from a string, always with a point as decimal separator
 double stringToDouble( const std::string& text, std::size_t* position )
 {
-    // Skip leading whitespace and a leading '+', as std::stod does; std::from_chars accepts neither
-    const char* begin = text.data( );
-    const char* end = text.data( ) + text.size( );
-    while( begin != end && std::isspace( static_cast< unsigned char >( *begin ) ) )
+    // Infinity and NaN, which std::stod reads but a stream does not
+    const std::size_t start = text.find_first_not_of( " \t\n\v\f\r" );
+    if( start != std::string::npos )
     {
-        begin++;
-    }
-    if( begin != end && *begin == '+' && ( begin + 1 == end || *( begin + 1 ) != '-' ) )
-    {
-        begin++;
+        const bool hasSign = ( text[ start ] == '+' || text[ start ] == '-' );
+        const std::string word = text.substr( start + ( hasSign ? 1 : 0 ) );
+        for( const std::string special : { "infinity", "inf", "nan" } )
+        {
+            if( boost::algorithm::istarts_with( word, special ) )
+            {
+                if( position != nullptr )
+                {
+                    *position = start + ( hasSign ? 1 : 0 ) + special.size( );
+                }
+                const double value =
+                        ( special == "nan" ) ? std::numeric_limits< double >::quiet_NaN( ) : std::numeric_limits< double >::infinity( );
+                return ( text[ start ] == '-' ) ? -value : value;
+            }
+        }
     }
 
+    // A stream with the classic locale reads a point as decimal separator, whatever the C locale
+    std::istringstream stream( text );
+    stream.imbue( std::locale::classic( ) );
     double value = 0.0;
-    const std::from_chars_result result = std::from_chars( begin, end, value );
-    if( result.ec == std::errc::invalid_argument )
+    stream >> value;
+    if( stream.fail( ) )
     {
+        // On overflow, the stream sets the largest value
+        if( std::fabs( value ) == std::numeric_limits< double >::max( ) )
+        {
+            throw std::out_of_range( "Error, number in \"" + text + "\" is out of the range of a double" );
+        }
         throw std::invalid_argument( "Error, could not read a number from \"" + text + "\"" );
-    }
-    else if( result.ec == std::errc::result_out_of_range )
-    {
-        throw std::out_of_range( "Error, number in \"" + text + "\" is out of the range of a double" );
     }
 
     if( position != nullptr )
     {
-        *position = static_cast< std::size_t >( result.ptr - text.data( ) );
+        *position = stream.eof( ) ? text.size( ) : static_cast< std::size_t >( stream.tellg( ) );
     }
     return value;
 }
