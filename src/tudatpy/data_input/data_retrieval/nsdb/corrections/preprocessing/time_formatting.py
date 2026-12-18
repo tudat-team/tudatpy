@@ -72,9 +72,7 @@ _EPOCH_REFERENCE_PATTERN = re.compile(
 #: so0005's label is "Julian date in MJD (JD - 2400000.5) UTC": the subtraction
 #: is what MJD *is*, and the values are already MJD.  Applying it as an offset
 #: adds 2,400,000 days and dates every row to the year 8566.
-_MJD_DEFINITION = re.compile(
-    r"\(\s*JD\s*[-\u2212]\s*2400000\.5\s*\)", re.IGNORECASE
-)
+_MJD_DEFINITION = re.compile(r"\(\s*JD\s*[-\u2212]\s*2400000\.5\s*\)", re.IGNORECASE)
 
 #: A value at or above this is already a Julian Date rather than an offset from
 #: one.  Nothing astronomical is dated before JD 1,000,000 (year -4712 is JD 0),

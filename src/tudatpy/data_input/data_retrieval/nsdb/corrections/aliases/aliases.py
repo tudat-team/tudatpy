@@ -83,7 +83,10 @@ COORDINATE_LABELS: tuple[tuple[re.Pattern[str], CoordinateKind], ...] = (
     (re.compile(r"difference.*ascension"), CoordinateKind.RA_DEC),
     (re.compile(r"delta\s*\(\s*r\.?\s*a\.?"), CoordinateKind.RA_DEC),
     # "Pos. angle, distance".
-    (re.compile(r"^pos\.?\s*angle.*(distance|separation)"), CoordinateKind.POSITION_ANGLE_SEPARATION),
+    (
+        re.compile(r"^pos\.?\s*angle.*(distance|separation)"),
+        CoordinateKind.POSITION_ANGLE_SEPARATION,
+    ),
     # "D(R.A.), D(Decl.)".
     (re.compile(r"^d\s*\(\s*r\.?\s*a\.?"), CoordinateKind.RA_DEC),
     (
@@ -106,8 +109,7 @@ FRAME_CENTERS: tuple[tuple[re.Pattern[str], FrameCenter], ...] = (
     (re.compile(r"heliocent"), FrameCenter.HELIOCENTRIC),
     # "Orbiter" is how mm0017 names Viking and Mariner, and "MARS EXPRESS
     # probe" and "MARS EXPRESS spacecraft" are the same spacecraft.
-    (re.compile(r"spacecraft|space craft|satellite|gaia|orbiter|probe"),
-     FrameCenter.SPACECRAFT),
+    (re.compile(r"spacecraft|space craft|satellite|gaia|orbiter|probe"), FrameCenter.SPACECRAFT),
 )
 
 #: Reference-frame pattern to kind.

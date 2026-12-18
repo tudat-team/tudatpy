@@ -106,8 +106,7 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
     ),
     DatasetOverride(
         "nm0044",
-        note="Declares 'Paris M. T.' but was observed at USNO Washington (786), "
-        "as nm0043.",
+        note="Declares 'Paris M. T.' but was observed at USNO Washington (786), " "as nm0043.",
         time_scale="Washington M.T.",
     ),
     DatasetOverride(
@@ -118,8 +117,7 @@ OVERRIDES: tuple[DatasetOverride, ...] = (
     ),
     DatasetOverride(
         "nm0045",
-        note="Row 12 writes '9999' for the position angle where the descriptor "
-        "declares 999.",
+        note="Row 12 writes '9999' for the position angle where the descriptor " "declares 999.",
         sentinel=SentinelFix(declared=999.0, observed=9999.0, column="position angle"),
     ),
 )

@@ -11,16 +11,6 @@ import numpy as np
 from .frame import CoordinateKind, ObservationType, StandardFrame
 
 
-def _link_ends(frame: StandardFrame, bodies):
-    """Receiver and transmitter for the observation model."""
-    from tudatpy.astro import frame_conversion  # noqa: F401  (import check)
-    from tudatpy.dynamics import environment_setup  # noqa: F401
-
-    if bodies is None:
-        raise ValueError("A SystemOfBodies is required to build link ends.")
-    return bodies
-
-
 def to_observation_collection(frames, bodies=None, **kwargs):
     """Build an ``ObservationCollection`` from one or more standard frames.
 

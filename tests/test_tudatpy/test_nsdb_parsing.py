@@ -136,9 +136,7 @@ def test_mjd_definition_is_not_an_epoch_offset():
 
     values = pd.Series([49961.07556, 49963.05571])
     assert (
-        time_formatting._reference_offset_days(
-            "Julian date in MJD (JD - 2400000.5) UTC", values
-        )
+        time_formatting._reference_offset_days("Julian date in MJD (JD - 2400000.5) UTC", values)
         == 0.0
     )
     # A genuine offset is still applied.

@@ -42,9 +42,7 @@ _PLANET = re.compile(r"^(?:(\d+)\s*-\s*)?(.+)$")
 #: ``S/2002 N 1``, a provisional designation with no permanent number yet.
 #: Pluto's descriptors write the designation without the ``S/`` and the year,
 #: as ``P1 Charon`` or ``2005 P1``, so a bare ``<year> P<n>`` is accepted too.
-_SATELLITE = re.compile(
-    r"^([A-Za-z]\d+|\d{4}\s*[A-Z]\s*\d+|S/\d{4}\s*[A-Z]\s*\d+)?\s*-?\s*(.*)$"
-)
+_SATELLITE = re.compile(r"^([A-Za-z]\d+|\d{4}\s*[A-Z]\s*\d+|S/\d{4}\s*[A-Z]\s*\d+)?\s*-?\s*(.*)$")
 
 #: A provisional designation on its own, e.g. ``S/2002 N05`` or ``S/2023 U1``.
 #: The planet letter is not always N: the Uranian descriptors write U.
@@ -62,9 +60,7 @@ _TELESCOPE = re.compile(r"^(\d+)\s+-\s+(.+)$")
 
 #: ``Column 1- 3. Opposition number``, and ``Column    35. Observation type``
 #: for a field one byte wide.
-_FORMAT_SPAN = re.compile(
-    r"^\s*(\d+)\.\s*Column\s+(\d+)(?:\s*-\s*(\d+))?\.\s*(.+)$", re.IGNORECASE
-)
+_FORMAT_SPAN = re.compile(r"^\s*(\d+)\.\s*Column\s+(\d+)(?:\s*-\s*(\d+))?\.\s*(.+)$", re.IGNORECASE)
 
 #: ``1. Opposition number (1 - 1874, 112 - 1989)``.
 _FORMAT_PLAIN = re.compile(r"^\s*(\d+)\.\s*(.+)$")
@@ -75,16 +71,12 @@ _FORMAT_PLAIN = re.compile(r"^\s*(\d+)\.\s*(.+)$")
 #: units are captured because the label alone does not always name them: si0002
 #: writes "X" and "Y" for a pair of arcsecond offsets, and a label with no unit
 #: falls back to degrees, which reads 432,000 arcsec as 2.1 radians.
-_FORMAT_BYTES = re.compile(
-    r"^\s*(\d+)\s*-\s*(\d+)\s+\S+\s+(\S+)\s+(\S+)\s{2,}(.+)$"
-)
+_FORMAT_BYTES = re.compile(r"^\s*(\d+)\s*-\s*(\d+)\s+\S+\s+(\S+)\s+(\S+)\s{2,}(.+)$")
 
 #: A CDS field one byte wide, which has no range: ``     6  I1    ---     Obs.M
 #: Month of the mean instant``.  Without this the line is read as a continuation
 #: of the column above it, and si0002's month is appended to its year.
-_FORMAT_BYTES_SINGLE = re.compile(
-    r"^\s*(\d+)\s+\S+\s+(\S+)\s+(\S+)\s{2,}(.+)$"
-)
+_FORMAT_BYTES_SINGLE = re.compile(r"^\s*(\d+)\s+\S+\s+(\S+)\s+(\S+)\s{2,}(.+)$")
 
 #: ``(999 if not given)``.
 #: ``(999.99 if not given)``, and the bare ``(* if not measured)`` marker.
@@ -256,9 +248,7 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
     for line in block.split("\n"):
         # A CDS table puts a rule above its header and another below it, so a
         # separator only ends the list once a column has been read.
-        if _FORMAT_END.match(line.strip()) or (
-            columns and _SEPARATOR.match(line.strip())
-        ):
+        if _FORMAT_END.match(line.strip()) or (columns and _SEPARATOR.match(line.strip())):
             break
         span = _FORMAT_SPAN.match(line)
         if span is not None:
@@ -302,9 +292,7 @@ def _parse_format(block: str) -> tuple[FormatColumn, ...]:
             continue
         if columns and line.strip() and not _FORMAT_PLAIN.match(line):
             previous = columns[-1]
-            columns[-1] = replace(
-                previous, description=f"{previous.description} {line.strip()}"
-            )
+            columns[-1] = replace(previous, description=f"{previous.description} {line.strip()}")
     return tuple(columns)
 
 
@@ -407,8 +395,10 @@ def _parse_satellites(block: str, planet: str = "") -> dict[str, dict]:
         # name, so it is dropped.
         name = re.sub(r"\s*:\s*see\b.*$", "", name, flags=re.IGNORECASE).strip()
         # A provisional designation is the name when no permanent one is given.
-        if not name and designation and (
-            _PROVISIONAL.match(designation) or _PROVISIONAL_SHORT.match(designation)
+        if (
+            not name
+            and designation
+            and (_PROVISIONAL.match(designation) or _PROVISIONAL_SHORT.match(designation))
         ):
             name, designation = designation, ""
         # An entry may carry only an index, as uo0009's "21 - U21-" does.  Keep

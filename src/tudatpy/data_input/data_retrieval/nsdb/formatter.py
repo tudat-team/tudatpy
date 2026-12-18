@@ -156,9 +156,7 @@ def _read_data(
         # cannot tell which column is missing.  The character positions can.
         frame = _read_aligned(lines, declared)
     if frame is None:
-        frame = pd.DataFrame(
-            [row + [None] * (width - len(row)) for row in rows], dtype=object
-        )
+        frame = pd.DataFrame([row + [None] * (width - len(row)) for row in rows], dtype=object)
     # Some descriptors under-declare the format: the file carries a trailing
     # filter or band column that the Format section never mentions.  Name the
     # extras rather than letting them land in the last declared column, and leave
@@ -169,9 +167,7 @@ def _read_data(
         # sits in the middle and every later column would shift by one.  Insert
         # it where the time-of-day triple is incomplete.
         placed = _insert_extra(names, frame.shape[1] - declared)
-        frame.columns = placed + [
-            f"_extra_{i}" for i in range(frame.shape[1] - len(placed))
-        ]
+        frame.columns = placed + [f"_extra_{i}" for i in range(frame.shape[1] - len(placed))]
     else:
         frame.columns = names[: frame.shape[1]]
     for column in frame.columns[:declared]:
@@ -179,9 +175,7 @@ def _read_data(
     return _rename_columns(frame, override)
 
 
-def _rename_columns(
-    frame: pd.DataFrame, override: DatasetOverride | None
-) -> pd.DataFrame:
+def _rename_columns(frame: pd.DataFrame, override: DatasetOverride | None) -> pd.DataFrame:
     """Rename a column by its 1-based position, when an override says so."""
     if override is None or not override.columns:
         return frame
@@ -215,10 +209,7 @@ def _read_aligned(lines: list[str], declared: int) -> pd.DataFrame | None:
     if len(ends) != declared:
         return None
     starts = [0] + ends[:-1]
-    rows = [
-        [line[start:end].strip() or None for start, end in zip(starts, ends)]
-        for line in lines
-    ]
+    rows = [[line[start:end].strip() or None for start, end in zip(starts, ends)] for line in lines]
     return pd.DataFrame(rows, dtype=object)
 
 
@@ -419,9 +410,7 @@ def _epoch_layout(data: pd.DataFrame, columns):
     # The day of the month is written "Day of the moment of observation" or
     # "UTC date of observation (DD.dddddd)", the latter carrying the fraction
     # of a day in place of an hour column.
-    day = _component(
-        columns, ("day", "date of observation"), exclude=("year", "month")
-    )
+    day = _component(columns, ("day", "date of observation"), exclude=("year", "month"))
     if year is not None and month is not None and day is not None:
         hour = _component(columns, ("hour", "hours"), exclude=_COORDINATE_WORDS)
         # A day field may carry the hour on its end, with no hour column of its
@@ -439,9 +428,7 @@ def _epoch_layout(data: pd.DataFrame, columns):
                 "month": month,
                 "day": day,
                 "hour": hour,
-                "minute": _component(
-                    columns, ("minute", "minutes"), exclude=_COORDINATE_WORDS
-                ),
+                "minute": _component(columns, ("minute", "minutes"), exclude=_COORDINATE_WORDS),
                 "second": _component(
                     columns,
                     ("second", "seconds"),
@@ -559,8 +546,7 @@ def _melt_indexed_xy(
     shared = [
         column
         for column in columns
-        if column not in {c for triple in pairs for c in triple}
-        and column != reference_column
+        if column not in {c for triple in pairs for c in triple} and column != reference_column
     ]
     rows = []
     for index_column, x_column, y_column in pairs:
@@ -595,7 +581,9 @@ def _melt_wide_xy(data: pd.DataFrame, columns, record: DatasetRecord) -> pd.Data
         (entry.get("designation") or "").strip(): entry.get("name") or key
         for key, entry in record.satellites.items()
     }
-    shared = [column for column in columns if column not in {c for pair in pairs.values() for c in pair}]
+    shared = [
+        column for column in columns if column not in {c for pair in pairs.values() for c in pair}
+    ]
     rows = []
     for designation, (x_column, y_column) in pairs.items():
         name = by_designation.get(designation, designation)
@@ -620,9 +608,7 @@ def _find_xy(columns, axis: str) -> str | None:
     for column in columns:
         text = _normalise(column)
         # "X, arcsec", "X (arcsec)" and sm0046's "X=Delta(alpha)*cos(delta)".
-        if text == axis or (
-            text.startswith(axis) and text[len(axis)] in ", (="
-        ):
+        if text == axis or (text.startswith(axis) and text[len(axis)] in ", (="):
             return column
     for column in columns:
         text = _normalise(column)
@@ -759,12 +745,20 @@ def _ra_dec(
         if ra is not None and dec is not None:
             return ra, dec
     ra = _sexagesimal(
-        data, columns, (_HOURS, _MINUTES, _SECONDS), scale=hour_scale,
-        record=record, override=override,
+        data,
+        columns,
+        (_HOURS, _MINUTES, _SECONDS),
+        scale=hour_scale,
+        record=record,
+        override=override,
     )
     dec = _sexagesimal(
-        data, columns, (_DEGREES, _ARCMINUTES, _ARCSECONDS), scale=np.pi / 180.0,
-        record=record, override=override,
+        data,
+        columns,
+        (_DEGREES, _ARCMINUTES, _ARCSECONDS),
+        scale=np.pi / 180.0,
+        record=record,
+        override=override,
     )
     if ra is not None and dec is not None:
         return ra, dec
@@ -915,7 +909,11 @@ def format_frame(
             values[mask] = NOT_GIVEN
             frame[target] = values
     else:
-        if kind is CoordinateKind.POSITION_ANGLE_SEPARATION and override is not None and override.columns:
+        if (
+            kind is CoordinateKind.POSITION_ANGLE_SEPARATION
+            and override is not None
+            and override.columns
+        ):
             # The ESOC catalogue names its two value columns by position, not
             # by quantity, so the position angle and the separation are the
             # two renamed columns rather than anything the description says.
@@ -926,9 +924,7 @@ def format_frame(
             # pm0014 carries the HST's WFC roll angle, "position angle of the
             # HST's V3 axis", beside Charon's own position angle.  The roll
             # angle is an instrument attitude, so it is excluded.
-            first = _find(
-                columns, _POSITION_ANGLE, exclude=_SEPARATION + ("roll", "axis")
-            )
+            first = _find(columns, _POSITION_ANGLE, exclude=_SEPARATION + ("roll", "axis"))
             second = _find(columns, _SEPARATION)
             # Some descriptors split the position angle into degrees and minutes,
             # each with its own sentinel, so the pair has to be composed.
@@ -952,9 +948,7 @@ def format_frame(
                 arcminutes = _component(columns, _ARCMINUTES)
                 arcseconds = _component(columns, _ARCSECONDS)
                 if arcminutes is not None and arcseconds is not None:
-                    second = _compose_separation(
-                        data, arcminutes, arcseconds, record, override
-                    )
+                    second = _compose_separation(data, arcminutes, arcseconds, record, override)
         else:
             first = _find_xy(columns, "x")
             second = _find_xy(columns, "y")
@@ -1024,9 +1018,7 @@ def format_frame(
     if "reference_satellite" in data.columns:
         frame["reference_satellite"] = data["reference_satellite"].to_numpy()
     else:
-        frame["reference_satellite"] = _reference_satellite_column(
-            data, columns, record, override
-        )
+        frame["reference_satellite"] = _reference_satellite_column(data, columns, record, override)
 
     # The ported resolver reads the descriptor's own phrase, because it knows the
     # zone and meridian offsets that a canonical scale name throws away: "Pacific
@@ -1062,9 +1054,7 @@ def format_frame(
         source = _find(data.columns, (override.row_center_column,))
         if source is not None:
             codes = data[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
-            mapped = codes.map(
-                {str(k): v for k, v in override.row_center_centers.items()}
-            )
+            mapped = codes.map({str(k): v for k, v in override.row_center_centers.items()})
             if mapped.notna().any():
                 frame["frame_center"] = mapped.fillna(center.value)
                 first = mapped.dropna().iloc[0]
@@ -1080,16 +1070,12 @@ def format_frame(
         time_scale=scale,
         satellite=satellite,
         reference_body=_reference_body(parameters.get("relative_to", ""), record),
-        position_angle_reversed=bool(
-            override is not None and override.position_angle_reversed
-        ),
+        position_angle_reversed=bool(override is not None and override.position_angle_reversed),
         unsigned_offsets=bool(override is not None and override.unsigned_offsets),
     )
 
 
-def _row_equinoxes(
-    data: pd.DataFrame, override: DatasetOverride
-) -> pd.Series | None:
+def _row_equinoxes(data: pd.DataFrame, override: DatasetOverride) -> pd.Series | None:
     """The equinox each row was reduced to, as the override resolves it.
 
     The file's own equinox code is not always trustworthy: sm0035 writes 0
@@ -1103,15 +1089,11 @@ def _row_equinoxes(
         source = _find(data.columns, (override.row_equinoxes_by_column,))
         if source is not None:
             codes = _codes(data[source])
-            resolved = codes.map(
-                {str(k): v for k, v in override.row_equinoxes_by.items()}
-            )
+            resolved = codes.map({str(k): v for k, v in override.row_equinoxes_by.items()})
     source = _find(data.columns, (override.row_equinox_column,))
     if source is not None:
         codes = _codes(data[source])
-        mapped = codes.map(
-            {str(k): v for k, v in (override.row_equinoxes or {}).items()}
-        )
+        mapped = codes.map({str(k): v for k, v in (override.row_equinoxes or {}).items()})
         resolved = mapped if resolved is None else resolved.fillna(mapped)
     return resolved
 
@@ -1204,9 +1186,7 @@ def _to_tdb(
     return pd.Series(converted, index=epochs.index)
 
 
-def _precess_to_j2000(
-    frame: pd.DataFrame, equinox: str, reference_frame: str = ""
-) -> None:
+def _precess_to_j2000(frame: pd.DataFrame, equinox: str, reference_frame: str = "") -> None:
     """Reorient an RA/Dec pair from the source's equinox to J2000, in place.
 
     Only an RA/Dec pair is rotated.  A position angle is measured from the
@@ -1292,15 +1272,10 @@ def _compose_separation(data, arcminutes, arcseconds, record, override):
     """
     minutes = pd.to_numeric(data[arcminutes], errors="coerce")
     seconds = pd.to_numeric(data[arcseconds], errors="coerce")
-    min_sentinel = _sentinel_mask(
-        minutes, _column_for(record, arcminutes), override
-    )
-    sec_sentinel = _sentinel_mask(
-        seconds, _column_for(record, arcseconds), override
-    )
+    min_sentinel = _sentinel_mask(minutes, _column_for(record, arcminutes), override)
+    sec_sentinel = _sentinel_mask(seconds, _column_for(record, arcseconds), override)
     composed = (
-        minutes.abs().where(~min_sentinel, 0.0) * 60.0
-        + seconds.abs().where(~sec_sentinel, 0.0)
+        minutes.abs().where(~min_sentinel, 0.0) * 60.0 + seconds.abs().where(~sec_sentinel, 0.0)
     ) * (np.pi / 180.0 / 3600.0)
     composed[min_sentinel & sec_sentinel] = NOT_GIVEN
     return composed
@@ -1334,15 +1309,8 @@ def _satellite_column(
     if override is not None and override.row_body_column and override.row_body_pairs:
         source = _find(columns, (override.row_body_column,))
         if source is not None:
-            codes = (
-                data[source]
-                .astype(str)
-                .str.strip()
-                .str.replace(r"\.0$", "", regex=True)
-            )
-            pairs = codes.map(
-                {str(k): v for k, v in override.row_body_pairs.items()}
-            )
+            codes = data[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+            pairs = codes.map({str(k): v for k, v in override.row_body_pairs.items()})
             return pairs.map(
                 lambda pair: aliases.satellite_name(pair[0]) if isinstance(pair, tuple) else ""
             ).astype(object)
@@ -1427,9 +1395,7 @@ def _planet_name(record: DatasetRecord) -> str:
     return aliases.satellite_name(planet.get("name") or "")
 
 
-def _observatory_column(
-    data: pd.DataFrame, columns, record: DatasetRecord
-) -> pd.Series:
+def _observatory_column(data: pd.DataFrame, columns, record: DatasetRecord) -> pd.Series:
     """The observatory code each row was measured from.
 
     A dataset may be measured from more than one station, and says which in a
@@ -1502,15 +1468,8 @@ def _reference_satellite_column(
     if override is not None and override.row_body_column and override.row_body_pairs:
         source = _find(columns, (override.row_body_column,))
         if source is not None:
-            codes = (
-                data[source]
-                .astype(str)
-                .str.strip()
-                .str.replace(r"\.0$", "", regex=True)
-            )
-            pairs = codes.map(
-                {str(k): v for k, v in override.row_body_pairs.items()}
-            )
+            codes = data[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+            pairs = codes.map({str(k): v for k, v in override.row_body_pairs.items()})
             return pairs.map(
                 lambda pair: aliases.satellite_name(pair[1]) if isinstance(pair, tuple) else ""
             ).astype(object)
@@ -1518,9 +1477,7 @@ def _reference_satellite_column(
     # The descriptor's "relative to" field names the reference when it is the
     # same for every row; the data file's own column overrides it when it varies.
     default = _reference_body(record.informations.get("relative_to", ""), record)
-    column = _component(
-        columns, ("reference satellite", "reference body", "ref.")
-    )
+    column = _component(columns, ("reference satellite", "reference body", "ref."))
     if column is None:
         return pd.Series(default, index=data.index, dtype=object)
 
@@ -1539,7 +1496,9 @@ def _reference_satellite_column(
     raw = data[column].astype(str).str.strip()
     resolved = raw.str.lower().map(lookup)
     if resolved.isna().any():
-        resolved = resolved.fillna(raw.map(lambda v: lookup.get(str(int(v)) if v.isdigit() else "")))
+        resolved = resolved.fillna(
+            raw.map(lambda v: lookup.get(str(int(v)) if v.isdigit() else ""))
+        )
     # Index 0 is the planet itself.
     resolved = resolved.where(raw != "0", default)
     return resolved.fillna(default).map(aliases.satellite_name).astype(object)
@@ -1581,13 +1540,7 @@ def _format_by_row_type(
             f"{override.row_type_column!r} is not in the file."
         )
     data = data.reset_index(drop=True)
-    codes = (
-        data[column]
-        .astype(str)
-        .str.strip()
-        .str.replace(r"\.0$", "", regex=True)
-        .to_numpy()
-    )
+    codes = data[column].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).to_numpy()
     frames = []
     for code, kind in override.row_type_kinds.items():
         subset = data[codes == str(code)].reset_index(drop=True)
@@ -1602,9 +1555,7 @@ def _format_by_row_type(
             # The flags are in the file's own column order, so they are read
             # before any swap, which is what keeps each beside its own value.
             subset = subset.copy()
-            for value_name, flag_name in zip(
-                ("X, arcsec", "Y, arcsec"), override.presence_columns
-            ):
+            for value_name, flag_name in zip(("X, arcsec", "Y, arcsec"), override.presence_columns):
                 flag = _find(subset.columns, (flag_name,))
                 if flag is None:
                     continue
@@ -1642,17 +1593,15 @@ def _format_by_row_type(
                 source = _find(subset.columns, (override.position_angle_offset_column,))
                 if source is not None:
                     row_codes = (
-                        subset[source]
-                        .astype(str)
-                        .str.strip()
-                        .str.replace(r"\.0$", "", regex=True)
+                        subset[source].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
                     )
-                    offset = row_codes.map(
-                        {
-                            str(k): v
-                            for k, v in override.position_angle_offsets.items()
-                        }
-                    ).fillna(0.0).to_numpy(dtype=float)
+                    offset = (
+                        row_codes.map(
+                            {str(k): v for k, v in override.position_angle_offsets.items()}
+                        )
+                        .fillna(0.0)
+                        .to_numpy(dtype=float)
+                    )
             # A row that carries only a separation leaves the position angle
             # absent, and shifting the separation by 180 degrees would be
             # nonsense, so the offset is applied where the angle is present.
@@ -1697,9 +1646,7 @@ def _format_by_row_type(
             # differential ...", which reads as differential and would leave
             # its absolute rows unprecessed to J2000.
             observation_type=(
-                "absolute"
-                if str(code) in override.row_type_absolute
-                else "relative"
+                "absolute" if str(code) in override.row_type_absolute else "relative"
             ),
         )
         frame = format_frame(record, subset, kind_override)
