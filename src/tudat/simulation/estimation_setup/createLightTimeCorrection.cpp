@@ -221,21 +221,8 @@ std::shared_ptr< LightTimeCorrection > createLightTimeCorrections( const std::sh
                 throw std::runtime_error(
                         "Error when creating measured tropospheric correction, fallback must be a mapped tropospheric correction" );
             }
-            const Eigen::Vector3d stationPosition = bodies.at( station.bodyName_ )
-                                                            ->getGroundStation( station.getReferencePointName( ) )
-                                                            ->getNominalStationState( )
-                                                            ->getNominalCartesianPosition( );
-
-            // Convert measurement epochs from UTC to TDB
-            const auto timeConverter = earth_orientation::createDefaultTimeConverter( );
-            std::map< double, Eigen::Vector2d > tdbZenithDelays;
-            for( const auto& [ utcTime, zenithDelay ] : stationZenithDelays->second )
-            {
-                tdbZenithDelays[ timeConverter->getCurrentTime(
-                        basic_astrodynamics::utc_scale, basic_astrodynamics::tdb_scale, utcTime, stationPosition ) ] = zenithDelay;
-            }
             lightTimeCorrection = std::make_shared< MeasuredTroposphericCorrection >(
-                    tdbZenithDelays,
+                    stationZenithDelays->second,
                     fallback,
                     createTroposphericElevationMapping(
                             settings->getTroposphericMappingModelType( ), bodies, transmitter, receiver, isUplink ),

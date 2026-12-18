@@ -1618,7 +1618,7 @@ datetime.datetime
  .. math::
      t_{\text{TDB}} = t_{\text{TT}} + 0.001657  * \sin( 628.3076 T_{\text{TT}} + 6.2401 );
 
- with :math:`t` the epoch in seconds since J2000, :math:`T` the epoch in centuries since J2000.
+ with :math:`t` the epoch in seconds since J2000, :math:`T` the epoch in centuries since J2000, as given in :cite:p:`Kaplan2006`, using the first-order term in eq. (2.6).
 
  The TT scale is the Terrestrial Time, and the TDB scale is the Barycentric Dynamical Time.
 

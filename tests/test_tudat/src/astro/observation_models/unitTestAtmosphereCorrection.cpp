@@ -33,6 +33,7 @@
 #include "tudat/astro/ground_stations/meteorologicalConditions.h"
 #include "tudat/simulation/estimation_setup/createLightTimeCorrection.h"
 #include "tudat/interface/sofa/sofaTimeConversions.h"
+#include "tudat/astro/earth_orientation/terrestrialTimeScaleConverter.h"
 #include "tudat/simulation/estimation_setup/createObservationModelFactory.h"
 
 namespace tudat
@@ -1133,8 +1134,8 @@ BOOST_AUTO_TEST_CASE( testMeasuredTroposphericReplacementAndCoverage )
             tabulated_tropospheric,
             mapping,
             true,
-            []( double tdb ) { return 2.0 + 1.0e-4 * ( tdb - 1070.0 ); },
-            []( double tdb ) { return 0.4 + 2.0e-5 * ( tdb - 1070.0 ); } );
+            []( double utc ) { return 2.0 + 1.0e-4 * ( utc - 1070.0 ); },
+            []( double utc ) { return 0.4 + 2.0e-5 * ( utc - 1070.0 ); } );
     const std::map< double, Eigen::Vector2d > samples = { { 1070.0, Eigen::Vector2d( 2.1, 0.04 ) },
                                                           { 1100.0, Eigen::Vector2d( 2.3, 0.10 ) },
                                                           { 1170.0, Eigen::Vector2d( 2.5, 0.16 ) },
@@ -1146,19 +1147,21 @@ BOOST_AUTO_TEST_CASE( testMeasuredTroposphericReplacementAndCoverage )
     MeasuredTroposphericCorrection wetAndDry( samples, fallback, mapping, true, 30.0, true );
 
     // Check that halfway between the first two measurements, the interpolated measured wet delay (0.07 m) is used, together with
-    // the fallback dry delay (2.0015 m)
-    const double tdb = 1085.0;
+    // the fallback dry delay (2.0015 m). The zenith delays are keyed in UTC, while the link end times are in TDB (station time is
+    // converted to UTC inside the light-time correction)
+    const double utc = 1085.0;
+    const double tdb = sofa_interface::approximateConvertUtcToTdb( utc );
     const std::vector< Eigen::Vector6d > states( 2, Eigen::Vector6d::Zero( ) );
     const std::vector< double > times = { tdb, tdb + 100.0 };
-    BOOST_CHECK_CLOSE_FRACTION( wetOnly.getWetZenithRangeCorrectionFunction( )( tdb ), 0.07, 1.0e-14 );
-    BOOST_CHECK_CLOSE_FRACTION( wetOnly.getDryZenithRangeCorrectionFunction( )( tdb ), 2.0015, 1.0e-14 );
+    BOOST_CHECK_CLOSE_FRACTION( wetOnly.getWetZenithRangeCorrectionFunction( )( utc ), 0.07, 1.0e-14 );
+    BOOST_CHECK_CLOSE_FRACTION( wetOnly.getDryZenithRangeCorrectionFunction( )( utc ), 2.0015, 1.0e-14 );
 
     // Check that the total light-time correction is the sum of the dry and wet delays (mapping is unity), where the dry delay is
     // the fallback (2.0015 m) or measured (2.2 m) delay, depending on whether the measured dry delay is used
     BOOST_CHECK_CLOSE_FRACTION(
-            wetOnly.calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, times, 0, nullptr ) * SPEED_OF_LIGHT, 2.0715, 1.0e-14 );
+            wetOnly.calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, times, 0, nullptr ) * SPEED_OF_LIGHT, 2.0715, 1.0e-13 );
     BOOST_CHECK_CLOSE_FRACTION(
-            wetAndDry.calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, times, 0, nullptr ) * SPEED_OF_LIGHT, 2.27, 1.0e-14 );
+            wetAndDry.calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, times, 0, nullptr ) * SPEED_OF_LIGHT, 2.27, 1.0e-13 );
 
     // Check that the measured wet delay is used exactly at each of the measurements, including those directly before and after
     // the gap between 1100 and 1170 s (which exceeds the maximum interpolation interval)
@@ -1168,22 +1171,24 @@ BOOST_AUTO_TEST_CASE( testMeasuredTroposphericReplacementAndCoverage )
     }
     // Check that the fallback wet and dry delays, and the fallback light-time correction, are used before the first measurement,
     // inside the gap between measurements, and after the last measurement
-    for( const double time : { 1069.0, 1100.01, 1135.0, 1169.99, 1200.01 } )
+    for( const double utcEpoch : { 1069.0, 1100.01, 1135.0, 1169.99, 1200.01 } )
     {
-        BOOST_CHECK_EQUAL( wetOnly.getWetZenithRangeCorrectionFunction( )( time ),
-                           fallback->getWetZenithRangeCorrectionFunction( )( time ) );
-        BOOST_CHECK_EQUAL( wetAndDry.getDryZenithRangeCorrectionFunction( )( time ),
-                           fallback->getDryZenithRangeCorrectionFunction( )( time ) );
-        BOOST_CHECK_CLOSE_FRACTION(
-                wetOnly.calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, { time, time + 100.0 }, 0, nullptr ),
-                fallback->calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, { time, time + 100.0 }, 0, nullptr ),
-                1.0e-14 );
+        const double transmissionTimeTdb = sofa_interface::approximateConvertUtcToTdb( utcEpoch );
+        BOOST_CHECK_EQUAL( wetOnly.getWetZenithRangeCorrectionFunction( )( utcEpoch ),
+                           fallback->getWetZenithRangeCorrectionFunction( )( utcEpoch ) );
+        BOOST_CHECK_EQUAL( wetAndDry.getDryZenithRangeCorrectionFunction( )( utcEpoch ),
+                           fallback->getDryZenithRangeCorrectionFunction( )( utcEpoch ) );
+        BOOST_CHECK_CLOSE_FRACTION( wetOnly.calculateLightTimeCorrectionWithMultiLegLinkEndStates(
+                                            states, { transmissionTimeTdb, transmissionTimeTdb + 100.0 }, 0, nullptr ),
+                                    fallback->calculateLightTimeCorrectionWithMultiLegLinkEndStates(
+                                            states, { transmissionTimeTdb, transmissionTimeTdb + 100.0 }, 0, nullptr ),
+                                    1.0e-14 );
     }
 }
 
-// Test the creation of the measured tropospheric correction from settings: conversion of the measurement epochs from UTC to TDB,
-// use of the mapping of the measured correction settings (default Niell), and use of the fallback correction for stations without
-// measurements
+// Test the creation of the measured tropospheric correction from settings: measurement epochs kept in UTC (with the station time
+// converted from TDB to UTC when computing the light-time correction), use of the mapping of the measured correction settings
+// (default Niell), and use of the fallback correction for stations without measurements
 BOOST_AUTO_TEST_CASE( testMeasuredTroposphericFactoryUtcAndStationSelection )
 {
     // Create Earth with DSN ground stations, and a spacecraft
@@ -1224,13 +1229,15 @@ BOOST_AUTO_TEST_CASE( testMeasuredTroposphericFactoryUtcAndStationSelection )
             createLightTimeCorrections( settings, bodies, linkEnds, transmitter, receiver, one_way_doppler ) );
     BOOST_REQUIRE( measured != nullptr );
 
-    // Check that at the TDB epoch corresponding to the UTC epoch, the interpolated measured wet delay (0.07 m) is used, which
-    // verifies the conversion of the measurement epochs from UTC to TDB, and that the fallback dry delay (2.0 m) is used
+    // Check that at the UTC epoch, the interpolated measured wet delay (0.07 m) is used, which verifies that the measurement epochs
+    // are kept in UTC, and that the fallback dry delay (2.0 m) is used
     const Eigen::Vector3d stationPosition =
             bodies.at( "Earth" )->getGroundStation( "DSS-25" )->getNominalStationState( )->getNominalCartesianPosition( );
-    const double tdb = earth_orientation::createDefaultTimeConverter( )->getCurrentTime( utc_scale, tdb_scale, utc, stationPosition );
-    BOOST_CHECK_SMALL( measured->getWetZenithRangeCorrectionFunction( )( tdb ) - 0.07, 1.0e-8 );
-    BOOST_CHECK_EQUAL( measured->getDryZenithRangeCorrectionFunction( )( tdb ), 2.0 );
+    BOOST_CHECK_SMALL( measured->getWetZenithRangeCorrectionFunction( )( utc ) - 0.07, 1.0e-8 );
+    BOOST_CHECK_EQUAL( measured->getDryZenithRangeCorrectionFunction( )( utc ), 2.0 );
+
+    // TDB reception epoch that the light-time correction converts back to the UTC epoch
+    const double tdb = sofa_interface::approximateConvertUtcToTdb( utc );
 
     // Check that the light-time correction uses the (default) Niell mapping of the measured correction settings for the dry and wet
     // delays (for a signal at an arbitrary non-zenith elevation), rather than the Chao mapping of the fallback settings
@@ -1255,7 +1262,7 @@ BOOST_AUTO_TEST_CASE( testMeasuredTroposphericFactoryUtcAndStationSelection )
     BOOST_CHECK( std::dynamic_pointer_cast< MeasuredTroposphericCorrection >( otherStation ) == nullptr );
     const auto mapped = std::dynamic_pointer_cast< MappedTroposphericCorrection >( otherStation );
     BOOST_REQUIRE( mapped != nullptr );
-    BOOST_CHECK_EQUAL( mapped->getWetZenithRangeCorrectionFunction( )( tdb ), 0.4 );
+    BOOST_CHECK_EQUAL( mapped->getWetZenithRangeCorrectionFunction( )( utc ), 0.4 );
 }
 
 // Test reading of DSN AMC files with (Juno-era) and without (Cassini-era) wind columns, the user-selectable screening of the
@@ -1337,21 +1344,149 @@ BOOST_AUTO_TEST_CASE( testMeasuredTroposphericConsistentFallback )
     };
     const std::vector< Eigen::Vector6d > states( 2, Eigen::Vector6d::Zero( ) );
 
+    // Measurement epochs (and zenith delay functions) are in UTC, link end times are in TDB
+    const auto toTdb = []( const double utc ) { return sofa_interface::approximateConvertUtcToTdb( utc ); };
+
     // Check that the measured correction is identified as having a fallback model
     BOOST_CHECK( doLightTimeCorrectionsHaveFallback( arcStartCalculators ) );
 
     // Check that no fallback is forced if measurements are available at both the start and end
-    arcStartCorrection->calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, { 1080.0, 1180.0 }, 0, nullptr );
-    arcEndCorrection->calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, { 1090.0, 1190.0 }, 0, nullptr );
+    arcStartCorrection->calculateLightTimeCorrectionWithMultiLegLinkEndStates(
+            states, { toTdb( 1080.0 ), toTdb( 1080.0 ) + 100.0 }, 0, nullptr );
+    arcEndCorrection->calculateLightTimeCorrectionWithMultiLegLinkEndStates(
+            states, { toTdb( 1090.0 ), toTdb( 1090.0 ) + 100.0 }, 0, nullptr );
     BOOST_CHECK( !forceConsistentLightTimeCorrectionFallbacks( arcStartCalculators, arcEndCalculators ) );
 
     // Check that the fallback is forced at both start and end if measurements are only available at the start, so that the fallback
     // wet delay is used at the start, and that measurements are used again after resetting
-    arcEndCorrection->calculateLightTimeCorrectionWithMultiLegLinkEndStates( states, { 1110.0, 1210.0 }, 0, nullptr );
+    arcEndCorrection->calculateLightTimeCorrectionWithMultiLegLinkEndStates(
+            states, { toTdb( 1110.0 ), toTdb( 1110.0 ) + 100.0 }, 0, nullptr );
     BOOST_CHECK( forceConsistentLightTimeCorrectionFallbacks( arcStartCalculators, arcEndCalculators ) );
     BOOST_CHECK_EQUAL( arcStartCorrection->getWetZenithRangeCorrectionFunction( )( 1080.0 ), 0.4 );
     resetLightTimeCorrectionFallbacks( arcStartCalculators );
     BOOST_CHECK_CLOSE_FRACTION( arcStartCorrection->getWetZenithRangeCorrectionFunction( )( 1080.0 ), 0.06, 1.0e-14 );
+}
+
+// Check that the atmospheric light-time corrections convert the TDB station time to UTC, and evaluate the correction data
+// at that UTC epoch, while the elevation mapping is still evaluated at the TDB link end times
+BOOST_AUTO_TEST_CASE( testAtmosphericCorrectionEvaluationEpochInUtc )
+{
+    // Reference media correction that records the epochs at which it is evaluated
+    class RecordingReferenceCorrection : public TabulatedMediaReferenceCorrection
+    {
+    public:
+        double computeReferenceCorrection( const double time ) override
+        {
+            evaluationEpochs.push_back( time );
+            return 1.0;
+        }
+
+        std::vector< double > evaluationEpochs;
+    };
+
+    // Unit tropospheric elevation mapping that records the link end times at which it is evaluated
+    class RecordingElevationMapping : public TroposhericElevationMapping
+    {
+    public:
+        double computeDryTroposphericMapping( const Eigen::Vector6d& transmitterState,
+                                              const Eigen::Vector6d& receiverState,
+                                              const double transmissionTime,
+                                              const double receptionTime ) override
+        {
+            transmissionTimes.push_back( transmissionTime );
+            receptionTimes.push_back( receptionTime );
+            return 1.0;
+        }
+
+        double computeWetTroposphericMapping( const Eigen::Vector6d& transmitterState,
+                                              const Eigen::Vector6d& receiverState,
+                                              const double transmissionTime,
+                                              const double receptionTime ) override
+        {
+            return computeDryTroposphericMapping( transmitterState, receiverState, transmissionTime, receptionTime );
+        }
+
+        std::vector< double > transmissionTimes;
+        std::vector< double > receptionTimes;
+    };
+
+    const double transmissionTimeTdb = 544795200.0;
+    const double receptionTimeTdb = transmissionTimeTdb + 1000.0;
+    const std::vector< double > linkEndTimes = { transmissionTimeTdb, receptionTimeTdb };
+    const std::vector< Eigen::Vector6d > linkEndStates = { Eigen::Vector6d::Zero( ), Eigen::Vector6d::Constant( 1.0E7 ) };
+
+    const double epochTolerance = 1.0E-4;
+
+    std::shared_ptr< earth_orientation::TerrestrialTimeScaleConverter > timeScaleConverter =
+            earth_orientation::createDefaultTimeConverter( );
+    auto convertTdbToUtc = [ & ]( const double tdbTime ) {
+        return timeScaleConverter->getCurrentTime( basic_astrodynamics::tdb_scale, basic_astrodynamics::utc_scale, tdbTime );
+    };
+
+    for( const bool isUplinkCorrection : { true, false } )
+    {
+        const double stationTimeTdb = isUplinkCorrection ? transmissionTimeTdb : receptionTimeTdb;
+        const double expectedStationTimeUtc = convertTdbToUtc( stationTimeTdb );
+
+        // Tropospheric correction (common implementation of all mapped tropospheric corrections)
+        {
+            std::vector< double > dryEvaluationEpochs, wetEvaluationEpochs;
+            auto elevationMapping = std::make_shared< RecordingElevationMapping >( );
+            MappedTroposphericCorrection troposphericCorrection(
+                    tabulated_tropospheric,
+                    elevationMapping,
+                    isUplinkCorrection,
+                    [ & ]( const double time ) {
+                        dryEvaluationEpochs.push_back( time );
+                        return 1.0;
+                    },
+                    [ & ]( const double time ) {
+                        wetEvaluationEpochs.push_back( time );
+                        return 2.0;
+                    } );
+
+            const double lightTimeCorrection =
+                    troposphericCorrection.calculateLightTimeCorrectionWithMultiLegLinkEndStates( linkEndStates, linkEndTimes, 0, nullptr );
+
+            // Check that the correction is computed from the (recorded) zenith corrections
+            BOOST_CHECK_CLOSE_FRACTION( lightTimeCorrection, 3.0 / SPEED_OF_LIGHT, 1.0E-15 );
+
+            // Check that the zenith corrections are evaluated at the station time, in UTC
+            BOOST_CHECK_SMALL( dryEvaluationEpochs.at( 0 ) - expectedStationTimeUtc, epochTolerance );
+            BOOST_CHECK_SMALL( wetEvaluationEpochs.at( 0 ) - expectedStationTimeUtc, epochTolerance );
+
+            // Check that the elevation mapping is evaluated at the link end times, in TDB
+            for( unsigned int i = 0; i < elevationMapping->transmissionTimes.size( ); ++i )
+            {
+                BOOST_CHECK_EQUAL( elevationMapping->transmissionTimes.at( i ), transmissionTimeTdb );
+                BOOST_CHECK_EQUAL( elevationMapping->receptionTimes.at( i ), receptionTimeTdb );
+            }
+        }
+
+        // Tabulated ionospheric correction
+        {
+            auto referenceCorrection = std::make_shared< RecordingReferenceCorrection >( );
+            auto correctionManager = std::make_shared< TabulatedMediaReferenceCorrectionManager >(
+                    std::vector< std::shared_ptr< TabulatedMediaReferenceCorrection > >{ referenceCorrection } );
+
+            const double referenceFrequency = 2295.0E6;
+            const double frequency = 7.2E9;
+            TabulatedIonosphericCorrection ionosphericCorrection( correctionManager, n_way_range, isUplinkCorrection, referenceFrequency );
+
+            auto ancillarySettings = std::make_shared< ObservationAncillarySimulationSettings >( );
+            ancillarySettings->setIntermediateDoubleData(
+                    isUplinkCorrection ? transmitter_frequency_intermediate : received_frequency_intermediate, frequency );
+
+            const double lightTimeCorrection = ionosphericCorrection.calculateLightTimeCorrectionWithMultiLegLinkEndStates(
+                    linkEndStates, linkEndTimes, 0, ancillarySettings );
+
+            // Check that the correction is computed from the (recorded) reference correction
+            BOOST_CHECK_CLOSE_FRACTION( lightTimeCorrection, std::pow( referenceFrequency / frequency, 2.0 ) / SPEED_OF_LIGHT, 1.0E-15 );
+
+            // Check that the reference correction is evaluated at the station time, in UTC
+            BOOST_CHECK_SMALL( referenceCorrection->evaluationEpochs.at( 0 ) - expectedStationTimeUtc, epochTolerance );
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END( )

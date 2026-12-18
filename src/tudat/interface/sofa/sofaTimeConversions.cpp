@@ -34,10 +34,12 @@ double getDeltaAtFromUtc( const double utcInJulianDays )
                                   std::to_string( month ) + " " + std::to_string( day ) );
     }
 
-    // Get number of leap seconds and check feasibility of calculation
+    // Get number of leap seconds and check feasibility of calculation. Sofa gives a warning status (1) for years more than 5 years
+    // after its release, for which it returns the Delta AT of the last table entry, as it does for any date after that entry: this
+    // is accepted. The same status is given for years before the introduction of UTC (1960), for which no Delta AT is available.
     double deltaAt;
     int deltaAtReturn = iauDat( year, month, day, fractionOfDay, &deltaAt );
-    if( deltaAtReturn != 0 )
+    if( deltaAtReturn != 0 && !( deltaAtReturn == 1 && year >= 1960 ) )
     {
         throw std::runtime_error( "Provided caledar date cannot properly give Delta AT" + std::to_string( year ) + " " +
                                   std::to_string( month ) + " " + std::to_string( day ) );
@@ -59,10 +61,11 @@ double getDeltaAtFromTai( const double taiInJulianDays )
         throw std::runtime_error( "Provided julian date too small to convert to calendar date" );
     }
 
-    // Estimate number of leap seconds (by assuming TAI = UTC for Sofa input) and check feasibility of calculation
+    // Estimate number of leap seconds (by assuming TAI = UTC for Sofa input) and check feasibility of calculation (accepting the
+    // Sofa warning status for late years, see getDeltaAtFromUtc)
     double deltaAt;
     int deltaAtReturn = iauDat( year, month, day, fractionOfDay, &deltaAt );
-    if( deltaAtReturn != 0 )
+    if( deltaAtReturn != 0 && !( deltaAtReturn == 1 && year >= 1960 ) )
     {
         throw std::runtime_error( "Provided caledar date cannot properly give Delta AT" );
     }

@@ -591,7 +591,8 @@ private:
 
 // Base class implementing a mapped tropospheric light-time correction, according to Moyer (2000), section 10.2.1.
 // Class implements the computation of the light time. This computation requires functions that return the wet/dry zenith
-// corrections, which should be implemented in derived classes.
+// corrections, which should be implemented in derived classes. The zenith corrections are evaluated at the UTC time of the
+// ground station, the elevation mapping at the TDB times of the link ends.
 class MappedTroposphericCorrection : public LightTimeCorrection
 {
 public:
@@ -601,8 +602,8 @@ public:
      * @param elevationMapping Mapping function of range corrections from zenith to other elevations
      * @param isUplinkCorrection Boolean indicating whether correction is for uplink (i.e. transmitting station on planet,
      *      reception on spacecraft) or downlink (i.e. transmission from spacecraft, reception at ground station)
-     * @param dryZenithRangeCorrectionFunction Function computing the dry atmosphere zenith correction for a given time
-     * @param wetZenithRangeCorrectionFunction Function computing the wet atmosphere zenith correction for a given time
+     * @param dryZenithRangeCorrectionFunction Function computing the dry atmosphere zenith correction for a given UTC time
+     * @param wetZenithRangeCorrectionFunction Function computing the wet atmosphere zenith correction for a given UTC time
      */
     MappedTroposphericCorrection(
             const LightTimeCorrectionType lightTimeCorrectionType,
@@ -627,23 +628,23 @@ public:
             const unsigned int currentMultiLegTransmitterIndex,
             const std::shared_ptr< observation_models::ObservationAncillarySimulationSettings > ancillarySettings ) override;
 
-    // Returns the function that computes the dry zenith correction as a function of time.
+    // Returns the function that computes the dry zenith correction as a function of UTC time.
     std::function< double( double time ) > getDryZenithRangeCorrectionFunction( )
     {
         return dryZenithRangeCorrectionFunction_;
     }
 
-    // Returns the function that computes the wet zenith correction as a function of time.
+    // Returns the function that computes the wet zenith correction as a function of UTC time.
     std::function< double( double time ) > getWetZenithRangeCorrectionFunction( )
     {
         return wetZenithRangeCorrectionFunction_;
     }
 
 protected:
-    // Dry atmosphere zenith range correction (in meters)
+    // Dry atmosphere zenith range correction (in meters), as a function of UTC time
     std::function< double( double time ) > dryZenithRangeCorrectionFunction_;
 
-    // Wet atmosphere zenith range correction (in meters)
+    // Wet atmosphere zenith range correction (in meters), as a function of UTC time
     std::function< double( double time ) > wetZenithRangeCorrectionFunction_;
 
     // Object that maps the zenith tropospheric correction to the desired elevation.
@@ -656,7 +657,7 @@ protected:
 //! Class to compute tropospheric corrections from measured zenith path delays (e.g. from water vapour radiometers)
 /*!
  * Class to compute tropospheric corrections from measured zenith path delays (e.g. from water vapour radiometers).
- * The measured zenith [dry, wet] path delays (indexed by TDB time) are interpolated (using interpolatorSettings), at times between
+ * The measured zenith [dry, wet] path delays (indexed by UTC time) are interpolated (using interpolatorSettings), at times between
  * measurements separated by at most maximumInterpolationGap. The measured wet delay replaces that of the fallback model, the measured dry
  * delay is only used if useMeasuredDryDelay is true (in which case measurements with NaN dry delay are skipped). Outside of the measured
  * data, or if forced (see setForceFallback), the fallback model is used.
@@ -691,7 +692,7 @@ public:
 private:
     bool isMeasurementAvailable( const double time ) const;
 
-    double computeZenithCorrection( const double stationTime, const int component );
+    double computeZenithCorrection( const double stationTimeUtc, const int component );
 
     std::map< double, Eigen::Vector2d > zenithDelays_;
     std::shared_ptr< interpolators::OneDimensionalInterpolator< double, Eigen::Vector2d > > interpolator_;

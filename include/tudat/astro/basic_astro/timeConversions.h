@@ -617,10 +617,18 @@ TimeType convertTTtoTAI( const TimeType ttTime )
     return ttTime - getTTMinusTai< TimeType >( );
 }
 
-//! Perform apprixmate conversion of TT to TDB
+//! Compute the approximate difference between TDB and TT
 /*!
- * Perform apprixmate conversion of TT to TDB, in which only the once-per-orbit sinusoidal effect of O(e) is taken into
- * account. Accurate conversions are calculated usinf Sofa
+ * Compute the approximate difference between TDB and TT, given by the first-order term in Kaplan (2006), eq 2.6.
+ * \param secondsSinceJ2000 TT or TDB (the difference between the two is negligible here) in seconds since J2000
+ * \return Approximate value of TDB-TT, in seconds
+ */
+double computeApproximateTdbMinusTT( const double secondsSinceJ2000 );
+
+//! Perform approximate conversion of TT to TDB
+/*!
+ * Perform approximate conversion of TT to TDB, in which only the once-per-orbit sinusoidal effect of O(e) is taken into
+ * account. Accurate conversions are calculated using Sofa
  * \param ttSecondsSinceJ2000 Terrestrial time in seconds since J2000
  * \return TDB in seconds since J2000
  */
