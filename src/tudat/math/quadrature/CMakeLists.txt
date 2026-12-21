@@ -13,6 +13,7 @@ set(numerical_quadrature_HEADERS
         "numericalQuadrature.h"
         "trapezoidQuadrature.h"
         "gaussianQuadrature.h"
+        "gaussianQuadratureCoefficients.h"
         "createNumericalQuadrature.h"
         )
 
@@ -20,6 +21,7 @@ set(numerical_quadrature_HEADERS
 set(numerical_quadrature_SOURCES
         "dummyNumericalQuadrature.cpp"
         "gaussianQuadrature.cpp"
+        "gaussianQuadratureCoefficients.cpp"
         "createNumericalQuadrature.cpp"
         )
 
