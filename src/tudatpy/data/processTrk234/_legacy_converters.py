@@ -12,6 +12,9 @@ from trk234 import bands, SFDU
 
 from tudatpy.astro import time_representation
 from tudatpy.data_input.tracking_data.tnf._converters import Converter
+from tudatpy.data_input.tracking_data.tnf._converters import (
+    _range_calibrations as range_calibrations,
+)
 from tudatpy.dynamics.environment_setup.ground_station import (
     get_approximate_dsn_ground_station_positions,
 )
@@ -319,6 +322,10 @@ class DerivedSraRangeConverter(RadioBase):
         # - Skip records with invalid obs (obs == -1.0 and rng_type != 0)
         # - Skip if uplink frequency is zero
         # - Only keep 2W and 3W tracking mode
+        # Type-2 uplink range CHDOs supply ul_cal_freq for station-cal conversion.
+        calibration_frequencies = range_calibrations.collect_uplink_calibration_frequencies(
+            sfdu_list
+        )
         range_sfdu_list = [sfdu for sfdu in sfdu_list if sfdu.pri_chdo.format_code == 7]
         for sfdu in range_sfdu_list:
             sfdu.decode(sfdu.binarydata, label=False, agg_chdo=False, pri_chdo=False)
@@ -336,7 +343,9 @@ class DerivedSraRangeConverter(RadioBase):
             "link_ends": [self.get_link_ends(sfdu) for sfdu in range_sfdu],
             "band": [self.get_band(sfdu) for sfdu in range_sfdu],
             "tracking_mode": [self.get_tracking_mode(sfdu) for sfdu in range_sfdu],
-            "link_delays": [self.get_link_delays(sfdu) for sfdu in range_sfdu],
+            "link_delays": [
+                self.get_link_delays(sfdu, calibration_frequencies) for sfdu in range_sfdu
+            ],
             "obs": [
                 _np.mod(sfdu.trk_chdo.meas_rng, sfdu.trk_chdo.rng_modulo) for sfdu in range_sfdu
             ],
@@ -389,36 +398,27 @@ class DerivedSraRangeConverter(RadioBase):
 
         return observation_set_list
 
-    def get_link_delays(self, sfdu: SFDU) -> tuple[float, float, float]:
+    def get_link_delays(
+        self,
+        sfdu: SFDU,
+        calibration_frequencies: dict | None = None,
+    ) -> tuple[float, float, float]:
         """
         Returns the transmit time tag delay, spacecraft transmit delay, and receive time tag delay for a given SFDU record.
-        The secondary CHDO has to be decoded before calling this function. If the ruToSeconds parameter is provided,
+        The secondary CHDO has to be decoded before calling this function.
 
-        There are several range calibration and delay fields in the records. The most crucial one is stn_cal, which represents
-        the round-trip measured range calibration for a single pass. If the measured calibration has been split into two parts,
-        it may appear in dl_stn_cal and ul_stn_cal.
-
-        stn_cal contains the uplink, downlink, and array_delay calibrations. The array_delay is a delay that applies only to the downlink.
-        If the calibration is split, it will be part of the dl_stn_cal field. The other calibration fields, rcv_timetag_delay and
-        transmit_time_tag_delay, are nominal values and should be disregarded.
-
-        Tudat uses range calibrations as time delays. The calibration is divided into rcvr (downlink) and xmtr (uplink) delays,
-        which are set into each measurement.
-
-        Since the stn_cal includes the uplink and downlink calibrations (which are identical for two-way data), we can remove
-        the array_delay from stn_cal and divide it by two to obtain the individual leg calibration.
-        Then, we can add the array_delay back into the downlink.
-
-        The final step in the calibration is the z-height delays. These are the last leg of the electronics in the antenna and are not
-        included in the calibration electronics. To obtain the final calibration values, we need to add the uplink and
-        downlink z-height delays to each leg.
+        ``ul_stn_cal`` and ``dl_stn_cal`` are in range units whose RU is defined at
+        ``ul_cal_freq`` (TRK-2-34 note 39), looked up from type-2 uplink range
+        CHDOs. They are converted to seconds with that frequency, not with the
+        type-7 ``ul_freq``.
 
         Parameters
         ----------
         sfdu : trk234.SFDU
             The SFDU record to extract the time tag delays from.
-        ruToSeconds : float, optional
-            The conversion factor to convert the station calibration from range unit to seconds. Default is None.
+        calibration_frequencies : dict, optional
+            ``(scft_id, ul_dss_id, ul_band)`` to ``ul_cal_freq`` map from type-2
+            records. If omitted or unmatched, the type-7 ``ul_freq`` is used.
 
         Returns
         -------
@@ -426,31 +426,7 @@ class DerivedSraRangeConverter(RadioBase):
             A tuple containing the transmit time tag delay, spacecraft transmit delay, and receive time tag delay.
             If the values are not valid or not provided, the function sets the delays to 0.
         """
-        ruToSeconds = (sfdu.trk_chdo.exc_scalar_den / sfdu.trk_chdo.exc_scalar_num) / (
-            16 * sfdu.trk_chdo.ul_freq
-        )
-
-        uplinkDelay = 0.0
-        uplinkDelay += (
-            sfdu.trk_chdo.ul_stn_cal if sfdu.trk_chdo.ul_stn_cal != -1.0 else 0.0
-        ) * ruToSeconds
-        uplinkDelay += (
-            sfdu.sec_chdo.ul_zheight_corr if sfdu.sec_chdo.ul_zheight_corr != -99.0 else 0.0
-        )
-
-        downlinkDelay = 0.0
-        downlinkDelay += (
-            sfdu.trk_chdo.dl_stn_cal if sfdu.trk_chdo.dl_stn_cal != -1.0 else 0.0
-        ) * ruToSeconds
-        downlinkDelay += (
-            sfdu.sec_chdo.dl_zheight_corr if sfdu.sec_chdo.dl_zheight_corr != -99.0 else 0.0
-        )
-
-        scft_transpd_delay = (
-            sfdu.sec_chdo.scft_transpd_delay if sfdu.sec_chdo.scft_transpd_delay != -1.0 else 0.0
-        )
-
-        return (uplinkDelay, scft_transpd_delay, downlinkDelay)
+        return range_calibrations.station_calibration_delays(sfdu, calibration_frequencies)
 
     def get_zero_phase_times(self, sfdu: SFDU) -> tuple[datetime, datetime]:
         """
