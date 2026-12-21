@@ -17,21 +17,27 @@ std::shared_ptr< GaussQuadratureNodesAndWeights< IndependentVariableType > > get
 template<>
 std::shared_ptr< GaussQuadratureNodesAndWeights< long double > > getGaussQuadratureNodesAndWeights( )
 {
-    return longDoubleGaussQuadratureNodesAndWeights;
+    // Created on first use (thread-safe), and shared by all subsequent Gaussian quadratures of this type
+    static const auto nodesAndWeights = std::make_shared< GaussQuadratureNodesAndWeights< long double > >( );
+    return nodesAndWeights;
 }
 
 //! Function to create Gauss quadrature node/weight container with double precision.
 template<>
 std::shared_ptr< GaussQuadratureNodesAndWeights< double > > getGaussQuadratureNodesAndWeights( )
 {
-    return doubleGaussQuadratureNodesAndWeights;
+    // Created on first use (thread-safe), and shared by all subsequent Gaussian quadratures of this type
+    static const auto nodesAndWeights = std::make_shared< GaussQuadratureNodesAndWeights< double > >( );
+    return nodesAndWeights;
 }
 
 //! Function to create Gauss quadrature node/weight container with float precision.
 template<>
 std::shared_ptr< GaussQuadratureNodesAndWeights< float > > getGaussQuadratureNodesAndWeights( )
 {
-    return floatGaussQuadratureNodesAndWeights;
+    // Created on first use (thread-safe), and shared by all subsequent Gaussian quadratures of this type
+    static const auto nodesAndWeights = std::make_shared< GaussQuadratureNodesAndWeights< float > >( );
+    return nodesAndWeights;
 }
 
 }  // namespace numerical_quadrature

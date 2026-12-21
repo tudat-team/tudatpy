@@ -6,6 +6,7 @@
 
 #include <pybind11/pybind11.h>
 
+#include "tudat/basics/deprecationWarnings.h"
 #include "tudat/io/basicInputOutput.h"
 
 namespace py = pybind11;
@@ -98,9 +99,22 @@ void expose_resource_paths( py::module& m )
              Tudat Earth-orientation resource directory.
       )doc" );
 
-    m.def( "get_quadrature_path",
-           &tudat::paths::getQuadratureDataPath,
-           R"doc(
+    m.def(
+            "get_quadrature_path",
+            []( ) {
+                tudat::utilities::printDeprecationWarning( "tudatpy.data_input.resource_paths.get_quadrature_path",
+                                                           "",
+                                                           "Deprecated as of v1.1. The Gaussian quadrature nodes and weights are now "
+                                                           "included in the source code, so the quadrature resource files are no "
+                                                           "longer used." );
+                return tudat::paths::getQuadratureDataPath( );
+            },
+            R"doc(
+
+         .. deprecated:: 1.1
+            
+            The Gaussian quadrature nodes and weights are now included in the source code, so the quadrature resource files are no longer used.
+
          Return the Tudat Gaussian-quadrature resource directory.
 
          Returns

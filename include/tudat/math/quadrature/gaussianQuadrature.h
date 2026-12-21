@@ -11,19 +11,17 @@
 #ifndef TUDAT_GAUSSIAN_QUADRATURE_H
 #define TUDAT_GAUSSIAN_QUADRATURE_H
 
-#include <vector>
 #include <map>
+#include <string>
+#include <stdexcept>
 
 #include <functional>
 #include <memory>
 
 #include <Eigen/Core>
 
-#include "tudat/basics/utilities.h"
-#include "tudat/math/basic/mathematicalConstants.h"
 #include "tudat/math/quadrature/numericalQuadrature.h"
-#include "tudat/io/basicInputOutput.h"
-#include "tudat/io/mapTextFileReader.h"
+#include "tudat/math/quadrature/gaussianQuadratureCoefficients.h"
 
 namespace tudat
 {
@@ -31,53 +29,32 @@ namespace tudat
 namespace numerical_quadrature
 {
 
-//! Read Gaussian nodes from text file
-/*!
- *  Read Gaussian nodes from text file, file name is hard-coded into this function, read nodes are returned by reference
- *  \param gaussQuadratureNodes Gauss quadrature nodes that are read from the file. Map key denotes the order, map value the list
- *  of nodes for that order.
- */
-template< typename IndependentVariableType >
-void readGaussianQuadratureNodes(
-        std::map< unsigned int, Eigen::Array< IndependentVariableType, Eigen::Dynamic, 1 > >& gaussQuadratureNodes )
-{
-    gaussQuadratureNodes = utilities::convertStlVectorMapToEigenVectorMap< unsigned int, IndependentVariableType >(
-            input_output::readStlVectorMapFromFile< unsigned int, IndependentVariableType >( paths::getQuadratureDataPath( ) +
-                                                                                             "/gaussianNodes.txt" ) );
-}
-
-//! Read Gaussian weight factors from text file
-/*!
- *  Read Gaussian weight factors from text file, file name is hard-coded into this function, read nodes are returned by reference
- *  \param gaussQuadratureWeights Gauss quadrature weights that are read from the file.  Map key denotes the order, map value the
- *  list of weights for that order.
- */
-template< typename IndependentVariableType >
-void readGaussianQuadratureWeights(
-        std::map< unsigned int, Eigen::Array< IndependentVariableType, Eigen::Dynamic, 1 > >& gaussQuadratureWeights )
-{
-    gaussQuadratureWeights = utilities::convertStlVectorMapToEigenVectorMap< unsigned int, IndependentVariableType >(
-            input_output::readStlVectorMapFromFile< unsigned int, IndependentVariableType >( paths::getQuadratureDataPath( ) +
-                                                                                             "/gaussianWeights.txt" ) );
-}
-
 //! Container object for Gauss quadrature nodes and weights (templated by data variable type, e.g. float, double, long double)
 template< typename IndependentVariableType >
 struct GaussQuadratureNodesAndWeights {
     //! Typedef for vector of IndependentVariableType scalar type
-    typedef Eigen::Array< IndependentVariableType, Eigen::Dynamic, 1 > IndependentVariableArray;
+    using IndependentVariableArray = Eigen::Array< IndependentVariableType, Eigen::Dynamic, 1 >;
 
-    //! COnstructor, reads nodes and weights from file
+    //! Constructor, sets the tabulated nodes and weights
     GaussQuadratureNodesAndWeights( )
     {
-        readGaussianQuadratureNodes< IndependentVariableType >( uniqueNodes_ );
-        readGaussianQuadratureWeights< IndependentVariableType >( uniqueWeights_ );
+        for( const auto& [ numberOfNodes, nodes ] : getGaussianQuadratureUniqueNodes( ) )
+        {
+            uniqueNodes_[ numberOfNodes ] =
+                    Eigen::Map< const Eigen::Array< long double, Eigen::Dynamic, 1 > >( nodes.data( ), nodes.size( ) )
+                            .template cast< IndependentVariableType >( );
+        }
+        for( const auto& [ order, weights ] : getGaussianQuadratureUniqueWeights( ) )
+        {
+            uniqueWeights_[ order ] = Eigen::Map< const Eigen::Array< long double, Eigen::Dynamic, 1 > >( weights.data( ), weights.size( ) )
+                                              .template cast< IndependentVariableType >( );
+        }
     }
 
     //! Get the unique nodes for a specified order `n`.
     /*!
      * \param numberOfNodes The number of nodes or weight factors.
-     * \return `uniqueNodes_[n]`, after reading the text file with the tabulated nodes if necessary.
+     * \return `uniqueNodes_[n]`.
      */
     IndependentVariableArray getUniqueNodes( const unsigned int numberOfNodes )
     {
@@ -93,7 +70,7 @@ struct GaussQuadratureNodesAndWeights {
     /*!
      * Get the unique weight factors for a specified order.
      * \param order The number of nodes or weight factors.
-     * \return `uniqueWeights_ at entry order`, after reading the text file with the tabulated nodes if necessary.
+     * \return `uniqueWeights_ at entry order`.
      */
     IndependentVariableArray getUniqueWeights( const unsigned int order )
     {
@@ -109,7 +86,7 @@ struct GaussQuadratureNodesAndWeights {
     /*!
      * Get all the nodes at given order from uniqueNodes_
      * \param order The number of nodes or weight factors.
-     * \return `uniqueWeights_ at entry order`, after reading the text file with the tabulated nodes if necessary.
+     * \return All nodes for the given order.
      */
     IndependentVariableArray getNodes( const unsigned int order )
     {
@@ -167,32 +144,20 @@ struct GaussQuadratureNodesAndWeights {
         return weights_.at( n );
     }
 
-    //! Map containing the nodes read from the text file (currently up to `n = 64`).
+    //! Map containing the nodes (currently up to `n = 64`).
     //! The following relation holds: `size( uniqueNodes_[n] ) = floor( n / 2 )`
     //! For the actual nodes, the following must hold: `size( nodes[n] ) = n`
     //! The actual nodes are generated from `uniqueNodes_` by `getNodes()`
     std::map< unsigned int, IndependentVariableArray > uniqueNodes_;
     std::map< unsigned int, IndependentVariableArray > nodes_;
 
-    //! Map containing the weight factors read from the text file (currently up to `n = 64`).
+    //! Map containing the weight factors (currently up to `n = 64`).
     //! The following relation holds: `size( uniqueWeights_[n] ) = ceil( n / 2 )`
     //! For the actual weight factors, the following must hold: `size( uniqueWeights_[n] ) = n`
     //! The actual weight factors are generated from `uniqueWeights_` by `getWeights()`
     std::map< unsigned int, IndependentVariableArray > uniqueWeights_;
     std::map< unsigned int, IndependentVariableArray > weights_;
 };
-
-//! Object containing nodes/weights for long double Gauss quadrature
-static const std::shared_ptr< GaussQuadratureNodesAndWeights< long double > > longDoubleGaussQuadratureNodesAndWeights =
-        std::make_shared< GaussQuadratureNodesAndWeights< long double > >( );
-
-//! Object containing nodes/weights for double Gauss quadrature
-static const std::shared_ptr< GaussQuadratureNodesAndWeights< double > > doubleGaussQuadratureNodesAndWeights =
-        std::make_shared< GaussQuadratureNodesAndWeights< double > >( );
-
-//! Object containing nodes/weights for float Gauss quadrature
-static const std::shared_ptr< GaussQuadratureNodesAndWeights< float > > floatGaussQuadratureNodesAndWeights =
-        std::make_shared< GaussQuadratureNodesAndWeights< float > >( );
 
 //! Function to create Gauss quadrature node/weight container
 /*!
@@ -229,15 +194,16 @@ std::shared_ptr< GaussQuadratureNodesAndWeights< float > > getGaussQuadratureNod
 //! Gaussian numerical quadrature wrapper class.
 /*!
  * Numerical method that uses the Gaussian nodes and weight factors to compute definite integrals of a function.
- * The Gaussian nodes and weight factors are not calculated, but read from text files. The number of nodes (or
- * weight factors) has to be at least n = 2. The current text files contain tabulated values up to n = 64.
+ * The Gaussian nodes and weight factors are not calculated, but tabulated in the source code (see
+ * gaussianQuadratureCoefficients.h). The number of nodes (or weight factors) has to be at least n = 2. Tabulated values
+ * are available up to n = 64.
  */
 template< typename IndependentVariableType, typename DependentVariableType >
 class GaussianQuadrature : public NumericalQuadrature< IndependentVariableType, DependentVariableType >
 {
 public:
-    typedef Eigen::Array< DependentVariableType, Eigen::Dynamic, 1 > DependentVariableArray;
-    typedef Eigen::Array< IndependentVariableType, Eigen::Dynamic, 1 > IndependentVariableArray;
+    using DependentVariableArray = Eigen::Array< DependentVariableType, Eigen::Dynamic, 1 >;
+    using IndependentVariableArray = Eigen::Array< IndependentVariableType, Eigen::Dynamic, 1 >;
 
     //! Constructor.
     /*!
