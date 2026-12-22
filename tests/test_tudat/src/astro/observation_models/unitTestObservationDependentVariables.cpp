@@ -1460,6 +1460,77 @@ BOOST_AUTO_TEST_CASE( testLightTimeDependentVariable )
     BOOST_CHECK_GT( uplinkLightTime - uplinkRange / physical_constants::SPEED_OF_LIGHT, 1.0E-12 );
 }
 
+
+//! Regression for upstream issue #1322: pre-fit (Path A) dependent variables that need the
+//! observation model's light-time calculators to resolve their layout (light_time_correction_components)
+//! must survive `addDependentVariable` + `computeResidualsAndDependentVariables`.
+BOOST_AUTO_TEST_CASE( testPreFitLightTimeCorrectionComponents )
+{
+    spice_interface::loadStandardSpiceKernels( );
+
+    BodyListSettings bodySettings = getDefaultBodySettings( { "Earth", "Moon", "Sun" }, "Earth" );
+    bodySettings.addSettings( "MoonOrbiter" );
+    bodySettings.at( "MoonOrbiter" )->ephemerisSettings = keplerEphemerisSettings(
+            ( Eigen::Vector6d( ) << 2.0E6, 0.1, 1.0, 0.0, 0.0, 0.0 ).finished( ), 0.0, getBodyGravitationalParameter( "Moon" ), "Moon" );
+    SystemOfBodies bodies = createSystemOfBodies( bodySettings );
+    createGroundStation( bodies.at( "Earth" ), "Station1", ( Eigen::Vector3d( ) << 0.0, 0.35, 0.0 ).finished( ), geodetic_position );
+
+    LinkEnds linkEnds;
+    linkEnds[ transmitter ] = LinkEndId( "Earth", "Station1" );
+    linkEnds[ retransmitter ] = LinkEndId( "MoonOrbiter", "" );
+    linkEnds[ receiver ] = LinkEndId( "Earth", "Station1" );
+
+    std::vector< std::shared_ptr< ObservationSimulatorBase< double, double > > > observationSimulators = createObservationSimulators(
+            { std::make_shared< ObservationModelSettings >( n_way_range,
+                                                            linkEnds,
+                                                            std::vector< std::shared_ptr< LightTimeCorrectionSettings > >{
+                                                                    std::make_shared< FirstOrderRelativisticLightTimeCorrectionSettings >(
+                                                                            std::vector< std::string >{ "Sun" } ) } ) },
+            bodies );
+
+    const double retransmissionDelay = 1.0E-3;
+    auto makeSimSettings = [ & ]( ) {
+        return std::vector< std::shared_ptr< ObservationSimulationSettings< double > > >{
+            std::make_shared< TabulatedObservationSimulationSettings<> >( n_way_range,
+                                                                          linkEnds,
+                                                                          std::vector< double >{ 1.0E7 },
+                                                                          receiver,
+                                                                          std::vector< std::shared_ptr< ObservationViabilitySettings > >( ),
+                                                                          nullptr,
+                                                                          getTwoWayRangeAncillarySettings( retransmissionDelay ) ) };
+    };
+
+    const std::shared_ptr< ObservationDependentVariableSettings > ltcSetting =
+            lightTimeCorrectionComponentsDependentVariable( transmitter, retransmitter );
+
+    // Reference values via Path B (dep vars baked into simulation settings).
+    std::vector< std::shared_ptr< ObservationSimulationSettings< double > > > referenceInput = makeSimSettings( );
+    addDependentVariablesToObservationSimulationSettings( referenceInput, { ltcSetting }, bodies );
+    std::shared_ptr< ObservationCollection<> > reference =
+            simulateObservations< double, double >( referenceInput, observationSimulators, bodies );
+    const std::map< double, Eigen::VectorXd > referenceHistory = reference->getDependentVariableHistory( ltcSetting );
+    BOOST_REQUIRE( !referenceHistory.empty( ) );
+    BOOST_REQUIRE_GT( referenceHistory.begin( )->second.rows( ), 0 );
+
+    // Pre-fit (Path A): simulate without dep vars, then register LTC afterwards and compute.
+    std::vector< std::shared_ptr< ObservationSimulationSettings< double > > > prefitInput = makeSimSettings( );
+    std::shared_ptr< ObservationCollection<> > prefit =
+            simulateObservations< double, double >( prefitInput, observationSimulators, bodies );
+    prefit->clearDependentVariableValues( );
+    prefit->addDependentVariable( ltcSetting );
+    computeResidualsAndDependentVariables< double, double >( prefit, observationSimulators, bodies );
+
+    const std::map< double, Eigen::VectorXd > prefitHistory = prefit->getDependentVariableHistory( ltcSetting );
+    BOOST_REQUIRE_EQUAL( prefitHistory.size( ), referenceHistory.size( ) );
+    auto refIt = referenceHistory.begin( );
+    for( const auto& prefitEntry : prefitHistory )
+    {
+        BOOST_CHECK_CLOSE_FRACTION( prefitEntry.first, refIt->first, 1.0E-14 );
+        TUDAT_CHECK_MATRIX_CLOSE_FRACTION( prefitEntry.second, refIt->second, 1.0E-12 );
+        ++refIt;
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END( )
 
 }  // namespace unit_tests

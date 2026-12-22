@@ -529,6 +529,16 @@ public:
         return dependentVariableBookkeeping_;
     }
 
+    //! Replace this set's dependent-variable bookkeeping. Used by `computeResidualsAndDependentVariables`
+    //! to attach the fully-resolved bookkeeping returned from the simulated collection, so that
+    //! settings deferred at registration time (e.g. light_time_correction_components registered
+    //! before any simulation) become addressable afterwards. See issue #1322.
+    void setDependentVariableBookkeeping(
+            const std::shared_ptr< simulation_setup::ObservationDependentVariableBookkeeping > dependentVariableBookkeeping )
+    {
+        dependentVariableBookkeeping_ = dependentVariableBookkeeping;
+    }
+
     //! Function that returns the time history of all observation dependent variables. It must be noted that the reported epochs are the times at which the
     //! observations are computed/acquired, which might differ from the times at which the dependent variables are evaluated.
     std::map< TimeType, Eigen::VectorXd > getDependentVariableHistory( )
