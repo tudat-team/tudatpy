@@ -728,11 +728,18 @@ getObservationSimulationSettingsFromObservations(
                                 nullptr,
                                 singleObservationSets.at( i )->getAncillarySettings( ) );
 
-                // Add dependent variables
+                // Add dependent variables (both resolved and deferred, so pre-fit
+                // settings that need the simulator's light-time calculators to resolve their
+                // layout -- e.g. light_time_correction_components -- are forwarded too).
                 if( singleObservationSets.at( i )->getDependentVariableBookkeeping( ) != nullptr )
                 {
+                    std::shared_ptr< ObservationDependentVariableBookkeeping > bookkeeping =
+                            singleObservationSets.at( i )->getDependentVariableBookkeeping( );
                     std::vector< std::shared_ptr< ObservationDependentVariableSettings > > dependentVariablesList =
-                            singleObservationSets.at( i )->getDependentVariableBookkeeping( )->getDependentVariableSettings( );
+                            bookkeeping->getDependentVariableSettings( );
+                    const std::vector< std::shared_ptr< ObservationDependentVariableSettings > >& deferred =
+                            bookkeeping->getDeferredSettings( );
+                    dependentVariablesList.insert( dependentVariablesList.end( ), deferred.begin( ), deferred.end( ) );
                     if( dependentVariablesList.size( ) > 0 )
                     {
                         addDependentVariableToSingleObservationSimulationSettings< TimeType >( singleSetSimulationSettings,
@@ -821,13 +828,18 @@ void computeResidualsAndDependentVariables(
                 {
                     if( computedDependentVariables.at( 0 ).size( ) > 0 )
                     {
-                        // If dependent variables were computed for this observation set, add them to the corresponding single observation
-                        // set in the original observation collection
-                        observationCollection->getObservationsSets( )
-                                .at( observableIt.first )
-                                .at( linkEndsIt.first )
-                                .at( setIndex )
-                                ->setObservationsDependentVariables( computedDependentVariables );
+                        // Add the values AND propagate the fully-resolved bookkeeping from the
+                        // just-simulated collection, so dep-var settings that were deferred when
+                        // the user first registered them (no light-time calculators available) can
+                        // now be looked up by setting on the original collection. See #1322.
+                        const std::shared_ptr< observation_models::SingleObservationSet< ObservationScalarType, TimeType > > originalSet =
+                                observationCollection->getObservationsSets( )
+                                        .at( observableIt.first )
+                                        .at( linkEndsIt.first )
+                                        .at( setIndex );
+                        originalSet->setObservationsDependentVariables( computedDependentVariables );
+                        originalSet->setDependentVariableBookkeeping(
+                                linkEndsIt.second.at( setIndex )->getDependentVariableBookkeeping( ) );
                     }
                 }
             }
