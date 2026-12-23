@@ -298,7 +298,7 @@ public:
             if( firstInvalidTimeBlockIndex < invalidTimeBlocksStartTimes_.size( ) &&
                 invalidTimeBlocksStartTimes_.at( firstInvalidTimeBlockIndex ) < lookupTimeAsTime )
             {
-                const std::string gapMessage = "Error when interpolating ramp reference frequency: look up time (" +
+                const std::string gapMessage = "when interpolating ramp reference frequency: look up time (" +
                         std::to_string( static_cast< double >( lookupTimeOriginal ) ) +
                         ") is in time interval without transmitted frequency (" +
                         std::to_string( double( invalidTimeBlocksStartTimes_.at( firstInvalidTimeBlockIndex ) ) ) + " to " +
@@ -337,7 +337,7 @@ public:
                  invalidTimeBlocksStartTimes_.at( firstInvalidTimeBlockIndex ) < Time( quadratureEndTime );
                  firstInvalidTimeBlockIndex++ )
             {
-                const std::string gapMessage = "Error when integrating ramp reference frequency: time interval (" +
+                const std::string gapMessage = "when integrating ramp reference frequency: time interval (" +
                         std::to_string( static_cast< double >( quadratureStartTime ) ) + " to " +
                         std::to_string( static_cast< double >( quadratureEndTime ) ) +
                         ") overlaps with time interval without transmitted frequency (" +
@@ -456,14 +456,14 @@ private:
             case extrapolate_at_gaps:
                 break;
             case throw_exception_at_gaps:
-                throw std::runtime_error( gapMessage );
+                throw std::runtime_error( "Error " + gapMessage );
             case print_error_at_gaps:
-                std::cerr << gapMessage << std::endl;
+                std::cerr << "Warning " << gapMessage << std::endl;
                 break;
             case print_error_once_at_gaps:
                 if( !hasPrintedGapWarning_ )
                 {
-                    std::cerr << gapMessage << std::endl;
+                    std::cerr << "Warning " << gapMessage << std::endl;
                     hasPrintedGapWarning_ = true;
                 }
                 break;

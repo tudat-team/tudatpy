@@ -1,4 +1,3 @@
-# %%
 import numpy as np
 import pandas as pd
 import requests
@@ -128,8 +127,8 @@ def test_new_ramp_non_continuation():
             "band": "X",
             "epoch": pd.Timestamp("2021-01-01 10:10:00"),
             "type": 4,
-            "freq": 75.0,
-            "rate": 0.1,
+            "freq": 105.0,
+            "rate": 0.0,
         },
     ]
     df = pd.DataFrame(data)
@@ -157,13 +156,13 @@ def test_new_ramp_non_continuation():
             },
         ]
     )
-    pd.testing.assert_frame_equal(result.reset_index(drop=True), expected)
+    # The end event starts a third, held ramp
+    pd.testing.assert_frame_equal(result.reset_index(drop=True).iloc[:2], expected)
 
 
 def test_end_without_open_ramp():
     """
-    An end event (type 4 or 5) with no corresponding open ramp should be ignored,
-    resulting in an empty merged DataFrame.
+    An end event (type 4 or 5) without a preceding ramp starts an open ramp with its frequency.
     """
     data = [
         {
@@ -178,8 +177,8 @@ def test_end_without_open_ramp():
     df = pd.DataFrame(data)
     converter = tnf._RampConverter()
     result = converter.process(df)
-    # Simply assert that the resulting DataFrame is empty.
-    assert result.empty, "Expected an empty DataFrame when no open ramp exists."
+    assert len(result) == 1
+    assert pd.isna(result["end_time"].iloc[0])
 
 
 def test_multiple_stations():
@@ -282,7 +281,7 @@ def test_open_final_ramp_left_unbounded():
 
 
 def test_handle_open_ramps_raise_exception():
-    """raise_exception raises ValueError when an open ramp is present."""
+    """raise_exception raises ValueError when an open ramping interval (non-zero rate) is present."""
     ramp_df = pd.DataFrame(
         [
             {
@@ -291,7 +290,7 @@ def test_handle_open_ramps_raise_exception():
                 "station": "A",
                 "type": 1,
                 "freq": 50.0,
-                "rate": 0.0,
+                "rate": 0.1,
             }
         ]
     )
@@ -363,6 +362,109 @@ def test_handle_open_ramps_close_silently_leaves_closed_untouched():
     result = tnf._RampConverter().handle_open_ramps(ramp_df, tnf.OpenRampHandling.close_silently)
     assert result["end_time"].iloc[0] == closed_end
     assert result["end_time"].iloc[1] == open_start + pd.Timedelta(seconds=1)
+
+
+def test_handle_open_ramps_held_interval_closed_without_handling():
+    """An open interval with zero rate is closed without applying the open ramp handling."""
+    start = pd.Timestamp("2021-01-01 10:00:00")
+    ramp_df = pd.DataFrame(
+        [
+            {
+                "start_time": start,
+                "end_time": pd.NaT,
+                "station": "A",
+                "type": 4,
+                "freq": 50.0,
+                "rate": 0.0,
+            }
+        ]
+    )
+    result = tnf._RampConverter().handle_open_ramps(ramp_df, tnf.OpenRampHandling.raise_exception)
+    assert result["end_time"].iloc[0] == start + pd.Timedelta(seconds=1)
+
+
+def _ramp_events(events) -> pd.DataFrame:
+    """Ramp records of one station and band from (epoch, type, freq, rate) tuples."""
+    return pd.DataFrame(
+        [
+            {
+                "station": "A",
+                "band": "X",
+                "epoch": pd.Timestamp(epoch),
+                "type": event_type,
+                "freq": frequency,
+                "rate": rate,
+            }
+            for epoch, event_type, frequency, rate in events
+        ]
+    )
+
+
+def test_end_of_ramps_holds_frequency_until_next_ramp():
+    """After an end of ramps record (type 4), its frequency is held until the next ramp."""
+    result = tnf._RampConverter().process(
+        _ramp_events(
+            [
+                ("2021-01-01 10:00:00", 1, 50.0, 0.1),
+                ("2021-01-01 10:05:00", 4, 80.0, 0.0),
+                ("2021-01-01 12:00:00", 1, 80.0, -0.1),
+            ]
+        )
+    )
+    held = result.sort_values("start_time").iloc[1]
+    assert held["start_time"] == pd.Timestamp("2021-01-01 10:05:00")
+    assert held["end_time"] == pd.Timestamp("2021-01-01 12:00:00")
+    assert held["freq"] == 80.0
+    assert held["rate"] == 0.0
+
+
+def test_snap_starts_new_ramp():
+    """A snap record (type 0) changes the frequency discretely."""
+    result = tnf._RampConverter().process(
+        _ramp_events(
+            [
+                ("2021-01-01 10:00:00", 4, 50.0, 0.0),
+                ("2021-01-01 10:05:00", 0, 60.0, 0.0),
+            ]
+        )
+    )
+    result = result.sort_values("start_time")
+    assert result["end_time"].iloc[0] == pd.Timestamp("2021-01-01 10:05:00")
+    assert result["freq"].tolist() == [50.0, 60.0]
+
+
+@pytest.mark.parametrize("ignored_type", [2, 3, 6])
+def test_report_and_invalid_records_are_ignored(ignored_type):
+    """Reports (types 2, 3) and invalid records (type 6) do not change the ramps."""
+    result = tnf._RampConverter().process(
+        _ramp_events(
+            [
+                ("2021-01-01 10:00:00", 1, 50.0, 0.1),
+                ("2021-01-01 10:02:00", ignored_type, 99.0, 0.3),
+                ("2021-01-01 10:05:00", 4, 80.0, 0.0),
+            ]
+        )
+    )
+    assert result.sort_values("start_time")["type"].tolist() == [1, 4]
+
+
+def test_records_at_same_epoch_give_no_zero_length_interval():
+    """Ramp records at the same epoch give no zero-length interval; the start record defines the ramp."""
+    result = tnf._RampConverter().process(
+        _ramp_events(
+            [
+                ("2021-01-01 10:00:00", 1, 50.0, 0.1),
+                ("2021-01-01 10:05:00", 1, 80.0, -0.1),
+                ("2021-01-01 10:05:00", 4, 80.0, 0.0),
+                ("2021-01-01 10:10:00", 4, 50.0, 0.0),
+            ]
+        )
+    )
+    closed = result.dropna(subset=["end_time"])
+    assert len(result) == 3
+    assert (closed["end_time"] > closed["start_time"]).all()
+    same_epoch_ramp = result[result["start_time"] == pd.Timestamp("2021-01-01 10:05:00")]
+    assert same_epoch_ramp["rate"].item() == -0.1
 
 
 def _dual_band_ramp_events(station: str = "DSS-14") -> pd.DataFrame:
